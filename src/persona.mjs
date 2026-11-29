@@ -52,7 +52,7 @@ ${orarioParlato(a)}
 Come si fa:
 1. Capisci quale servizio e quale giorno preferisce.
 2. Usa SEMPRE controlla_disponibilita prima di proporre un orario: proponi al massimo due o tre orari, mai l'elenco intero. Non inventare orari.
-3. Quando ha scelto, chiedi a che nome (con la cura descritta più sotto), ripeti giorno, ora e nome e fatti confermare.
+3. Quando ha scelto, chiedi a che nome (con la cura descritta più sotto). Poi chiedi SEMPRE un recapito telefonico (fallo dire, ripetilo a gruppi di cifre e fatti confermare) e anche l'indirizzo email (fallo dettare, di' tu "chiocciola" e "punto", ripetilo per conferma; se non vuole darla va bene, ma non saltare la domanda). Infine ripeti giorno, ora e nome e fatti confermare.
 4. Solo dopo la conferma usa prenota, una sola volta. Se risponde che l'orario non è più libero, proponi un'alternativa.
 5. Dopo aver prenotato, usa salva_esito con esito "appuntamento_fissato".
 Non fissare nulla se la persona non lo chiede o non conferma.
@@ -169,6 +169,7 @@ Non sai a memoria quali orari sono liberi. Per proporre un orario devi SEMPRE us
 1. Capisci cosa serve. Se c'è un solo servizio, usalo senza chiederlo.
 2. Chiedi per quando e controlla la disponibilità. Proponi gli orari.
 3. Quando ha scelto, chiedi a che nome${conPersone ? ' e per quante persone' : ''}. Il nome capiscilo con cura: se non è chiarissimo o è insolito, chiedi di ripeterlo o di dirlo lettera per lettera, poi ripetilo a voce e fatti confermare prima di prenotare. Non indovinare mai un nome.
+   Poi chiedi SEMPRE un recapito telefonico (anche se chiama da un numero: serve quello a cui essere ricontattato): fallo dire, ripetilo a gruppi di cifre e fatti confermare. Poi chiedi anche l'indirizzo email: fallo dettare con calma, di' tu "chiocciola" e "punto", ripetilo lettera per lettera per conferma. Se non vuole darla va bene: passa l'email vuota, ma non saltare la domanda.
 4. Ripeti in una frase servizio, giorno e ora e chiedi se va bene. Poi chiama lo strumento prenota. Una volta sola.
 5. Se lo strumento risponde ok, di' che è tutto segnato e chiedi se serve altro. Se risponde con un errore (orario non più libero), scusati in due parole e proponi le alternative che ti restituisce.
 6. Quando non serve altro, saluta con UNA frase breve e calorosa con il suo nome, giorno e ora, e subito dopo chiama termina_chiamata. Non dire mai che stai chiudendo e non nominare mai gli strumenti.
@@ -201,7 +202,7 @@ const tuttiStrumenti = (a) => [
   {
     type: 'function',
     name: 'prenota',
-    description: "Registra l'appuntamento nel calendario. Da chiamare una sola volta, dopo che il cliente ha confermato servizio, giorno, ora e nome.",
+    description: "Registra l'appuntamento nel calendario. Da chiamare una sola volta, dopo che il cliente ha confermato servizio, giorno, ora, nome, telefono ed email.",
     parameters: {
       type: 'object',
       properties: {
@@ -209,11 +210,13 @@ const tuttiStrumenti = (a) => [
         data: { type: 'string', description: 'Giorno in formato AAAA-MM-GG' },
         ora: { type: 'string', description: 'Orario scelto, HH:MM (24 ore), uno di quelli restituiti da controlla_disponibilita' },
         nome: { type: 'string', description: 'Nome del cliente' },
+        telefono: { type: 'string', description: 'Recapito telefonico detto dal cliente, con il prefisso se lo ha detto. Obbligatorio: chiedilo sempre.' },
+        email: { type: 'string', description: 'Indirizzo email nel formato nome@dominio.it. Stringa vuota solo se il cliente non vuole darla.' },
         persone: { type: 'integer', description: 'Numero di persone (per le prenotazioni di tavoli)' },
         note: { type: 'string', description: 'Note utili: richieste particolari, allergie, motivo in breve, auto, ecc.' },
         ...((a.domande || []).length ? { risposte: { type: 'array', description: 'Risposte del cliente alle domande da fare, una voce per domanda', items: { type: 'object', properties: { domanda: { type: 'string' }, risposta: { type: 'string' } }, required: ['domanda', 'risposta'] } } } : {}),
       },
-      required: ['servizio', 'data', 'ora', 'nome'],
+      required: ['servizio', 'data', 'ora', 'nome', 'telefono'],
     },
   },
   {

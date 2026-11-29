@@ -31,7 +31,14 @@ export async function controllaDisponibilita(a, args) {
 const righeRisposte = (r) => (Array.isArray(r) ? r : []).slice(0, 20)
   .map((x) => (x && x.domanda ? `${String(x.domanda).slice(0, 200)}: ${String(x.risposta ?? 'non ha risposto').slice(0, 300)}` : '')).filter(Boolean);
 
+const emailPulita = (e) => String(e || '').toLowerCase().replace(/\s*(chiocciola|at)\s*/g, '@').replace(/\s*punto\s*/g, '.').replace(/\s+/g, '').slice(0, 120);
+const telefonoPulito = (t) => String(t || '').replace(/[^\d+]/g, '').slice(0, 20);
+
 export async function prenota(a, args, chiamata) {
+  const telefono = telefonoPulito(args.telefono);
+  if (telefono.replace(/\D/g, '').length < 6) return { ok: false, errore: 'manca il recapito telefonico: chiedilo al cliente (fallo ripetere a gruppi di cifre) e richiama prenota' };
+  const email = emailPulita(args.email);
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, errore: 'l\'email non sembra valida: chiedi di dirla di nuovo lettera per lettera, oppure se preferisce non darla, e richiama prenota' };
   if (!dataValida(args.data)) return { ok: false, errore: 'data non valida: serve il formato AAAA-MM-GG' };
   const s = trovaServizio(a, args.servizio);
   if (!s) return { ok: false, errore: 'servizio non trovato', servizi: a.servizi.map((x) => x.nome) };
@@ -42,10 +49,10 @@ export async function prenota(a, args, chiamata) {
 
   const persone = args.persone ? ` (${args.persone} pers.)` : '';
   const titolo = `${s.nome} - ${args.nome}${persone}`;
-  const descrizione = [`Cliente: ${args.nome}`, chiamata.chiamante ? `Telefono: ${chiamata.chiamante}` : '', args.persone ? `Persone: ${args.persone}` : '', args.note ? `Note: ${args.note}` : '', ...righeRisposte(args.risposte), 'Prenotato dal receptionist AI']
+  const descrizione = [`Cliente: ${args.nome}`, `Telefono: ${telefono}`, email ? `Email: ${email}` : 'Email: non indicata', chiamata.chiamante && telefonoPulito(chiamata.chiamante) !== telefono ? `Chiamava da: ${chiamata.chiamante}` : '', args.persone ? `Persone: ${args.persone}` : '', args.note ? `Note: ${args.note}` : '', ...righeRisposte(args.risposte), 'Prenotato dal receptionist AI']
     .filter(Boolean).join('\n');
 
-  appendFileSync(join(DATI, 'appuntamenti.jsonl'), JSON.stringify({ azienda: a.id, ...args, telefono: chiamata.chiamante, quando: new Date().toISOString() }) + '\n');
+  appendFileSync(join(DATI, 'appuntamenti.jsonl'), JSON.stringify({ azienda: a.id, ...args, telefono, email, chiamato_da: chiamata.chiamante, quando: new Date().toISOString() }) + '\n');
   if (!collegato(a)) {
     chiamata.log('⚠️ calendario non collegato: appuntamento salvato solo nel file locale');
     return { ok: true, riepilogo: `${titolo}, ${dataParlata(args.data)} alle ${ora}` };

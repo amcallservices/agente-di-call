@@ -218,3 +218,20 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(con.includes('- Quanti anni hai?') && !con.includes('scegli tu quelle'));
   console.log('✅ domande uscita ok');
 }
+
+// ── Recapiti nella prenotazione ──
+{
+  const { prenota } = await import('../src/strumenti.mjs');
+  const { strumenti, istruzioni } = await import('../src/persona.mjs');
+  const { nuovaAzienda } = await import('../src/modelli.mjs');
+  const a = nuovaAzienda({ nome: 'X', tipo: 'medico' });
+  const log = () => {};
+  const base = { servizio: a.servizi[0].nome, data: '2030-01-07', ora: '10:00', nome: 'Mario' };
+  assert.equal((await prenota(a, base, { log })).ok, false);
+  assert.match((await prenota(a, { ...base, telefono: '12' }, { log })).errore, /recapito telefonico/);
+  assert.match((await prenota(a, { ...base, telefono: '3331234567', email: 'non valida' }, { log })).errore, /email/);
+  const t = strumenti(a).find((x) => x.name === 'prenota');
+  assert.ok(t.parameters.required.includes('telefono') && t.parameters.properties.email);
+  assert.ok(istruzioni(a).includes('recapito telefonico') && istruzioni(a).includes('chiocciola'));
+  console.log('✅ recapiti ok');
+}
