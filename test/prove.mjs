@@ -271,3 +271,38 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(r && r.stimato && r.durataS === 120 && r.costoTwilio > 0 && r.operazioni.length === 1);
   console.log('✅ csv e storico ok');
 }
+
+// ── Crediti ──
+{
+  const k = await import('../src/crediti.mjs');
+  assert.equal(k.costoCrediti('entrata', 'standard', 80), 7); // 80 s a 5 crediti/min = 6,67 -> 7
+  assert.equal(k.costoCrediti('entrata', 'standard', 60), 5);
+  assert.equal(k.costoCrediti('uscita', 'alta', 30), 5);
+  assert.equal(k.costoCrediti('prova', 'alta', 60), 8); // prove come entrata
+  assert.equal(k.secondiMassimi({ piano: 'illimitato' }, 'entrata', 'standard'), Infinity);
+  assert.equal(k.secondiMassimi({}, 'entrata', 'standard'), Infinity);
+  assert.equal(k.secondiMassimi({ piano: 'crediti', crediti: 10 }, 'entrata', 'standard'), 120);
+  assert.ok(k.puòChiamare({}, 'uscita', 'alta') && !k.puòChiamare({ piano: 'crediti', crediti: 4 }, 'entrata', 'standard') && k.puòChiamare({ piano: 'crediti', crediti: 5 }, 'entrata', 'standard'));
+  const { crea } = await import('../src/db.mjs');
+  const a = await crea({ nome: 'Cliente crediti', numero: '+39021110001', tipo: 'personalizzato' });
+  assert.equal(a.piano, 'crediti'); assert.equal(a.crediti, 0);
+  let b = await k.regola(a.id, 100, 'Pacchetto');
+  assert.equal(b.crediti, 100); assert.equal(b.movimenti.length, 1);
+  b = await k.regola(a.id, -30);
+  assert.equal(b.crediti, 70);
+  b = await k.regola(a.id, -500);
+  assert.equal(b.crediti, 0);
+  await k.regola(a.id, 100);
+  assert.equal(await k.addebita(a.id, 'entrata', 'standard', 125), 11); // 125 s = 10,4 -> 11
+  const { perId } = await import('../src/db.mjs');
+  const c = await perId(a.id);
+  assert.equal(c.crediti, 89); assert.deepEqual(c.contatori, { chiamate: 1, secondi: 125, crediti: 11 });
+  await k.impostaPiano(a.id, 'illimitato');
+  assert.equal(await k.addebita(a.id, 'entrata', 'standard', 60), 0);
+  assert.equal((await perId(a.id)).contatori.chiamate, 2);
+  const { paginaAzienda, paginaUscitaUtente, paginaAdmin } = await import('../src/pannello.mjs');
+  const pagine = [paginaAzienda(await perId(a.id), { admin: true }), paginaAzienda({ ...c, piano: 'crediti' }), paginaUscitaUtente({ ...c, token: 'tk' }, []), paginaAdmin([c])];
+  for (const h of pagine) [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
+  assert.ok(pagine[0].includes('Gestione crediti') && !pagine[1].includes('Gestione crediti') && pagine[1].includes('10550') && pagine[2].includes('crediti al minuto'));
+  console.log('✅ crediti ok');
+}

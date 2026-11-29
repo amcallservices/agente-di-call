@@ -2,6 +2,7 @@
 import { TIPI, VOCI } from './modelli.mjs';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { collegato } from './google.mjs';
+import { TARIFFE, PACCHETTI, PAGAMENTO_ATTIVO, aCrediti, saldo, contatori } from './crediti.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -209,7 +210,7 @@ export function paginaAdmin(aziende, messaggio = '') {
     const doppio = cifre(a.numero) && conta[cifre(a.numero)].length > 1 ? conta[cifre(a.numero)].filter((n) => n !== a.nome) : [];
     return `<article class="card att" data-nome="${esc(a.nome.toLowerCase())}" data-stato="${ok ? 'pronte' : 'da'}">
 <header><span class="av" aria-hidden="true">${esc((a.nome.trim()[0] || '?').toUpperCase())}</span><div><h2>${esc(a.nome)}</h2><p class="sub" style="margin:0">${esc(TIPI[a.tipo]?.etichetta || a.tipo)}</p></div><span class="chip ${ok ? 'ok' : 'wr'}">${ok ? ico('check') + 'Pronta' : 'Da completare'}</span></header>
-<ul class="ver">${riga(Boolean(a.numero), 'Numero di telefono', a.numero || 'da collegare')}${riga(cal, 'Google Calendar', cal ? 'collegato' : 'da collegare')}${riga(Boolean(contenuti(a)), a.tipo === 'personalizzato' ? 'Compito dell\'assistente' : 'Informazioni utili', contenuti(a) ? 'compilate' : 'da compilare')}</ul>
+<ul class="ver">${riga(Boolean(a.numero), 'Numero di telefono', a.numero || 'da collegare')}${riga(cal, 'Google Calendar', cal ? 'collegato' : 'da collegare')}${riga(!aCrediti(a) || saldo(a) > 0, 'Crediti', aCrediti(a) ? `${saldo(a)} crediti, ${minTxt(contatori(a).secondi)} min usati` : `illimitati, ${minTxt(contatori(a).secondi)} min usati`)}${riga(Boolean(contenuti(a)), a.tipo === 'personalizzato' ? 'Compito dell\'assistente' : 'Informazioni utili', contenuti(a) ? 'compilate' : 'da compilare')}</ul>
 ${doppio.length ? `<div class="avviso" role="alert">Questo numero è usato anche da: ${esc(doppio.join(', '))}. Le chiamate possono finire all'attività sbagliata: lascia il numero a una sola.</div>` : ''}
 <div class="azioni"><a class="btn" href="/a/${esc(a.token)}">Apri scheda</a>
 <a class="btn sec" href="${esc(CONFIG.urlVoce)}/test/${esc(a.token)}" target="_blank" rel="noopener">${ico('mic')}Prova</a>
@@ -334,7 +335,7 @@ export function paginaRegistro(righe) {
     const u = r.uso || {};
     return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(r.azienda || '')}</b><span class="chip">${esc(NOMI_DIR[r.direzione] || r.direzione)}</span><span class="sub" style="margin:0 0 0 auto">${esc(quando(r))}</span></div>
 <p style="margin:8px 0 0">Durata ${durataTxt(r.durataS)}, modello ${esc(r.modello || '')}${r.numero ? `, numero ${esc(r.numero)}` : ''}</p>
-<p style="margin:4px 0 0"><b>${usd(r.costo)}</b> <span class="sub">(OpenAI ${usd(r.costoOpenAI)}, Twilio ${usd(r.costoTwilio)})</span></p>
+<p style="margin:4px 0 0"><b>${usd(r.costo)}</b>${r.crediti ? ` <span class="chip">${r.crediti} crediti</span>` : ''} <span class="sub">(OpenAI ${usd(r.costoOpenAI)}, Twilio ${usd(r.costoTwilio)})</span></p>
 <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Operazioni e consumi</summary>${ops ? `<ul style="list-style:none;padding:0;margin:8px 0">${ops}</ul>` : '<p class="sub">Nessuna operazione.</p>'}<p class="sub" style="margin:4px 0 0">Token audio: ${(u.aIn || 0) + (u.aInC || 0)} in, ${u.aOut || 0} out. Token testo: ${(u.tIn || 0) + (u.tInC || 0)} in, ${u.tOut || 0} out.</p></details></article>`;
   }).join('');
   return pagina('Registro', `<div class="app med">
@@ -348,6 +349,79 @@ ${`<h2>Scarica per analisi</h2><div style="display:flex;gap:8px;flex-wrap:wrap;m
 
 const NOMI_GIORNI = [['1', 'Lunedì'], ['2', 'Martedì'], ['3', 'Mercoledì'], ['4', 'Giovedì'], ['5', 'Venerdì'], ['6', 'Sabato'], ['0', 'Domenica']];
 const fasceTesto = (f) => (f || []).map(([a, b]) => `${a}-${b}`).join(', ');
+
+
+const NOMI_SERVIZI = [['entrata', 'standard', 'Chiamata in entrata, modello economico'], ['entrata', 'alta', 'Chiamata in entrata, modello preciso'], ['uscita', 'standard', 'Chiamata in uscita, modello economico'], ['uscita', 'alta', 'Chiamata in uscita, modello preciso']];
+const minTxt = (s) => `${Math.round((s || 0) / 6) / 10}`.replace('.', ',');
+
+// Saldo, contatori, listino e pacchetti; per l'amministratore anche i comandi per aggiungere o togliere crediti
+function sezioneCrediti(a, admin) {
+  const cr = aCrediti(a), s = saldo(a), c = contatori(a);
+  const listino = NOMI_SERVIZI.map(([d, q, n]) => `<tr><td>${esc(n)}</td><td><b>${TARIFFE[d][q]}</b></td><td>${cr ? Math.floor(s / TARIFFE[d][q]) : '-'}</td></tr>`).join('');
+  const pacchetti = PACCHETTI.map((p) => `<tr><td>${p.euro} €</td><td><b>${p.crediti}</b></td><td>${(p.euro / p.crediti).toFixed(3).replace('.', ',')} €</td></tr>`).join('');
+  const mov = (a.movimenti || []).map((m) => `<li>${esc(new Date(m.quando).toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}: <b>${m.crediti > 0 ? '+' : ''}${m.crediti}</b>${m.nota ? ` (${esc(m.nota)})` : ''}, saldo ${m.saldo}</li>`).join('');
+  const comandi = admin ? `<form method="post" class="card" style="margin-top:12px;padding:16px"><input type="hidden" name="azione" value="crediti"><h3 style="margin:0 0 8px">Gestione crediti (solo amministratore)</h3>
+<div class="due"><div><label for="cd">Crediti</label><input id="cd" name="crediti" inputmode="numeric" placeholder="100"></div><div><label for="cn">Nota</label><input id="cn" name="nota" maxlength="80" placeholder="Pacchetto da 10 €"></div></div>
+<div class="azioni" style="margin-top:12px;flex-wrap:wrap"><button name="op" value="aggiungi">Aggiungi crediti</button><button name="op" value="togli" class="sec">Togli crediti</button>${cr ? '<button name="op" value="illimitato" class="ghost" onclick="return confirm(\'Rendere illimitata questa attività? Non verranno più scalati crediti.\')">Rendi illimitata</button>' : '<button name="op" value="crediti" class="sec">Passa ai crediti</button>'}</div>
+${mov ? `<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Ultimi movimenti</summary><ul style="list-style:none;padding:0;margin:8px 0">${mov}</ul></details>` : ''}</form>` : '';
+  return `<section class="card" id="crediti" style="margin-bottom:20px"><h2 style="margin:0 0 4px">Crediti</h2>
+<p style="margin:0;font-size:2rem;font-weight:600">${cr ? s : 'Illimitati'}${cr ? ' <span class="sub" style="font-size:1rem;font-weight:400">crediti</span>' : ''}</p>
+<p class="sub" style="margin:4px 0 12px">${minTxt(c.secondi)} minuti di chiamata usati, ${c.crediti} crediti consumati, ${c.chiamate} chiamate${cr && s === 0 ? '. Crediti finiti: le chiamate in entrata non vengono prese finché non ricarichi.' : ''}</p>
+<details><summary style="cursor:pointer;font-weight:600">Quanto costano i servizi</summary>
+<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin:8px 0"><thead><tr style="text-align:left"><th>Servizio</th><th>Crediti al minuto</th><th>Minuti con il tuo saldo</th></tr></thead><tbody>${listino}</tbody></table></div>
+<p class="sub" style="margin:0">Si paga al secondo e si arrotonda al credito intero a fine chiamata. Prenotazioni, inviti email e trascrizioni sono inclusi. Le prove dal browser costano come una chiamata in entrata.</p></details>
+<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Pacchetti di crediti</summary>
+<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin:8px 0"><thead><tr style="text-align:left"><th>Prezzo</th><th>Crediti</th><th>Per credito</th></tr></thead><tbody>${pacchetti}</tbody></table></div>
+<p class="sub" style="margin:0">${PAGAMENTO_ATTIVO ? '' : 'L\'acquisto online non è ancora attivo: per ricaricare contatta chi ti ha dato questo link.'}</p></details>
+${comandi}</section>`;
+}
+
+export function paginaUscitaUtente(a, righe, { messaggio = '', link = '', valori = {} } = {}) {
+  const cr = aCrediti(a), s = saldo(a), calOk = collegato(a);
+  const v = { istruzioni: '', domande: '', assistente: a.assistente || 'Giulia', genere: a.genere || 'f', voce: a.voce || 'marin', qualita: a.qualita === 'alta' ? 'alta' : 'standard', volume: a.volume || 'normale', ambiente: a.ambiente || 'normale', appuntamenti: '', contatti: '', mio: '', ...valori };
+  const voci = VOCI.map(([k, n]) => `<option value="${k}"${k === v.voce ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const quando = (r) => { const d = new Date(r.chiamataIl || r.creataIl || 0); return Number.isNaN(+d) || !+d ? '' : d.toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  const storico = righe.map((r) => {
+    const e = r.esito || {};
+    const risp = (e.risposte || []).map((x) => `<li><b>${esc(x.domanda)}</b><br>${esc(x.risposta)}</li>`).join('');
+    const dett = (risp || r.trascrizione) ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Risposte e trascrizione</summary>${risp ? `<ul style="padding-left:1.1em;margin:8px 0">${risp}</ul>` : ''}${r.trascrizione ? `<pre style="white-space:pre-wrap;font:inherit;margin:8px 0;color:var(--mu)">${esc(r.trascrizione)}</pre>` : ''}</details>` : '';
+    return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(r.contatto || r.destinatario || 'Prova nel browser')}</b>${r.destinatario ? `<span class="sub" style="margin:0">${esc(r.destinatario)}</span>` : ''}<span class="chip ${CHIP_STATO[r.stato] || ''}" style="margin-left:auto">${esc(NOMI_STATO[r.stato] || r.stato)}</span>${['in_coda', 'in_corso'].includes(r.stato) ? '' : `<form method="post" style="margin:0"><input type="hidden" name="id" value="${esc(r.id)}"><button name="azione" value="elimina" class="ghost" aria-label="Elimina questa chiamata" title="Elimina">${ico('trash')}</button></form>`}</div>
+<p class="sub" style="margin:6px 0 0">${esc(quando(r))}${e.esito ? `, ${esc(ETICHETTE_ESITO[e.esito] || e.esito)}` : ''}${r.durataS ? `, ${minTxt(r.durataS)} min` : ''}</p>
+${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.richiamare_quando ? `<p class="sub" style="margin:4px 0 0">Richiamare: ${esc(e.richiamare_quando)}</p>` : ''}${dett}</article>`;
+  }).join('');
+  const costo = `Costa ${TARIFFE.uscita.standard} crediti al minuto con il modello economico e ${TARIFFE.uscita.alta} con il più preciso.${cr ? ` Hai ${s} crediti: bastano per ${Math.floor(s / TARIFFE.uscita.standard)} minuti di chiamata.` : ''}`;
+  return pagina('Chiamate in uscita', `<div class="app med">
+<div class="top"><span class="marchio">Agente di call</span><a class="btn sec pic" href="/a/${esc(a.token)}">${ico('back')}${esc(a.nome)}</a></div>
+<div class="titolo"><div><h1>Chiamate in uscita</h1><p class="sub">L'assistente chiama i numeri che gli dai e fa le domande che vuoi, a nome di ${esc(a.nome)}. ${esc(costo)}</p></div></div>
+${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 8px"><b>Prova pronta.</b> Apri il link e fai la parte della persona chiamata.</p><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${ico('mic')}Apri la prova</a></div>` : ''}
+${cr && s < TARIFFE.uscita.standard ? '<div class="avviso" role="alert">Crediti insufficienti per far partire chiamate. Chiedi una ricarica.</div>' : ''}
+${a.numero ? '' : '<div class="avviso" role="alert">Manca il numero di telefono dell\'attività: le chiamate escono dal tuo numero, quindi chi ti ha dato questo link deve prima collegarlo.</div>'}
+<form method="post" class="card" id="fu" style="margin-bottom:24px">
+<h2>Cosa deve fare</h2>
+<label for="is">Istruzioni per la chiamata</label><span class="aiuto">Perché chiama, cosa deve chiedere, cosa fare se non è il momento giusto. Scrivi come parleresti a una persona.</span><textarea id="is" name="istruzioni" required rows="7" maxlength="4000" placeholder="Chiamo per ricordare l'appuntamento di domani e chiedere se confermano.">${esc(v.istruzioni)}</textarea>
+<label for="dq">Domande da fare (facoltative)</label><span class="aiuto">Una per riga, al massimo 20. Se lasci vuoto, l'assistente sceglie da solo le più adatte.</span><textarea id="dq" name="domande" rows="3" maxlength="4000">${esc(v.domande)}</textarea>
+<div class="due"><div><label for="as">Nome dell'assistente</label><input id="as" name="assistente" maxlength="30" value="${esc(v.assistente)}"></div>
+<div><label for="ge">Genere</label><select id="ge" name="genere"><option value="f"${v.genere !== 'm' ? ' selected' : ''}>Donna</option><option value="m"${v.genere === 'm' ? ' selected' : ''}>Uomo</option></select></div></div>
+<div class="due"><div><label for="vo">Voce</label><select id="vo" name="voce">${voci}</select></div>
+<div><label for="qu">Modello vocale</label><select id="qu" name="qualita"><option value="standard"${v.qualita === 'standard' ? ' selected' : ''}>Economico (${TARIFFE.uscita.standard} crediti al min)</option><option value="alta"${v.qualita === 'alta' ? ' selected' : ''}>Più preciso (${TARIFFE.uscita.alta} crediti al min)</option></select></div></div>
+<div class="due"><div><label for="vl">Volume della voce</label><select id="vl" name="volume"><option value="normale"${v.volume === 'normale' ? ' selected' : ''}>Normale</option><option value="alto"${v.volume === 'alto' ? ' selected' : ''}>Alto</option><option value="massimo"${v.volume === 'massimo' ? ' selected' : ''}>Massimo</option></select></div>
+<div><label for="am">Rumore intorno</label><select id="am" name="ambiente"><option value="normale"${v.ambiente === 'normale' ? ' selected' : ''}>Ambiente tranquillo</option><option value="rumoroso"${v.ambiente === 'rumoroso' ? ' selected' : ''}>Rumoroso</option><option value="molto"${v.ambiente === 'molto' ? ' selected' : ''}>Molto rumoroso</option></select></div></div>
+<label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px${calOk ? '' : ';opacity:.6'}"><input type="checkbox" name="appuntamenti" value="1"${v.appuntamenti && calOk ? ' checked' : ''}${calOk ? '' : ' disabled'} style="width:auto;margin-top:4px"><span>L'assistente può fissare appuntamenti nel tuo calendario${calOk ? '' : ' (collega prima Google Calendar nella scheda)'}</span></label>
+<p class="sub" style="margin:14px 0 0">Le chiamate escono dal numero dell'attività: <b>${esc(a.numero || 'non collegato')}</b>.</p>
+
+<h2 style="margin-top:28px">Provalo prima</h2>
+<div class="azioni" style="justify-content:flex-start;flex-wrap:wrap"><button name="azione" value="browser" class="sec" formnovalidate>${ico('mic')}Prova nel browser</button></div>
+<label for="io">Oppure falla squillare sul tuo telefono</label><div class="cod"><input id="io" name="mio" inputmode="tel" value="${esc(v.mio)}" placeholder="+39 3…"><button name="azione" value="mio" class="sec">Chiamami</button></div>
+
+<h2 style="margin-top:28px">Chi chiamare</h2>
+<label for="co">Contatti</label><span class="aiuto">Uno per riga: nome, barra verticale, numero. Per esempio: Mario Rossi | +39 333 1234567. Al massimo 50. Le chiamate partono una alla volta, tra le 9 e le 20.</span><textarea id="co" name="contatti" rows="6" placeholder="Mario Rossi | +39 333 1234567">${esc(v.contatti)}</textarea>
+<label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" name="consenso" value="1" style="width:auto;margin-top:4px"><span>Confermo che queste persone possono essere chiamate (consenso o rapporto con loro) e che non sono iscritte al Registro delle opposizioni.</span></label>
+<div class="azioni" style="margin-top:18px"><button name="azione" value="avvia">${ico('phone')}Avvia le chiamate</button></div>
+</form>
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Ultime chiamate</h2>${righe.some((r) => !['in_coda', 'in_corso'].includes(r.stato)) ? `<form method="post" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutte le chiamate dall\\'elenco?')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutte</button></form>` : ''}</div>
+${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
+</div>${COPIA_JS}${messaggioHtml(messaggio)}`);
+}
 
 export function paginaAzienda(a, { admin = false, messaggio = '' } = {}) {
   const cal = collegato(a);
@@ -375,6 +449,8 @@ export function paginaAzienda(a, { admin = false, messaggio = '' } = {}) {
   return pagina(a.nome, `<div class="app largo">
 <div class="top"><span class="marchio">Agente di call</span>${admin ? `<a class="btn sec pic" href="/admin">${ico('back')}Tutte le attività</a>` : ''}</div>
 <div class="titolo"><div><h1>${esc(a.nome)}</h1><p class="sub">${esc(TIPI[a.tipo]?.etichetta || '')}</p></div><a class="btn" href="${esc(prova)}" target="_blank" rel="noopener">${ico('mic')}Parla dal browser</a></div>
+${sezioneCrediti(a, admin)}
+<div class="azioni" style="margin:-8px 0 20px"><a class="btn sec" href="/a/${esc(a.token)}/uscita">${ico('phone')}Chiamate in uscita</a></div>
 <div class="shell">
 <nav class="vai" id="vai" aria-label="Sezioni della scheda">${[['sez-inizio', 'Inizio', fatti === passi.length, ''], ['attivita', 'Attività', Boolean(String(a.tipo === 'personalizzato' ? a.compito : a.info || '').trim()), ''], ['sez-servizi', 'Servizi', a.servizi.length > 0, 'sez-pren'], ['sez-domande', 'Domande', (a.domande || []).length > 0, ''], ['sez-orari', 'Orari', Object.values(a.orari || {}).some((f) => f && f.length), 'sez-pren'], ['sez-assistente', 'Assistente', true, ''], ['calendario', 'Calendario', cal, '']].map(([id, t, ok, c]) => `<a${c ? ` class="${c}"` : ''} href="#${id}"><i class="pt${ok ? ' ok' : ''}"></i>${t}</a>`).join('')}</nav>
 <div class="colmain">

@@ -6,10 +6,12 @@ import { WebSocketServer } from 'ws';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { ChiamataTwilio } from './twilio-stream.mjs';
 import { gestisciV1, preriscalda } from './v1-realtime.mjs';
+import { puòChiamare, qualitaDa } from './crediti.mjs';
+import { modelloDi } from './volume.mjs';
 import { elenca, perNumero, perToken, conSupabase } from './db.mjs';
 import { paginaProvaBrowser } from './prova-browser.mjs';
 import { gestisciPannello } from './rotte-pannello.mjs';
-import { aziendaUscita, avviaCoda, fineChiamata, twilioPronto } from './uscita.mjs';
+import { aziendaDaRiga, avviaCoda, fineChiamata, twilioPronto } from './uscita.mjs';
 import { perId, aggiorna } from './db.mjs';
 
 if (CONFIG.urlPubblico && !process.env.SEGRETO) console.warn('⚠️ Manca SEGRETO: il webhook ha un indirizzo facile da indovinare.');
@@ -41,6 +43,10 @@ const server = http.createServer(async (req, res) => {
       if (!azienda) {
         console.log(`📞 ${p.CallSid}: nessuna attività per il numero ${p.To}`);
         return risposta(res, 200, 'text/xml', dillo('Questo numero non è ancora attivo. Ci scusi.'));
+      }
+      if (!puòChiamare(azienda, 'entrata', qualitaDa(modelloDi(azienda, CONFIG.v1.modello)))) {
+        console.log(`📞 ${p.CallSid}: ${azienda.nome} senza crediti`);
+        return risposta(res, 200, 'text/xml', dillo('Il servizio non è al momento disponibile. La invitiamo a riprovare più tardi.'));
       }
       console.log(`📞 ${p.CallSid} da ${p.From} → ${azienda.nome}`);
       await preriscalda(p.CallSid, p.From, azienda); // intanto il telefono squilla e il saluto si prepara
@@ -78,7 +84,7 @@ const server = http.createServer(async (req, res) => {
       const p = await corpoForm(req);
       const riga = await perId(mpu[1]);
       if (!riga || riga.riga !== 'uscita') return risposta(res, 200, 'text/xml', dillo('Ci scusi, abbiamo sbagliato numero.'));
-      const azienda = aziendaUscita(riga, riga.agenda ? await perId(riga.agenda) : null);
+      const azienda = await aziendaDaRiga(riga);
       console.log(`📞 uscita ${p.CallSid} → ${riga.contatto || riga.destinatario}`);
       await preriscalda(p.CallSid, p.To, azienda, 2500);
       const g = randomBytes(12).toString('hex');
@@ -104,7 +110,7 @@ const server = http.createServer(async (req, res) => {
     if (mu) {
       const riga = await perToken(mu[1]);
       if (!riga || riga.riga !== 'uscita') return risposta(res, 404, 'text/plain; charset=utf-8', 'Pagina non trovata');
-      const azienda = aziendaUscita(riga, riga.agenda ? await perId(riga.agenda) : null);
+      const azienda = await aziendaDaRiga(riga);
       if (req.method === 'GET' && !mu[2]) return risposta(res, 200, 'text/html; charset=utf-8', paginaProvaBrowser({ ...azienda, nome: 'Prova chiamata in uscita' }, mu[1], { base: '/provauscita/', intro: `Qui fai la parte della persona che riceve la chiamata${riga.contatto ? ` (${esc(riga.contatto)})` : ''}: l'assistente parlerà per primo, come in una vera telefonata.` }));
       if (req.method === 'POST' && mu[2]) {
         const callSid = 'CAweb' + randomBytes(8).toString('hex');
@@ -122,6 +128,7 @@ const server = http.createServer(async (req, res) => {
       if (!azienda) return risposta(res, 404, 'text/plain; charset=utf-8', 'Pagina non trovata');
       if (req.method === 'GET' && !mt[2]) return risposta(res, 200, 'text/html; charset=utf-8', paginaProvaBrowser(azienda, mt[1]));
       if (req.method === 'POST' && mt[2]) {
+        if (!puòChiamare(azienda, 'entrata', qualitaDa(modelloDi(azienda, CONFIG.v1.modello)))) return risposta(res, 402, 'application/json', JSON.stringify({ errore: 'Crediti esauriti' }));
         const callSid = 'CAweb' + randomBytes(8).toString('hex');
         await preriscalda(callSid, '+390000000000', azienda);
         const g = randomBytes(12).toString('hex');

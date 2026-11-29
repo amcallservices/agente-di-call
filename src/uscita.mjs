@@ -3,6 +3,7 @@
 import { CONFIG } from './config.mjs';
 import { elencaUscite, creaUscita, aggiorna, perId, perRiga, normalizza } from './db.mjs';
 import { oraLocale, parti, pad } from './tempo.mjs';
+import { puòChiamare, qualitaDa } from './crediti.mjs';
 
 const FUSO = 'Europe/Rome';
 const ORA_DA = 9, ORA_A = 20; // fascia consentita per le chiamate vere (non per le prove)
@@ -44,8 +45,16 @@ export const aziendaUscita = (r, agenda = null) => ({
   nome: r.mittente || 'la nostra azienda', assistente: r.assistente || 'Giulia', genere: r.genere || 'f', voce: r.voce || 'marin',
   fuso: agenda?.fuso || FUSO, volume: r.volume || 'normale', ambiente: r.ambiente || 'normale', qualita: r.qualita || 'standard', domande: [],
   tipo: 'personalizzato', prenotazioni: false,
-  uscita: { id: r.id, contatto: r.contatto || '', istruzioni: r.istruzioni || '', domande: r.domande || [], agenda: Boolean(agenda) },
+  uscita: { proprietario: r.proprietario || '', id: r.id, contatto: r.contatto || '', istruzioni: r.istruzioni || '', domande: r.domande || [], agenda: Boolean(agenda) },
 });
+
+// L'attività "finta" completa di agenda e di saldo del proprietario (se la chiamata è di un utente)
+export async function aziendaDaRiga(riga) {
+  const agenda = riga.agenda ? await perId(riga.agenda) : null;
+  const a = aziendaUscita(riga, agenda);
+  if (riga.proprietario) { const o = await perId(riga.proprietario); if (o) { a.piano = o.piano; a.crediti = o.crediti; } }
+  return a;
+}
 
 export async function metti(richieste, comune) {
   const fatte = [];
@@ -88,9 +97,13 @@ export async function avviaCoda() {
     try {
       for (;;) {
         const coda = (await elencaUscite(100)).filter((r) => r.stato === 'in_coda').reverse();
-        const oggi = (await elencaUscite(200)).filter((r) => r.stato !== 'in_coda' && !r.prova && String(r.chiamataIl || '').slice(0, 10) === new Date().toISOString().slice(0, 10)).length;
         const r = coda[0];
         if (!r) break;
+        const oggi = (await elencaUscite(300)).filter((x) => x.stato !== 'in_coda' && !x.prova && (x.proprietario || '') === (r.proprietario || '') && String(x.chiamataIl || '').slice(0, 10) === new Date().toISOString().slice(0, 10)).length;
+        if (r.proprietario) {
+          const o = await perId(r.proprietario);
+          if (!o || !puòChiamare(o, 'uscita', r.qualita === 'alta' ? 'alta' : qualitaDa('mini'))) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: 'Crediti esauriti: ricarica per far partire le chiamate.' } }); continue; }
+        }
         const h = oraLocale(FUSO);
         if (!r.prova && (h < ORA_DA || h >= ORA_A)) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: `Fuori orario: le chiamate partono tra le ${ORA_DA} e le ${ORA_A}.` } }); continue; }
         if (!r.prova && oggi >= MAX_GIORNO) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: `Limite di ${MAX_GIORNO} chiamate al giorno raggiunto.` } }); continue; }

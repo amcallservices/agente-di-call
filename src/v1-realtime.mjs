@@ -7,6 +7,7 @@ import { amplifica, guadagnoDi, ambienteDi, modelloDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
 import { salvaEsito, salvaTrascrizione } from './uscita.mjs';
 import { nuovoConto, aggiungiUso, registra } from './costi.mjs';
+import { secondiMassimi, qualitaDa } from './crediti.mjs';
 
 // Connessioni a OpenAI aperte in anticipo, mentre il telefono squilla: il saluto è già pronto
 // quando il cliente risponde. Chiave = callSid.
@@ -88,6 +89,9 @@ export function gestisciV1(chiamata, azienda) {
   const conto = nuovoConto();
   const operazioni = [];
   const modello = modelloDi(azienda, CONFIG.v1.modello);
+  // Con i crediti a tempo: la chiamata si chiude quando finiscono (illimitato = nessun limite)
+  const limiteS = secondiMassimi(azienda, azienda.uscita ? 'uscita' : 'entrata', qualitaDa(modello));
+  const timerCrediti = Number.isFinite(limiteS) ? setTimeout(() => { chiamata.log('crediti finiti: chiudo la chiamata'); chiamata.riaggancia(); }, Math.max(5, limiteS) * 1000) : null;
 
   const invia = (o) => {
     const m = JSON.stringify(o);
@@ -115,12 +119,13 @@ export function gestisciV1(chiamata, azienda) {
   };
 
   chiamata.allaFine = () => {
+    clearTimeout(timerCrediti);
     sessione?.ws.close();
     if (!chiamata.registrata && chiamata.streamSid) {
       chiamata.registrata = true;
       const prova = String(chiamata.callSid || '').startsWith('CAweb');
       registra({
-        azienda: azienda.uscita ? `${azienda.nome} (chiamate in uscita)` : azienda.nome, aziendaId: azienda.id || '',
+        azienda: azienda.uscita ? `${azienda.nome} (chiamate in uscita)` : azienda.nome, aziendaId: azienda.uscita ? (azienda.uscita.proprietario || '') : (azienda.id || ''),
         direzione: prova ? 'prova' : azienda.uscita ? 'uscita' : 'entrata',
         numero: azienda.uscita ? chiamata.parametri?.from : chiamata.chiamante,
         modello, durataS: (Date.now() - chiamata.t0) / 1000, operazioni, conto, callSid: chiamata.callSid, origine: azienda.uscita?.id,

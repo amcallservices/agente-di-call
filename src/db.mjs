@@ -84,7 +84,7 @@ export async function perNumero(n) {
 }
 
 export async function crea({ nome, numero, tipo }) {
-  const a = { ...nuovaAzienda({ nome, tipo }), ...nuoviId(), numero: normalizza(numero) };
+  const a = { ...nuovaAzienda({ nome, tipo }), ...nuoviId(), numero: normalizza(numero), piano: 'crediti', crediti: 0, contatori: { chiamate: 0, secondi: 0, crediti: 0 } };
   if (!conSupabase) {
     if (a.numero && locali.some((x) => x.numero === a.numero)) { const e = new Error('numero già usato'); e.codice = '23505'; throw e; }
     locali.push(a); salvaFile(); return a;

@@ -7,7 +7,8 @@ import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUsc
 import { leggiContatti, leggiNumero, metti, calendarioUscita, orariDa } from './uscita.mjs';
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
-import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro } from './pannello.mjs';
+import { regola, impostaPiano, puòChiamare, aCrediti, saldo, tariffa } from './crediti.mjs';
+import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaUscitaUtente } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
 const firma = (v) => createHmac('sha256', CONFIG.adminPassword + CONFIG.segreto).update(v).digest('hex');
@@ -163,7 +164,7 @@ export async function gestisciPannello(req, res, url) {
       let twilio = true;
       try { const j = await (await fetch(`${CONFIG.urlVoce}/salute`, { signal: AbortSignal.timeout(4000) })).json(); twilio = j.twilio !== false; } catch {}
       const q = url.searchParams;
-      html(res, paginaUscita(await elencaUscite(), { twilio, calendario: await calendarioUscita(), messaggio: q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Errore: collegamento di Google non riuscito, riprova.' : '', ...extra }));
+      html(res, paginaUscita((await elencaUscite()).filter((r) => !r.proprietario), { twilio, calendario: await calendarioUscita(), messaggio: q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Errore: collegamento di Google non riuscito, riprova.' : '', ...extra }));
     };
     if (req.method !== 'POST') { await mostra(); return true; }
     const p = await corpo(req);
@@ -172,7 +173,7 @@ export async function gestisciPannello(req, res, url) {
       let n = 0;
       try {
         const righe = p.azione === 'elimina' ? [await perId(taglia(p.id, 30))] : await elencaUscite(200);
-        for (const r of righe) if (r && r.riga === 'uscita' && !['in_coda', 'in_corso'].includes(r.stato)) { await elimina(r.id); n++; }
+        for (const r of righe) if (r && r.riga === 'uscita' && !r.proprietario && !['in_coda', 'in_corso'].includes(r.stato)) { await elimina(r.id); n++; }
       } catch (e) { await mostra({ messaggio: `Errore: ${e.message}` }); return true; }
       await mostra({ messaggio: n ? (n === 1 ? 'Chiamata eliminata.' : `${n} chiamate eliminate.`) : 'Niente da eliminare: le chiamate in coda o in corso non si cancellano.' });
       return true;
@@ -230,6 +231,59 @@ export async function gestisciPannello(req, res, url) {
     return true;
   }
 
+  // ── Chiamate in uscita dell'attività: /a/<token>/uscita ──
+  const mu = /^\/a\/([a-f0-9]+)\/uscita$/.exec(percorso);
+  if (mu) {
+    const a0 = await perToken(mu[1]);
+    if (!a0 || a0.riga) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
+    const mostra = async (extra = {}) => { const a = await perToken(mu[1]); html(res, paginaUscitaUtente(a, (await elencaUscite(300)).filter((r) => r.proprietario === a.id), extra)); };
+    if (req.method !== 'POST') { await mostra(); return true; }
+    const p = await corpo(req);
+    if (p.azione === 'elimina' || p.azione === 'pulisci') {
+      let n = 0;
+      const righe = p.azione === 'elimina' ? [await perId(taglia(p.id, 30))] : await elencaUscite(300);
+      for (const r of righe) if (r && r.riga === 'uscita' && r.proprietario === a0.id && !['in_coda', 'in_corso'].includes(r.stato)) { await elimina(r.id); n++; }
+      await mostra({ messaggio: n ? (n === 1 ? 'Chiamata eliminata.' : `${n} chiamate eliminate.`) : 'Niente da eliminare: le chiamate in coda o in corso restano.' });
+      return true;
+    }
+    const a = a0;
+    const valori = { istruzioni: taglia(p.istruzioni, 4000), domande: String(p.domande || '').slice(0, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'alta' ? 'alta' : 'standard', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' && collegato(a) ? '1' : '', mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
+    const comune = { proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(a.numero) };
+    if (valori.appuntamenti) comune.agenda = a.id;
+    if (!valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi le istruzioni per la chiamata.' }); return true; }
+    if (!puòChiamare(a, 'uscita', valori.qualita)) { await mostra({ valori, messaggio: `Errore: crediti insufficienti, servono almeno ${tariffa('uscita', valori.qualita)} crediti per un minuto di chiamata.` }); return true; }
+    const avvisa = () => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/avvia`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'errore');
+    try {
+      if (p.azione === 'browser') {
+        const r = await creaUscita({ ...comune, contatto: '', destinatario: '', stato: 'prova_browser', prova: true, creataIl: new Date().toISOString() });
+        await mostra({ valori, link: `${CONFIG.urlVoce}/provauscita/${r.token}` });
+        return true;
+      }
+      if (!comune.da) { await mostra({ valori, messaggio: 'Errore: l\'attività non ha ancora un numero di telefono collegato.' }); return true; }
+      if (p.azione === 'mio') {
+        const numero = leggiNumero(valori.mio);
+        if (!numero) { await mostra({ valori, messaggio: 'Errore: inserisci il tuo numero con il prefisso (+39…).' }); return true; }
+        if (numero === comune.da) { await mostra({ valori, messaggio: 'Errore: il tuo cellulare deve essere diverso dal numero dell\'attività.' }); return true; }
+        await metti([{ nome: 'Prova sul mio telefono', numero }], { ...comune, prova: true });
+        const esito = await avvisa();
+        await mostra({ valori, messaggio: /avviata|già/.test(esito) ? 'Sto chiamando il tuo telefono: rispondi tra pochi secondi.' : `Errore: non riesco ad avviare la chiamata (${esito}).` });
+        return true;
+      }
+      if (p.azione === 'avvia') {
+        const { ok, scartati } = leggiContatti(p.contatti);
+        if (p.consenso !== '1') { await mostra({ valori, messaggio: 'Errore: spunta la conferma sul consenso delle persone da chiamare.' }); return true; }
+        if (!ok.length) { await mostra({ valori, messaggio: 'Errore: nessun numero valido nell\'elenco.' }); return true; }
+        if (aCrediti(a) && saldo(a) < ok.length * tariffa('uscita', valori.qualita)) { await mostra({ valori, messaggio: `Errore: con ${saldo(a)} crediti non bastano nemmeno ${ok.length} minuti (uno a persona). Riduci l'elenco o chiedi una ricarica.` }); return true; }
+        await metti(ok, comune);
+        const esito = await avvisa();
+        await mostra({ valori: { ...valori, contatti: scartati.join('\n') }, messaggio: /avviata|già/.test(esito) ? `${ok.length} chiamate in coda${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.` : `Errore: chiamate salvate ma non avviate (${esito}).` });
+        return true;
+      }
+    } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
+    await mostra({ valori });
+    return true;
+  }
+
   // ── Scheda del cliente: /a/<token> ──
   const m = /^\/a\/([a-f0-9]+)$/.exec(percorso);
   if (m) {
@@ -238,7 +292,18 @@ export async function gestisciPannello(req, res, url) {
     const admin = èAdmin(req);
     if (req.method === 'POST') {
       let nuova = a; let msg = 'Salvato.';
-      try { nuova = (await salvaDalForm(a, await corpo(req), admin)) || a; } catch (e) { msg = numeroUsato(e) ? 'Questo numero è già assegnato a un\'altra attività.' : `Errore: ${e.message}`; }
+      const p = await corpo(req);
+      if (p.azione === 'crediti') {
+        if (!admin) { risposta(res, 403, 'text/plain; charset=utf-8', 'Solo l\'amministratore'); return true; }
+        try {
+          if (p.op === 'illimitato') { nuova = await impostaPiano(a.id, 'illimitato'); msg = 'Attività resa illimitata.'; }
+          else if (p.op === 'crediti') { nuova = await impostaPiano(a.id, 'crediti'); msg = 'Ora usa i crediti: saldo a zero, aggiungine.'; }
+          else { const n = Math.abs(Math.trunc(Number(String(p.crediti).replace(/\D/g, '')) || 0)); nuova = await regola(a.id, p.op === 'togli' ? -n : n, taglia(p.nota, 80)); msg = p.op === 'togli' ? `Tolti ${n} crediti.` : `Aggiunti ${n} crediti.`; }
+        } catch (e) { msg = `Errore: ${e.message}`; }
+        html(res, paginaAzienda(nuova || a, { admin, messaggio: msg }));
+        return true;
+      }
+      try { nuova = (await salvaDalForm(a, p, admin)) || a; } catch (e) { msg = numeroUsato(e) ? 'Questo numero è già assegnato a un\'altra attività.' : `Errore: ${e.message}`; }
       html(res, paginaAzienda(nuova, { admin, messaggio: msg }));
       return true;
     }

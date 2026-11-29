@@ -1,0 +1,54 @@
+// Crediti: tariffe, pacchetti, saldo e contatori di ogni attività. L'amministratore e le attività senza piano a crediti sono illimitati.
+import { perId, aggiorna } from './db.mjs';
+
+// crediti al minuto (si addebita al secondo, arrotondando per eccesso al credito intero a fine chiamata)
+export const TARIFFE = {
+  entrata: { standard: 5, alta: 8 },
+  uscita: { standard: 7, alta: 10 },
+};
+// Prezzo di listino: si può cambiare qui, il pagamento non è ancora attivo
+export const PACCHETTI = [
+  { euro: 10, crediti: 100 }, { euro: 25, crediti: 255 }, { euro: 50, crediti: 515 }, { euro: 100, crediti: 1050 },
+  { euro: 250, crediti: 2600 }, { euro: 500, crediti: 5250 }, { euro: 1000, crediti: 10550 },
+];
+export const PAGAMENTO_ATTIVO = false;
+
+export const qualitaDa = (modello) => (String(modello || '').includes('mini') ? 'standard' : 'alta');
+// le prove dal browser costano come una chiamata in entrata
+const tipoTariffa = (direzione) => (direzione === 'uscita' ? 'uscita' : 'entrata');
+export const tariffa = (direzione, qualita) => TARIFFE[tipoTariffa(direzione)][qualita === 'alta' ? 'alta' : 'standard'];
+export const costoCrediti = (direzione, qualita, durataS) => Math.ceil(Math.max(0, durataS) * tariffa(direzione, qualita) / 60 - 1e-9);
+
+export const aCrediti = (a) => a?.piano === 'crediti';
+export const saldo = (a) => Math.max(0, Math.floor(Number(a?.crediti) || 0));
+export const contatori = (a) => ({ chiamate: 0, secondi: 0, crediti: 0, ...(a?.contatori || {}) });
+
+// Può partire una chiamata? Serve almeno un minuto di credito
+export const puòChiamare = (a, direzione, qualita) => !aCrediti(a) || saldo(a) >= tariffa(direzione, qualita);
+// Secondi massimi di una chiamata con il saldo che c'è (Infinity se illimitata)
+export const secondiMassimi = (a, direzione, qualita) => (aCrediti(a) ? Math.floor(saldo(a) / tariffa(direzione, qualita) * 60) : Infinity);
+
+// A fine chiamata: aggiorna contatori e, se a crediti, il saldo. Ritorna i crediti consumati (0 se illimitata)
+export async function addebita(aziendaId, direzione, qualita, durataS) {
+  if (!aziendaId || !durataS) return 0;
+  const a = await perId(aziendaId);
+  if (!a || a.riga) return 0;
+  const c = contatori(a);
+  const costo = aCrediti(a) ? costoCrediti(direzione, qualita, durataS) : 0;
+  const patch = { contatori: { chiamate: c.chiamate + 1, secondi: c.secondi + Math.round(durataS), crediti: c.crediti + costo } };
+  if (aCrediti(a)) patch.crediti = Math.max(0, saldo(a) - costo);
+  await aggiorna(a.id, patch);
+  return costo;
+}
+
+// Aggiunta o tolta di crediti da parte dell'amministratore (delta positivo o negativo)
+export async function regola(aziendaId, delta, nota = '') {
+  const a = await perId(aziendaId);
+  if (!a) throw new Error('attività non trovata');
+  const d = Math.trunc(Number(delta));
+  if (!Number.isFinite(d) || d === 0) throw new Error('scrivi un numero di crediti');
+  const nuovo = Math.max(0, saldo(a) + d);
+  const mov = [{ quando: new Date().toISOString(), crediti: nuovo - saldo(a), nota: String(nota || '').slice(0, 80), saldo: nuovo }, ...(a.movimenti || [])].slice(0, 30);
+  return aggiorna(a.id, { piano: 'crediti', crediti: nuovo, movimenti: mov });
+}
+export const impostaPiano = (id, piano) => aggiorna(id, piano === 'crediti' ? { piano: 'crediti', crediti: 0 } : { piano: 'illimitato' });
