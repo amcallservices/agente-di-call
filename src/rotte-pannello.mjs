@@ -1,5 +1,5 @@
 // Le pagine del pannello (amministratore, scheda del cliente, collegamento Google).
-// Le usano sia Vercel (api/index.mjs) sia il server voce (server.mjs).
+// Le usano sia Vercel (api/index.mjs) sia il server voce (voce.mjs).
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { elenca, perToken, crea, aggiorna, elimina } from './db.mjs';
