@@ -7,6 +7,7 @@ const orari = (feriali, sabato = [], domenica = []) => ({ 0: domenica, 1: ferial
 export const TIPI = {
   generico: {
     etichetta: 'Attività generica',
+    esempioPrezzo: '40',
     parola: 'appuntamento',
     capacita: 1,
     passo: 15,
@@ -16,6 +17,7 @@ export const TIPI = {
   },
   medico: {
     etichetta: 'Studio medico / dentistico',
+    esempioPrezzo: '80',
     parola: 'visita',
     capacita: 1,
     passo: 15,
@@ -28,6 +30,7 @@ export const TIPI = {
   },
   parrucchiere: {
     etichetta: 'Parrucchiere / barbiere / estetista',
+    esempioPrezzo: '25',
     parola: 'appuntamento',
     capacita: 2,
     passo: 15,
@@ -38,6 +41,8 @@ export const TIPI = {
   },
   ristorante: {
     etichetta: 'Ristorante / locale',
+    esempioPrezzo: '35',
+    unitaPrezzo: ' a persona',
     parola: 'prenotazione',
     capacita: 8,
     passo: 30,
@@ -49,13 +54,14 @@ export const TIPI = {
   },
   officina: {
     etichetta: 'Officina / carrozzeria',
+    esempioPrezzo: 'da 120',
     parola: 'appuntamento',
     capacita: 2,
     passo: 30,
     servizi: [{ nome: 'Tagliando', durata: 120 }, { nome: 'Controllo e diagnosi', durata: 60 }, { nome: 'Cambio gomme', durata: 60 }],
     orari: orari([['08:00', '12:30'], ['14:00', '18:00']], [['08:00', '12:00']]),
     regole: `- Chiedi sempre marca, modello e anno dell'auto e cosa c'è da fare, e scrivili nelle note.
-- Non dai mai prezzi o tempi di lavorazione: glieli dicono in officina vedendo la macchina.`,
+- Dai un prezzo solo se è scritto nell'elenco dei servizi, e dillo come indicativo. Per tutto il resto e per i tempi di lavorazione di' che glieli dicono in officina vedendo la macchina.`,
   },
 };
 

@@ -78,8 +78,8 @@ button.peri{background:#fff;color:var(--er);border-color:#e6b9b5}
 .interr input:focus-visible+.sw{outline:3px solid #7fc4b6;outline-offset:2px}
 .fasce{display:grid;gap:8px}.fascia{display:flex;align-items:center;gap:8px}.fascia input{min-width:0}.fascia span{color:var(--mu)}
 .chiuso{color:var(--mu);margin:0;min-height:44px;display:flex;align-items:center}
-.servizio{display:grid;grid-template-columns:1fr 110px 44px;gap:8px;margin:0 0 8px}
-@media(max-width:560px){.servizio{grid-template-columns:1fr 96px 44px}}
+.servizio{display:grid;grid-template-columns:1fr 96px 120px 44px;gap:8px;margin:0 0 8px}
+@media(max-width:560px){.servizio{grid-template-columns:1fr 1fr 44px}.servizio input:first-child{grid-column:1/-1}}
 .servizio button{padding:0}
 .domanda{display:grid;grid-template-columns:1fr 150px 44px;gap:8px;margin:0 0 8px}
 @media(max-width:560px){.domanda{grid-template-columns:1fr 44px}.domanda input{grid-column:1/-1}.domanda select{grid-column:1}}
@@ -159,7 +159,7 @@ export function paginaAzienda(a, { admin = false, messaggio = '' } = {}) {
   const voci = VOCI.map(([k, n]) => `<option value="${k}"${k === a.voce ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const giorni = NOMI_GIORNI.map(([k, n]) => `<div class="giorno" data-g="${k}" data-v="${esc(fasceTesto(a.orari?.[k]))}" data-n="${n}"><noscript><label>${n}<input name="g${k}" value="${esc(fasceTesto(a.orari?.[k]))}" placeholder="chiuso"></label></noscript></div>`).join('');
   const domande = (a.domande || []).map((d) => `${d.testo} | ${d.obbligatoria ? 'o' : 'f'}`).join('\n');
-  const servizi = a.servizi.map((s) => `${s.nome} | ${s.durata}`).join('\n');
+  const servizi = a.servizi.map((s) => `${s.nome} | ${s.durata} | ${s.prezzo || ''}`).join('\n');
   const prova = `${CONFIG.urlVoce}/test/${a.token}`;
   const passi = [
     { ok: Boolean(a.numero), t: 'Numero di telefono', d: a.numero ? `Le chiamate a ${a.numero} arrivano al tuo assistente.` : 'Il numero non è ancora collegato. Lo configura chi ti ha dato questo link.' },
@@ -196,7 +196,7 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 <label for="info">Informazioni utili</label><span class="aiuto">Indirizzo, come arrivare, parcheggio, prezzi, regole, domande frequenti. L'assistente risponde solo con quello che scrivi qui.</span>
 <textarea id="info" name="info" placeholder="Es. Siamo in via Roma 10, parcheggio gratuito dietro l'edificio. Accettiamo carte e contanti.">${esc(a.info)}</textarea></section>
 
-<section class="card"><header><h2>Cosa offri</h2><p>I servizi che i clienti possono prenotare, con la durata.</p></header>
+<section class="card"><header><h2>Cosa offri</h2><p>I servizi che i clienti possono prenotare, con durata e prezzo. Il prezzo è facoltativo: se lo lasci vuoto l'assistente non lo dice.</p></header>
 <div id="servizi"></div><noscript><textarea name="servizi">${esc(servizi)}</textarea></noscript>
 <button type="button" class="sec" id="aggServizio">${ico('plus')}Aggiungi servizio</button>
 <details class="avanzate"><summary>Impostazioni avanzate</summary>
@@ -228,10 +228,10 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 var f=document.getElementById('modulo');
 // Servizi
 var box=document.getElementById('servizi');
-function riga(n,d){var r=document.createElement('div');r.className='servizio';
- r.innerHTML='<input aria-label="Nome del servizio" placeholder="Es. Taglio" maxlength="80"><input aria-label="Durata in minuti" type="number" min="5" max="480" step="5" placeholder="Minuti"><button type="button" class="ghost" aria-label="Rimuovi servizio">${ico('x')}</button>';
- r.children[0].value=n||'';r.children[1].value=d||'';r.children[2].onclick=function(){r.remove()};box.appendChild(r)}
-${JSON.stringify(a.servizi.map((s) => [s.nome, s.durata]))}.forEach(function(s){riga(s[0],s[1])});
+function riga(n,d,pr){var r=document.createElement('div');r.className='servizio';
+ r.innerHTML='<input aria-label="Nome del servizio" placeholder="Es. Taglio" maxlength="80"><input aria-label="Durata in minuti" type="number" min="5" max="480" step="5" placeholder="Minuti"><input aria-label="Prezzo in euro (facoltativo)" placeholder="Prezzo, es. ${esc(TIPI[a.tipo]?.esempioPrezzo || '40')}" maxlength="40"><button type="button" class="ghost" aria-label="Rimuovi servizio">${ico('x')}</button>';
+ r.children[0].value=n||'';r.children[1].value=d||'';r.children[2].value=pr||'';r.children[3].onclick=function(){r.remove()};box.appendChild(r)}
+${JSON.stringify(a.servizi.map((s) => [s.nome, s.durata, s.prezzo || '']))}.forEach(function(s){riga(s[0],s[1],s[2])});
 if(!box.children.length)riga('',30);
 document.getElementById('aggServizio').onclick=function(){riga('',30);box.lastChild.children[0].focus()};
 var ts=document.createElement('textarea');ts.name='servizi';ts.hidden=true;f.appendChild(ts);
@@ -261,7 +261,7 @@ document.querySelectorAll('.giorno').forEach(function(g){
  cb.onchange=mostra;mostra();g.leggi=function(){h.value=cb.checked?[].map.call(fasce.children,function(e){return e.children[0].value+'-'+e.children[2].value}).join(', '):''}});
 f.addEventListener('submit',function(){
  td.value=[].map.call(dom.children,function(r){var t=r.children[0].value.replace(/\\|/g,'/').trim();return t?t+' | '+r.children[1].value:''}).filter(Boolean).join('\\n');
- ts.value=[].map.call(box.children,function(r){var n=r.children[0].value.trim(),d=r.children[1].value;return n&&d?n+' | '+d:''}).filter(Boolean).join('\\n');
+ ts.value=[].map.call(box.children,function(r){var n=r.children[0].value.replace(/\\|/g,'/').trim(),d=r.children[1].value,pr=r.children[2].value.replace(/\\|/g,'/').trim();return n&&d?n+' | '+d+' | '+pr:''}).filter(Boolean).join('\\n');
  document.querySelectorAll('.giorno').forEach(function(g){g.leggi&&g.leggi()})});
 // Anteprima saluto
 function ant(){var s=document.getElementById('sal').value.trim(),n=document.getElementById('nome').value.trim(),a=document.getElementById('ass').value.trim();

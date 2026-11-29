@@ -82,3 +82,17 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(!strumenti(a).find((x) => x.name === 'prenota').parameters.properties.risposte);
   console.log('✅ domande ok');
 }
+
+// ── Prezzi dei servizi ──
+{
+  const { leggiServizi } = await import('../src/rotte-pannello.mjs');
+  const { istruzioni } = await import('../src/persona.mjs');
+  const { nuovaAzienda } = await import('../src/modelli.mjs');
+  const s = leggiServizi('Taglio | 30 | 25\nColore | 90\nMenu | 60 | da 30');
+  assert.deepEqual(s.map((x) => x.prezzo), ['25', '', 'da 30']);
+  const r = nuovaAzienda({ nome: 'R', tipo: 'ristorante' });
+  const t = istruzioni({ ...r, servizi: [{ nome: 'Tavolo', durata: 90, prezzo: '35' }] });
+  assert.ok(t.includes('prezzo 35 € a persona') && t.includes('# Prezzi'));
+  assert.ok(!istruzioni(r).includes('# Prezzi'));
+  console.log('✅ prezzi ok');
+}

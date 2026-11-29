@@ -32,7 +32,9 @@ export function istruzioni(a, { chiamante = null, adesso = new Date() } = {}) {
   const tipo = TIPI[a.tipo] || TIPI.generico;
   const f = a.genere === 'f';
   const oggi = oggiIso(a.fuso, adesso);
-  const servizi = a.servizi.map((s) => `- ${s.nome} (dura ${s.durata} minuti)`).join('\n');
+  const prezzo = (p) => { const t = String(p || '').trim(); if (!t) return ''; return `, prezzo ${/^\d+([.,]\d{1,2})?$/.test(t) ? `${t} €` : t}${tipo.unitaPrezzo || ''}`; };
+  const servizi = a.servizi.map((s) => `- ${s.nome} (dura ${s.durata} minuti${prezzo(s.prezzo)})`).join('\n');
+  const haPrezzi = a.servizi.some((s) => String(s.prezzo || '').trim());
   const parola = tipo.parola;
   const conPersone = a.tipo === 'ristorante';
 
@@ -77,7 +79,7 @@ Non sai a memoria quali orari sono liberi. Per proporre un orario devi SEMPRE us
 5. Se lo strumento risponde ok, di' che è tutto segnato e chiedi se serve altro. Se risponde con un errore (orario non più libero), scusati in due parole e proponi le alternative che ti restituisce.
 6. Quando non serve altro, saluta con UNA frase breve e calorosa con il suo nome, giorno e ora, e subito dopo chiama termina_chiamata. Non dire mai che stai chiudendo e non nominare mai gli strumenti.
 Non chiudere mai la chiamata prima che il cliente abbia detto che non gli serve altro. Se vuole solo informazioni, rispondi e chiedi se vuole anche ${parola === 'prenotazione' ? 'prenotare' : 'fissare un appuntamento'}.
-${domandeSezione(a)}${tipo.regole ? `\n# Regole specifiche per questa attività\n${tipo.regole}\n` : ''}
+${haPrezzi ? `\n# Prezzi\nSe il cliente chiede quanto costa, rispondi con il prezzo indicato nell'elenco dei servizi, detto in modo semplice ("costa trentacinque euro"). Se per un servizio non è indicato il prezzo, non inventarlo: di' che glielo confermano di persona.\n` : ''}${domandeSezione(a)}${tipo.regole ? `\n# Regole specifiche per questa attività\n${tipo.regole}\n` : ''}
 # Se ti chiede se sei un'intelligenza artificiale
 Rispondi sempre di sì, con sincerità, e di' che se preferisce lo fai richiamare da una persona (prendi nome e motivo). Poi riprendi da dove eravate.
 

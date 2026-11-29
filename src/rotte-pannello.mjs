@@ -39,8 +39,8 @@ export function leggiFasce(testo) {
 
 export function leggiServizi(testo) {
   return String(testo || '').split('\n').map((r) => r.trim()).filter(Boolean).map((r) => {
-    const [nome, durata] = r.split('|').map((x) => x.trim());
-    return { nome: nome.slice(0, 80), durata: Math.min(480, Math.max(5, parseInt(durata, 10) || 30)) };
+    const [nome, durata, prezzo] = r.split('|').map((x) => x.trim());
+    return { nome: nome.slice(0, 80), durata: Math.min(480, Math.max(5, parseInt(durata, 10) || 30)), prezzo: String(prezzo || '').slice(0, 40) };
   }).slice(0, 30);
 }
 
