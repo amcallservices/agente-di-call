@@ -6,6 +6,7 @@ import { istruzioni, saluto, strumenti } from './persona.mjs';
 import { amplifica, guadagnoDi, ambienteDi, modelloDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
 import { salvaEsito, salvaTrascrizione } from './uscita.mjs';
+import { nuovoConto, aggiungiUso, registra } from './costi.mjs';
 
 // Connessioni a OpenAI aperte in anticipo, mentre il telefono squilla: il saluto è già pronto
 // quando il cliente risponde. Chiave = callSid.
@@ -84,6 +85,9 @@ export function gestisciV1(chiamata, azienda) {
   const risposteConAudio = new Set();
   const turni = [];
   const trascrizione = [];
+  const conto = nuovoConto();
+  const operazioni = [];
+  const modello = modelloDi(azienda, CONFIG.v1.modello);
 
   const invia = (o) => {
     const m = JSON.stringify(o);
@@ -112,6 +116,16 @@ export function gestisciV1(chiamata, azienda) {
 
   chiamata.allaFine = () => {
     sessione?.ws.close();
+    if (!chiamata.registrata && chiamata.streamSid) {
+      chiamata.registrata = true;
+      const prova = String(chiamata.callSid || '').startsWith('CAweb');
+      registra({
+        azienda: azienda.uscita ? `${azienda.nome} (chiamate in uscita)` : azienda.nome, aziendaId: azienda.id || '',
+        direzione: prova ? 'prova' : azienda.uscita ? 'uscita' : 'entrata',
+        numero: azienda.uscita ? chiamata.parametri?.from : chiamata.chiamante,
+        modello, durataS: (Date.now() - chiamata.t0) / 1000, operazioni, conto, callSid: chiamata.callSid,
+      });
+    }
     if (azienda.uscita) salvaTrascrizione(azienda.uscita.id, trascrizione.join('\n'));
     if (turni.length) chiamata.log('⏱ ritardi (fine frase → primo audio):', turni.join(', '), 'ms');
   };
@@ -162,6 +176,7 @@ export function gestisciV1(chiamata, azienda) {
 
       case 'response.done': {
         const r = e.response;
+        aggiungiUso(conto, r?.usage);
         if (r?.status === 'failed') chiamata.log('risposta fallita', r.status_details);
         if (salutoInCorso) {
           salutoInCorso = false;
@@ -197,6 +212,7 @@ export function gestisciV1(chiamata, azienda) {
       return;
     }
     if (c.name === 'termina_chiamata') {
+      operazioni.push({ nome: 'termina_chiamata', ok: true, quando: new Date().toISOString(), dettaglio: '' });
       invia({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: c.call_id, output: '{"ok":true}' } });
       if (haParlato) return riattaccaDopoAverParlato();
       // vuole chiudere senza aver salutato: prima il saluto, poi si riattacca
@@ -221,6 +237,8 @@ export function gestisciV1(chiamata, azienda) {
       risultato = { ok: false, errore: 'problema tecnico temporaneo: di\' al cliente che lo faranno richiamare' };
     }
     chiamata.log(`↩ ${c.name}`, risultato);
+    operazioni.push({ nome: c.name, ok: risultato.ok !== false, quando: new Date().toISOString(),
+      dettaglio: [argomenti.servizio, argomenti.data, argomenti.ora, argomenti.nome, argomenti.esito].filter(Boolean).join(' ').slice(0, 120), ...(risultato.ok === false && risultato.errore ? { errore: String(risultato.errore).slice(0, 120) } : {}) });
     invia({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: c.call_id, output: JSON.stringify(risultato) } });
     invia({ type: 'response.create' });
   }

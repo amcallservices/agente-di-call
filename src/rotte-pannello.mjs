@@ -2,11 +2,11 @@
 // Le usano sia Vercel (api/index.mjs) sia il server voce (voce.mjs).
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
-import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita } from './db.mjs';
+import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita, elencaRighe } from './db.mjs';
 import { leggiContatti, leggiNumero, metti, calendarioUscita, orariDa } from './uscita.mjs';
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
-import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita } from './pannello.mjs';
+import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
 const firma = (v) => createHmac('sha256', CONFIG.adminPassword + CONFIG.segreto).update(v).digest('hex');
@@ -130,6 +130,13 @@ export async function gestisciPannello(req, res, url) {
       return true;
     }
     html(res, èAdmin(req) ? paginaAdmin(await elenca()) : paginaLogin());
+    return true;
+  }
+
+  // ── Registro e costi (solo amministratore) ──
+  if (req.method === 'GET' && percorso === '/admin/registro') {
+    if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+    html(res, paginaRegistro(await elencaRighe('registro', 300)));
     return true;
   }
 

@@ -217,7 +217,7 @@ ${doppio.length ? `<div class="avviso" role="alert">Questo numero è usato anche
   }).join('');
   const webhook = `${CONFIG.urlVoce}/twilio/${CONFIG.segreto}/voce`;
   return pagina('Attività', `<div class="app med">
-<div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><button type="button" class="ghost pic" data-apri="dlgGuida">Collegare Twilio</button><a class="btn sec pic" href="/admin/uscita">Chiamate in uscita</a><a class="btn sec pic" href="/">Vai al sito</a></span></div>
+<div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><button type="button" class="ghost pic" data-apri="dlgGuida">Collegare Twilio</button><a class="btn sec pic" href="/admin/registro">Registro e costi</a><a class="btn sec pic" href="/admin/uscita">Chiamate in uscita</a><a class="btn sec pic" href="/">Vai al sito</a></span></div>
 <div class="titolo"><div><h1>Le tue attività</h1><p class="sub">${aziende.length ? `${aziende.length} ${aziende.length === 1 ? 'attività' : 'attività'}, ${pronte} ${pronte === 1 ? 'pronta' : 'pronte'} a ricevere chiamate.` : 'Ogni attività ha un numero di telefono, un assistente e un calendario.'}</p></div><button type="button" data-apri="dlgNuova">${ico('plus')}Nuova attività</button></div>
 ${aziende.length ? `<div class="filtri"><div class="sch" role="group" aria-label="Filtra le attività"><button type="button" data-f="tutte" aria-pressed="true">Tutte<b>${aziende.length}</b></button><button type="button" data-f="pronte" aria-pressed="false">Pronte<b>${pronte}</b></button><button type="button" data-f="da" aria-pressed="false">Da completare<b>${aziende.length - pronte}</b></button></div>
 <input class="cerca" id="cerca" type="search" placeholder="Cerca un'attività" aria-label="Cerca un'attività"></div>` : ''}
@@ -271,7 +271,7 @@ export function paginaUscita(righe, { messaggio = '', link = '', valori = {}, tw
 ${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.richiamare_quando ? `<p class="sub" style="margin:4px 0 0">Richiamare: ${esc(e.richiamare_quando)}</p>` : ''}${dettaglio}</article>`;
   }).join('');
   return pagina('Chiamate in uscita', `<div class="app med">
-<div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><a class="btn sec pic" href="/admin">${ico('back')}Attività</a></span></div>
+<div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><a class="btn sec pic" href="/admin/registro">Registro e costi</a><a class="btn sec pic" href="/admin">${ico('back')}Attività</a></span></div>
 <div class="titolo"><div><h1>Chiamate in uscita</h1><p class="sub">Solo per l'amministratore. L'assistente chiama i numeri che inserisci e fa le domande che scrivi.</p></div></div>
 ${twilio ? '' : '<div class="avviso" role="alert">Sul server delle chiamate (Railway) mancano TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN: le prove nel browser funzionano, le chiamate vere no.</div>'}
 <section class="card" style="margin-bottom:16px"><h2>Calendario per gli appuntamenti</h2>
@@ -309,6 +309,40 @@ ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px
 <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Ultime chiamate</h2>${righe.some((r) => !['in_coda', 'in_corso'].includes(r.stato)) ? `<form method="post" action="/admin/uscita" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutte le chiamate dall\\'elenco?')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutte</button></form>` : ''}</div>
 ${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
 </div>${COPIA_JS}${messaggioHtml(messaggio)}`);
+}
+
+
+const NOMI_OP = { controlla_disponibilita: 'Controllo disponibilità', prenota: 'Prenotazione', salva_esito: 'Esito salvato', termina_chiamata: 'Chiamata chiusa' };
+const NOMI_DIR = { entrata: 'In entrata', uscita: 'In uscita', prova: 'Prova nel browser' };
+const usd = (n) => `$${Number(n || 0).toFixed(n >= 1 ? 2 : 4)}`;
+const durataTxt = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.round((s || 0) % 60)).padStart(2, '0')}`;
+
+export function paginaRegistro(righe) {
+  const somma = (lista) => ({ n: lista.length, min: lista.reduce((t, r) => t + (r.durataS || 0), 0) / 60, oa: lista.reduce((t, r) => t + (r.costoOpenAI || 0), 0), tw: lista.reduce((t, r) => t + (r.costoTwilio || 0), 0) });
+  const adesso = Date.now();
+  const oggi = somma(righe.filter((r) => new Date(r.quando).toDateString() === new Date(adesso).toDateString()));
+  const mese = somma(righe.filter((r) => adesso - new Date(r.quando) < 30 * 86400000));
+  const tutto = somma(righe);
+  const blocco = (t, x) => `<div class="card" style="padding:16px"><p class="sub" style="margin:0">${t}</p><p style="margin:6px 0 0;font-size:1.5rem;font-weight:600">${usd(x.oa + x.tw)}</p><p class="sub" style="margin:4px 0 0">${x.n} chiamate, ${x.min.toFixed(1)} min<br>OpenAI ${usd(x.oa)}, Twilio ${usd(x.tw)}</p></div>`;
+  const perAtt = {};
+  for (const r of righe) { const k = r.azienda || 'Senza nome'; (perAtt[k] ||= []).push(r); }
+  const tabella = Object.entries(perAtt).map(([k, l]) => { const x = somma(l); return `<tr><td>${esc(k)}</td><td>${x.n}</td><td>${x.min.toFixed(1)}</td><td>${usd(x.oa)}</td><td>${usd(x.tw)}</td><td><b>${usd(x.oa + x.tw)}</b></td></tr>`; }).join('');
+  const quando = (r) => new Date(r.quando).toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const elenco = righe.map((r) => {
+    const ops = (r.operazioni || []).map((o) => `<li>${o.ok ? ico('check') : ico('clock')} ${esc(NOMI_OP[o.nome] || o.nome)}${o.dettaglio ? `, ${esc(o.dettaglio)}` : ''}${o.errore ? ` (${esc(o.errore)})` : ''}</li>`).join('');
+    const u = r.uso || {};
+    return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(r.azienda || '')}</b><span class="chip">${esc(NOMI_DIR[r.direzione] || r.direzione)}</span><span class="sub" style="margin:0 0 0 auto">${esc(quando(r))}</span></div>
+<p style="margin:8px 0 0">Durata ${durataTxt(r.durataS)}, modello ${esc(r.modello || '')}${r.numero ? `, numero ${esc(r.numero)}` : ''}</p>
+<p style="margin:4px 0 0"><b>${usd(r.costo)}</b> <span class="sub">(OpenAI ${usd(r.costoOpenAI)}, Twilio ${usd(r.costoTwilio)})</span></p>
+<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Operazioni e consumi</summary>${ops ? `<ul style="list-style:none;padding:0;margin:8px 0">${ops}</ul>` : '<p class="sub">Nessuna operazione.</p>'}<p class="sub" style="margin:4px 0 0">Token audio: ${(u.aIn || 0) + (u.aInC || 0)} in, ${u.aOut || 0} out. Token testo: ${(u.tIn || 0) + (u.tInC || 0)} in, ${u.tOut || 0} out.</p></details></article>`;
+  }).join('');
+  return pagina('Registro', `<div class="app med">
+<div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><a class="btn sec pic" href="/admin">${ico('back')}Attività</a></span></div>
+<div class="titolo"><div><h1>Registro e costi</h1><p class="sub">Ogni chiamata con durata, operazioni e costo. I costi sono stime in dollari: OpenAI dai token realmente usati, Twilio dai minuti (listino Italia). La fattura vera è quella dei fornitori.</p></div></div>
+<div class="griglia" style="margin-bottom:20px">${blocco('Oggi', oggi)}${blocco('Ultimi 30 giorni', mese)}${blocco('Tutto il registro', tutto)}</div>
+${tabella ? `<h2>Per attività</h2><div class="card" style="overflow-x:auto;margin-bottom:24px"><table style="width:100%;border-collapse:collapse;font-size:.95rem"><thead><tr style="text-align:left"><th>Attività</th><th>Chiamate</th><th>Minuti</th><th>OpenAI</th><th>Twilio</th><th>Totale</th></tr></thead><tbody>${tabella}</tbody></table></div>` : ''}
+<h2>Chiamate</h2>${elenco || '<div class="card vuoto">Ancora nessuna chiamata registrata. Compaiono qui al termine di ogni chiamata, anche di prova.</div>'}
+</div>`);
 }
 
 const NOMI_GIORNI = [['1', 'Lunedì'], ['2', 'Martedì'], ['3', 'Mercoledì'], ['4', 'Giovedì'], ['5', 'Venerdì'], ['6', 'Sabato'], ['0', 'Domenica']];

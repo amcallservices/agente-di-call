@@ -235,3 +235,22 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(istruzioni(a).includes('recapito telefonico') && istruzioni(a).includes('chiocciola'));
   console.log('✅ recapiti ok');
 }
+
+// ── Costi e registro ──
+{
+  const c = await import('../src/costi.mjs');
+  const conto = c.nuovoConto();
+  c.aggiungiUso(conto, { input_token_details: { text_tokens: 1000, audio_tokens: 2000, cached_tokens_details: { text_tokens: 400, audio_tokens: 0 } }, output_token_details: { text_tokens: 50, audio_tokens: 1000 } });
+  assert.deepEqual(conto, { tIn: 600, tInC: 400, aIn: 2000, aInC: 0, tOut: 50, aOut: 1000 });
+  const mini = c.costoOpenAI('gpt-realtime-2.1-mini', conto);
+  assert.ok(Math.abs(mini - (600 * 0.6 + 400 * 0.06 + 50 * 2.4 + 2000 * 10 + 1000 * 20) / 1e6) < 1e-12);
+  assert.ok(c.costoOpenAI('gpt-realtime', conto) > mini);
+  assert.equal(c.costoTwilio('entrata', '+390212345', 61), 2 * 0.004);
+  assert.equal(c.costoTwilio('uscita', '+393331234567', 30), 0.0445);
+  assert.equal(c.costoTwilio('prova', '', 100), 0);
+  const { paginaRegistro } = await import('../src/pannello.mjs');
+  const h = paginaRegistro([{ quando: new Date().toISOString(), azienda: 'A', direzione: 'entrata', durataS: 75, modello: 'm', costo: 0.05, costoOpenAI: 0.04, costoTwilio: 0.01, operazioni: [{ nome: 'prenota', ok: true, dettaglio: 'Visita' }], uso: conto }]);
+  assert.ok(h.includes('Registro e costi') && h.includes('Prenotazione') && h.includes('1:15'));
+  [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
+  console.log('✅ costi ok');
+}
