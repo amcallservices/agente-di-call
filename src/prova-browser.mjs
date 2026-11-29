@@ -19,10 +19,10 @@ const st = (t) => { document.getElementById('st').textContent = t; };
 const mu = (x) => { const B = 0x84, C = 32635; let s = x < 0 ? 0x80 : 0; if (x < 0) x = -x; if (x > C) x = C; x += B;
   let e = 7; for (let m = 0x4000; (x & m) === 0 && e > 0; e--, m >>= 1); return ~(s | (e << 4) | ((x >> (e + 3)) & 0x0f)) & 0xff; };
 const MU = new Int16Array(256); for (let i = 0; i < 256; i++) { const u = ~i & 0xff; const t = (((u & 0x0f) << 3) + 0x84) << ((u & 0x70) >> 4); MU[i] = (u & 0x80) ? (0x84 - t) : (t - 0x84); }
-let ws, ctx, stream, proc, src, prossimo = 0, riprodotti = [], timers = [], attivo = false;
+let wl, ping, ws, ctx, stream, proc, src, prossimo = 0, riprodotti = [], timers = [], attivo = false;
 const b64 = (u8) => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
 function ferma(msg) {
-  attivo = false; timers.forEach(clearTimeout); timers = []; riprodotti.forEach((n) => { try { n.stop(); } catch {} }); riprodotti = [];
+  attivo = false; clearInterval(ping); try { wl && wl.release(); } catch {} timers.forEach(clearTimeout); timers = []; riprodotti.forEach((n) => { try { n.stop(); } catch {} }); riprodotti = [];
   try { proc && proc.disconnect(); src && src.disconnect(); } catch {} stream && stream.getTracks().forEach((t) => t.stop());
   try { ws && ws.readyState < 2 && ws.close(); } catch {} try { ctx && ctx.close(); } catch {}
   document.getElementById('avvia').disabled = false; document.getElementById('chiudi').disabled = true; st(msg || 'Chiamata terminata.');
@@ -42,14 +42,16 @@ document.getElementById('avvia').onclick = async () => {
     const r = await fetch('/test/' + TOKEN + '/avvia', { method: 'POST' }); if (!r.ok) throw new Error('Impossibile avviare (' + r.status + ')');
     const { gettone, callSid, numero } = await r.json();
     ctx = new (window.AudioContext || window.webkitAudioContext)(); await ctx.resume(); prossimo = 0; attivo = true;
+    try { if (navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); } catch {} // schermo acceso: se si spegne il telefono sospende il microfono
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/media/' + gettone);
     ws.onopen = () => {
       ws.send(JSON.stringify({ event: 'start', start: { streamSid: 'MZ' + callSid, callSid, customParameters: { from: '+390000000000', to: numero } } }));
+      ping = setInterval(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ event: 'ping' })); }, 15000);
       src = ctx.createMediaStreamSource(stream); proc = ctx.createScriptProcessor(2048, 1, 1);
       const rapporto = ctx.sampleRate / 8000; let t0 = Date.now(), resto = [];
       proc.onaudioprocess = (e) => {
         if (!attivo || ws.readyState !== 1) return; const inp = e.inputBuffer.getChannelData(0), out = new Uint8Array(Math.floor(inp.length / rapporto));
-        for (let i = 0; i < out.length; i++) { const p = i * rapporto, a = Math.floor(p), f = p - a, x = inp[a] + ((inp[Math.min(a + 1, inp.length - 1)] - inp[a]) * f); out[i] = mu(Math.max(-1, Math.min(1, x)) * 32767); }
+        for (let i = 0; i < out.length; i++) { const da = Math.floor(i * rapporto), fino = Math.min(inp.length, Math.floor((i + 1) * rapporto)); let somma = 0; for (let k = da; k < fino; k++) somma += inp[k]; const x = fino > da ? somma / (fino - da) : inp[da]; out[i] = mu(Math.max(-1, Math.min(1, x)) * 32767); } // media dei campioni: evita il fruscio che peggiora le consonanti
         ws.send(JSON.stringify({ event: 'media', media: { payload: b64(out), timestamp: String(Date.now() - t0) } }));
       };
       src.connect(proc); proc.connect(ctx.destination); // ctx.destination solo per far girare il processore: nessun eco, l'uscita è muta
@@ -63,5 +65,6 @@ document.getElementById('avvia').onclick = async () => {
     ws.onerror = () => ferma('Errore di collegamento.');
   } catch (e) { ferma('Non riesco ad avviare: ' + (e.message || e) + '. Consenti il microfono nel browser.'); }
 };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && attivo) { try { ctx && ctx.resume(); } catch {} try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((x) => { wl = x; }); } catch {} } });
 document.getElementById('chiudi').onclick = () => { try { ws.send(JSON.stringify({ event: 'stop' })); } catch {} ferma(); };
 </script></main></body></html>`;

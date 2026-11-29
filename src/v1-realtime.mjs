@@ -3,7 +3,7 @@
 import WebSocket from 'ws';
 import { CONFIG } from './config.mjs';
 import { istruzioni, saluto, strumenti } from './persona.mjs';
-import { amplifica, guadagnoDi, ambienteDi } from './volume.mjs';
+import { amplifica, guadagnoDi, ambienteDi, modelloDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
 
 // Connessioni a OpenAI aperte in anticipo, mentre il telefono squilla: il saluto è già pronto
@@ -23,11 +23,12 @@ export async function preriscalda(callSid, chiamante, azienda, attesaMassimaMs =
 function configurazioneSessione(azienda, chiamante) {
   const v = CONFIG.v1;
   const amb = ambienteDi(azienda);
+  const modello = modelloDi(azienda, v.modello);
   return {
     type: 'realtime',
-    model: v.modello,
+    model: modello,
     output_modalities: ['audio'],
-    ...(v.modello.startsWith('gpt-realtime-2') ? { reasoning: { effort: v.ragionamento } } : {}),
+    ...(modello.startsWith('gpt-realtime-2') ? { reasoning: { effort: v.ragionamento } } : {}),
     instructions: istruzioni(azienda, { chiamante }),
     audio: {
       input: {
@@ -44,7 +45,7 @@ function configurazioneSessione(azienda, chiamante) {
 }
 
 function apriSessione(chiamante, azienda) {
-  const ws = new WebSocket(`wss://api.openai.com/v1/realtime?model=${encodeURIComponent(CONFIG.v1.modello)}`, {
+  const ws = new WebSocket(`wss://api.openai.com/v1/realtime?model=${encodeURIComponent(modelloDi(azienda, CONFIG.v1.modello))}`, {
     headers: { Authorization: `Bearer ${CONFIG.openaiKey}` },
   });
   const s = { ws, azienda, pronta: false, inAttesa: [], eventi: [], tAperta: Date.now() };

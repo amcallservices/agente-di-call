@@ -160,3 +160,14 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal(ambienteDi({ ambiente: 'molto' }).interrompi, false);
   console.log('✅ ambiente ok');
 }
+
+// ── Qualità e nomi ──
+{
+  const { modelloDi } = await import('../src/volume.mjs');
+  const { nuovaAzienda } = await import('../src/modelli.mjs');
+  const { istruzioni } = await import('../src/persona.mjs');
+  assert.equal(modelloDi({ qualita: 'alta' }, 'mini'), 'gpt-realtime');
+  assert.equal(modelloDi({}, 'mini'), 'mini');
+  assert.ok(istruzioni(nuovaAzienda({ nome: 'X', tipo: 'medico' })).includes('lettera per lettera'));
+  console.log('✅ qualità ok');
+}
