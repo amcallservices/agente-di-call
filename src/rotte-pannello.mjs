@@ -83,6 +83,7 @@ async function salvaDalForm(a, p, admin) {
       genere: p.genere === 'm' ? 'm' : 'f',
       voce: ['marin', 'cedar', 'coral', 'shimmer', 'ash', 'echo'].includes(p.voce) ? p.voce : a.voce,
       saluto: taglia(p.saluto, 300),
+      ambiente: ['normale', 'rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : (a.ambiente || 'normale'),
       volume: ['normale', 'alto', 'massimo'].includes(p.volume) ? p.volume : (a.volume || 'normale'),
       orari: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((g) => [g, leggiFasce(p[`g${g}`])])),
     });

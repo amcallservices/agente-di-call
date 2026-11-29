@@ -151,3 +151,12 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal(guadagnoDi({}), 1);
   console.log('✅ volume ok');
 }
+
+// ── Ambiente rumoroso ──
+{
+  const { ambienteDi } = await import('../src/volume.mjs');
+  assert.equal(ambienteDi({}).interrompi, true);
+  assert.equal(ambienteDi({ ambiente: 'rumoroso' }).soglia, 0.8);
+  assert.equal(ambienteDi({ ambiente: 'molto' }).interrompi, false);
+  console.log('✅ ambiente ok');
+}

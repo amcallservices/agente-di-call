@@ -3,7 +3,7 @@
 import WebSocket from 'ws';
 import { CONFIG } from './config.mjs';
 import { istruzioni, saluto, strumenti } from './persona.mjs';
-import { amplifica, guadagnoDi } from './volume.mjs';
+import { amplifica, guadagnoDi, ambienteDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
 
 // Connessioni a OpenAI aperte in anticipo, mentre il telefono squilla: il saluto è già pronto
@@ -22,6 +22,7 @@ export async function preriscalda(callSid, chiamante, azienda, attesaMassimaMs =
 
 function configurazioneSessione(azienda, chiamante) {
   const v = CONFIG.v1;
+  const amb = ambienteDi(azienda);
   return {
     type: 'realtime',
     model: v.modello,
@@ -31,7 +32,7 @@ function configurazioneSessione(azienda, chiamante) {
     audio: {
       input: {
         format: { type: 'audio/pcmu' },
-        turn_detection: { type: 'server_vad', threshold: v.soglia, prefix_padding_ms: 300, silence_duration_ms: v.silenzioMs, create_response: true, interrupt_response: true },
+        turn_detection: { type: 'server_vad', threshold: amb.soglia ?? v.soglia, prefix_padding_ms: 300, silence_duration_ms: amb.silenzioMs ?? v.silenzioMs, create_response: true, interrupt_response: amb.interrompi },
         ...(v.rumore !== 'off' ? { noise_reduction: { type: v.rumore } } : {}),
         transcription: { model: 'gpt-4o-transcribe', language: 'it' }, // solo per i log
       },
@@ -116,7 +117,7 @@ export function gestisciV1(chiamata, azienda) {
       case 'input_audio_buffer.speech_started':
         clienteHaParlato = true;
         // il cliente parla sopra: smetti subito e taglia la risposta nel punto che ha sentito
-        if (ultimoItem && inizioRispostaMs !== null && chiamata.sta_parlando) {
+        if (ambienteDi(azienda).interrompi && ultimoItem && inizioRispostaMs !== null && chiamata.sta_parlando) {
           const sentitoMs = Math.max(0, Math.min(Math.floor(inviatoMs.get(ultimoItem) ?? Infinity), chiamata.msTwilio - inizioRispostaMs));
           invia({ type: 'conversation.item.truncate', item_id: ultimoItem, content_index: 0, audio_end_ms: sentitoMs });
           chiamata.svuota();
