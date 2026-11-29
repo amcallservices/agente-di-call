@@ -477,9 +477,9 @@ function percorsoUtente(a, utente, prova) {
   const info = String(a.info || '').trim().length > 20 || String(a.compito || '').trim().length > 20;
   const passi = [
     { ok: emailOk, t: 'Conferma l\'email', d: emailOk ? 'Fatto.' : 'Apri il link che ti abbiamo scritto.', href: '#account-sez', cta: 'Controlla la tua casella email' },
-    { ok: st.ok, t: 'Attiva il numero', d: st.ok ? `Il tuo numero: ${a.numero}` : st.codice === 'da_attivare' ? 'Pagato: lo stiamo attivando.' : `${NUMERO.euro} € al mese, disdici quando vuoi.`, href: '#numero-sez', cta: st.codice === 'da_attivare' ? 'Attendi l\'attivazione' : 'Attiva il numero' },
-    { ok: creditiOk, t: 'Compra i crediti', d: creditiOk ? `Hai ${saldo(a)} crediti.` : 'Servono per le chiamate. Da 10 €.', href: '#crediti', cta: 'Scegli un pacchetto' },
+    { ok: creditiOk, t: 'Compra i crediti', d: creditiOk ? `Hai ${saldo(a)} crediti.` : 'Servono per provare e per le chiamate. Da 10 €.', href: '#crediti', cta: 'Scegli un pacchetto' },
     { ok: info, t: 'Descrivi la tua attività', d: info ? 'Informazioni inserite.' : 'Orari, prezzi, risposte ai clienti.', href: '#attivita', cta: 'Compila le informazioni' },
+    { ok: st.ok, t: 'Attiva il numero', d: st.ok ? `Il tuo numero: ${a.numero}` : st.codice === 'da_attivare' ? 'Pagato: lo stiamo attivando.' : `${NUMERO.euro} € al mese. Serve per ricevere le chiamate dei clienti.`, href: '#numero-sez', cta: st.codice === 'da_attivare' ? 'Attendi l\'attivazione' : 'Attiva il numero' },
     { ok: collegato(a), t: 'Collega il calendario', d: collegato(a) ? 'Collegato.' : 'Facoltativo: salva gli appuntamenti.', href: '#calendario', cta: 'Collega Google Calendar', facolt: true },
   ];
   const obbl = passi.filter((x) => !x.facolt), fatti = obbl.filter((x) => x.ok).length;
@@ -493,14 +493,14 @@ function percorsoUtente(a, utente, prova) {
 }
 
 const PASSI_UTENTE = (admin) => [
-  { t: 'Benvenuto nella tua area', d: 'Qui compri il numero e i crediti e configuri il tuo assistente. Ti mostriamo dove si trova ogni cosa. Puoi riaprire questa guida quando vuoi.' },
-  { s: '#sez-inizio', t: 'Il tuo percorso', d: 'Cinque passaggi in ordine. Quello evidenziato è il prossimo da fare, e il pulsante in alto ti ci porta.' },
-  { s: '#numero-sez', t: 'Il numero di telefono', d: `Senza un numero attivo l'assistente non risponde. Costa ${NUMERO.euro} € al mese e lo disdici da qui quando vuoi.` },
-  { s: '#crediti', t: 'I crediti', d: 'Ogni minuto di chiamata consuma crediti. Qui vedi il saldo, i minuti usati e i pacchetti da acquistare con carta.' },
+  { t: 'Benvenuto nella tua area', d: 'Qui compri i crediti, scrivi le informazioni sulla tua attività, provi l\'assistente e attivi il numero. Ti mostriamo dove si trova ogni cosa. Puoi riaprire questa guida quando vuoi.' },
+  { s: '#sez-inizio', t: 'Il tuo percorso', d: 'I passaggi in ordine. Quello evidenziato è il prossimo da fare, e il pulsante in alto ti ci porta.' },
+  { s: '#crediti', t: 'I crediti', d: 'Ogni minuto di prova o di chiamata consuma crediti. Qui vedi il saldo, i minuti usati e i pacchetti da acquistare con carta.' },
   { s: '#attivita', t: 'Le informazioni sulla tua attività', d: 'Indirizzo, prezzi, regole e risposte alle domande frequenti: l\'assistente risponde solo con quello che scrivi qui.' },
   { s: '#sez-assistente', t: 'Nome e voce', d: 'Scegli come si chiama, la voce e il modello. Il modello economico costa meno al minuto, quello preciso capisce meglio i nomi.' },
-  { s: '#vai-prova', t: 'Provalo prima degli altri', d: 'Parla con il tuo assistente dal browser, come farebbe un cliente, prima di comunicare il numero.' },
-  { s: '#vai-uscita', t: 'Chiamate in uscita', d: 'Se vuoi, l\'assistente può anche chiamare i numeri che gli dai e fare le domande che scegli.' },
+  { s: '#vai-prova', t: 'Provalo subito', d: 'Con i crediti puoi parlare con il tuo assistente dal browser, come farebbe un cliente, anche prima di avere il numero.' },
+  { s: '#numero-sez', t: 'Il numero di telefono', d: `Serve per ricevere le chiamate dei clienti e per chiamare tu. Costa ${NUMERO.euro} € al mese e lo disdici da qui quando vuoi.` },
+  { s: '#vai-uscita', t: 'Chiamate in uscita', d: 'Se vuoi, l\'assistente può anche chiamare i numeri che gli dai e fare le domande che scegli. Serve il numero attivo.' },
   { s: '.salva', t: 'Salva le modifiche', d: 'Dopo ogni cambiamento premi Salva: finché non lo fai, l\'assistente usa le impostazioni precedenti.' },
 ];
 
@@ -510,8 +510,8 @@ function sezioneNumero(a, admin) {
   const st = statoNumero(a), pagamenti = pagamentiAttivi();
   const f = (azione, testo, classe = '', conferma = '') => `<form method="post" action="/a/${esc(a.token)}/numero" style="margin:12px 0 0"><button name="azione" value="${azione}" class="${classe}"${conferma ? ` onclick="return confirm('${conferma}')"` : ''}>${testo}</button></form>`;
   const cosa = {
-    nessuno: `<p style="margin:0 0 8px">Per usare l'assistente ti serve un numero di telefono dedicato: <b>${NUMERO.euro} € al mese</b>, senza crediti inclusi. I crediti li compri a parte e li usi per le chiamate. Puoi disdire quando vuoi da qui.</p>${admin ? '' : pagamenti ? f('acquista', `Attiva il numero a ${NUMERO.euro} € al mese`) : '<p class="sub" style="margin:0">L\'acquisto online non è ancora attivo.</p>'}`,
-    da_attivare: '<p style="margin:0">Pagamento ricevuto. Stiamo attivando il tuo numero: appena è pronto lo vedi qui e puoi usare l\'assistente.</p>',
+    nessuno: `<p style="margin:0 0 8px">Per ricevere le chiamate dei clienti ti serve un numero di telefono dedicato: <b>${NUMERO.euro} € al mese</b>, senza crediti inclusi. Intanto puoi già provare l'assistente dal browser con i crediti. Puoi disdire quando vuoi da qui.</p>${admin ? '' : pagamenti ? f('acquista', `Attiva il numero a ${NUMERO.euro} € al mese`) : '<p class="sub" style="margin:0">L\'acquisto online non è ancora attivo.</p>'}`,
+    da_attivare: '<p style="margin:0">Pagamento ricevuto. Stiamo attivando il tuo numero: appena è pronto lo vedi qui e ti arriva un\'email. Intanto puoi provare l\'assistente dal browser.</p>',
     attivo: `<p style="margin:0">Il tuo numero è <b>${esc(a.numero)}</b>. Rinnovo mensile di ${NUMERO.euro} €.</p>${admin ? '' : f('disdici', 'Disdici il numero', 'sec', 'Disdire il numero? Resta attivo fino alla fine del periodo già pagato, poi non ricevi più chiamate.')}`,
     disdetto: `<p style="margin:0">Il tuo numero <b>${esc(a.numero)}</b> è disdetto e resta attivo fino al ${esc(st.testo.replace(/^.*fino al /, ''))}. Dopo non verrà rinnovato.</p>${admin ? '' : f('riattiva', 'Annulla la disdetta', 'sec')}`,
     da_rilasciare: '<p style="margin:0">L\'abbonamento è terminato: il numero non è più attivo.</p>' + (admin ? '' : (pagamenti ? f('acquista', `Riattiva il numero a ${NUMERO.euro} € al mese`) : '')),
@@ -633,7 +633,7 @@ ${admin ? `<div class="card" role="status" style="border-color:var(--ac);margin-
 
 ${a.proprietario ? '' : `<section class="card" id="sez-inizio"><header><h2>${fatti === passi.length ? 'Tutto pronto' : 'Per iniziare'}</h2><p>${fatti} di ${passi.length} passaggi completati</p><div class="barra"><i style="width:${Math.round((fatti / passi.length) * 100)}%"></i></div></header><ul class="passi">${lisPassi}</ul></section>`}
 
-<section class="card"><header><h2>Prova l'assistente</h2><p>Parla con lui come farebbe un cliente, prima di dare il numero a tutti.</p></header>
+<section class="card"><header><h2>Prova l'assistente</h2><p>Parla con lui come farebbe un cliente, anche prima di avere il numero.</p></header>
 ${a.numero ? `<div class="sub">Numero dell'assistente</div><div class="numero">${esc(a.numero)}</div>` : ''}
 <div class="azioni"><a class="btn" href="${esc(prova)}" target="_blank" rel="noopener">${ico('mic')}Parla dal browser</a></div>
 <p class="sub" style="margin-top:12px">Usa le cuffie e consenti il microfono quando il browser lo chiede.</p></section>

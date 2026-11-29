@@ -42,7 +42,7 @@ export function bloccoUso(a, direzione, qualita) {
   if (aCrediti(a) && saldo(a) < tariffa(direzione, qualita)) return 'crediti';
   return '';
 }
-export const MOTIVI = { numero: 'Per usare l\'assistente serve il numero virtuale: attivalo dalla tua scheda.', attivazione: 'Il tuo numero è in attivazione: appena è pronto potrai usare l\'assistente.', crediti: 'Crediti insufficienti: acquista un pacchetto dalla tua scheda.' };
+export const MOTIVI = { numero: 'Per le chiamate serve il numero virtuale: attivalo dalla tua scheda.', attivazione: 'Il tuo numero è in attivazione: appena è pronto potrai usare l\'assistente.', crediti: 'Crediti insufficienti: acquista un pacchetto dalla tua scheda.' };
 // La prova dal browser non usa il numero: servono solo i crediti
 export function bloccoProva(a, direzione, qualita) {
   return aCrediti(a) && saldo(a) < tariffa(direzione, qualita) ? 'crediti' : '';
