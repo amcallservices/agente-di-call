@@ -11,7 +11,6 @@ export const PACCHETTI = [
   { euro: 10, crediti: 100 }, { euro: 25, crediti: 255 }, { euro: 50, crediti: 515 }, { euro: 100, crediti: 1050 },
   { euro: 250, crediti: 2600 }, { euro: 500, crediti: 5250 }, { euro: 1000, crediti: 10550 },
 ];
-export const PAGAMENTO_ATTIVO = false;
 
 export const qualitaDa = (modello) => (String(modello || '').includes('mini') ? 'standard' : 'alta');
 // le prove dal browser costano come una chiamata in entrata

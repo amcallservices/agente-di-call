@@ -350,3 +350,37 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(await k.accedi('prova@esempio.it', 'nuovapass9', 'ip-test'));
   console.log('✅ account ok');
 }
+
+// ── Pagamenti Stripe (con Stripe finto) ──
+{
+  process.env.STRIPE_SECRET_KEY = 'sk_test_finta';
+  const { creaCheckout, accreditaSessione, pagamentiAttivi } = await import('../src/pagamenti.mjs');
+  const { crea, perId } = await import('../src/db.mjs');
+  assert.ok(pagamentiAttivi());
+  const a = await crea({ nome: 'Cliente Stripe', numero: '', tipo: 'personalizzato' });
+  const sessioni = { cs_ok: { payment_status: 'paid', currency: 'eur', amount_total: 2500, metadata: { attivita: a.id, crediti: '255', euro: '25' }, customer_details: { email: 'x@y.it' } },
+    cs_troppo_poco: { payment_status: 'paid', currency: 'eur', amount_total: 100, metadata: { attivita: a.id, crediti: '10550', euro: '1000' } },
+    cs_non_pagata: { payment_status: 'unpaid', currency: 'eur', amount_total: 2500, metadata: { attivita: a.id, crediti: '255', euro: '25' } } };
+  const chiamate = [];
+  const vero = globalThis.fetch;
+  globalThis.fetch = async (url, o = {}) => {
+    chiamate.push([String(url), o.method || 'GET', String(o.body || '')]);
+    const m = /checkout\/sessions\/(cs_\w+)$/.exec(String(url));
+    if (o.method === 'POST') return { ok: true, json: async () => ({ url: 'https://checkout.stripe.com/c/pay/cs_finta' }) };
+    return m && sessioni[m[1]] ? { ok: true, json: async () => sessioni[m[1]] } : { ok: false, status: 404, json: async () => ({ error: { message: 'no' } }) };
+  };
+  try {
+    const url = await creaCheckout({ ...a, token: 'tk' }, 1, 'x@y.it');
+    assert.equal(url, 'https://checkout.stripe.com/c/pay/cs_finta');
+    const corpo = new URLSearchParams(chiamate[0][2]);
+    assert.equal(corpo.get('line_items[0][price_data][unit_amount]'), '2500'); assert.equal(corpo.get('metadata[crediti]'), '255'); assert.ok(corpo.get('success_url').includes('{CHECKOUT_SESSION_ID}'));
+    assert.equal(await accreditaSessione('cs_non_pagata'), 0);
+    assert.equal(await accreditaSessione('cs_troppo_poco'), 0); // importo diverso dal listino
+    assert.equal(await accreditaSessione('cs_ok'), 255);
+    assert.equal(await accreditaSessione('cs_ok'), 0); // una volta sola
+    assert.equal(await accreditaSessione('../x'), 0);
+    assert.equal((await perId(a.id)).crediti, 255);
+    await assert.rejects(creaCheckout(a, 99), /non valido/);
+  } finally { globalThis.fetch = vero; delete process.env.STRIPE_SECRET_KEY; }
+  console.log('✅ stripe ok');
+}

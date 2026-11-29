@@ -2,7 +2,8 @@
 import { TIPI, VOCI } from './modelli.mjs';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { collegato } from './google.mjs';
-import { TARIFFE, PACCHETTI, PAGAMENTO_ATTIVO, aCrediti, saldo, contatori } from './crediti.mjs';
+import { TARIFFE, PACCHETTI, aCrediti, saldo, contatori } from './crediti.mjs';
+import { pagamentiAttivi } from './pagamenti.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -383,7 +384,8 @@ const minTxt = (s) => `${Math.round((s || 0) / 6) / 10}`.replace('.', ',');
 function sezioneCrediti(a, admin) {
   const cr = aCrediti(a), s = saldo(a), c = contatori(a);
   const listino = NOMI_SERVIZI.map(([d, q, n]) => `<tr><td>${esc(n)}</td><td><b>${TARIFFE[d][q]}</b></td><td>${cr ? Math.floor(s / TARIFFE[d][q]) : '-'}</td></tr>`).join('');
-  const pacchetti = PACCHETTI.map((p) => `<tr><td>${p.euro} €</td><td><b>${p.crediti}</b></td><td>${(p.euro / p.crediti).toFixed(3).replace('.', ',')} €</td></tr>`).join('');
+  const acquisto = pagamentiAttivi() && !admin;
+  const pacchetti = PACCHETTI.map((p, i) => `<tr><td>${p.euro} €</td><td><b>${p.crediti}</b></td><td>${(p.euro / p.crediti).toFixed(3).replace('.', ',')} €</td>${acquisto ? `<td><button name="pacchetto" value="${i}" class="sec">Acquista</button></td>` : ''}</tr>`).join('');
   const mov = (a.movimenti || []).map((m) => `<li>${esc(new Date(m.quando).toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}: <b>${m.crediti > 0 ? '+' : ''}${m.crediti}</b>${m.nota ? ` (${esc(m.nota)})` : ''}, saldo ${m.saldo}</li>`).join('');
   const comandi = admin ? `<form method="post" class="card" style="margin-top:12px;padding:16px"><input type="hidden" name="azione" value="crediti"><h3 style="margin:0 0 8px">Gestione crediti (solo amministratore)</h3>
 <div class="due"><div><label for="cd">Crediti</label><input id="cd" name="crediti" inputmode="numeric" placeholder="100"></div><div><label for="cn">Nota</label><input id="cn" name="nota" maxlength="80" placeholder="Pacchetto da 10 €"></div></div>
@@ -395,9 +397,9 @@ ${mov ? `<details style="margin-top:12px"><summary style="cursor:pointer;font-we
 <details><summary style="cursor:pointer;font-weight:600">Quanto costano i servizi</summary>
 <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin:8px 0"><thead><tr style="text-align:left"><th>Servizio</th><th>Crediti al minuto</th><th>Minuti con il tuo saldo</th></tr></thead><tbody>${listino}</tbody></table></div>
 <p class="sub" style="margin:0">Si paga al secondo e si arrotonda al credito intero a fine chiamata. Prenotazioni, inviti email e trascrizioni sono inclusi. Le prove dal browser costano come una chiamata in entrata.</p></details>
-<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Pacchetti di crediti</summary>
-<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin:8px 0"><thead><tr style="text-align:left"><th>Prezzo</th><th>Crediti</th><th>Per credito</th></tr></thead><tbody>${pacchetti}</tbody></table></div>
-<p class="sub" style="margin:0">${PAGAMENTO_ATTIVO ? '' : 'L\'acquisto online non è ancora attivo: per ricaricare contatta chi ti ha dato questo link.'}</p></details>
+<details style="margin-top:8px"${acquisto ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">Pacchetti di crediti</summary>
+${acquisto ? `<form method="post" action="/a/${esc(a.token)}/acquista">` : ''}<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin:8px 0"><thead><tr style="text-align:left"><th>Prezzo</th><th>Crediti</th><th>Per credito</th>${acquisto ? '<th></th>' : ''}</tr></thead><tbody>${pacchetti}</tbody></table></div>${acquisto ? '</form>' : ''}
+<p class="sub" style="margin:0">${pagamentiAttivi() ? 'Pagamento sicuro con carta su Stripe. I crediti arrivano subito dopo il pagamento.' : 'L\'acquisto online non è ancora attivo: per ricaricare contatta chi ti ha dato questo link.'}</p></details>
 ${comandi}</section>`;
 }
 

@@ -7,6 +7,7 @@ import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUsc
 import { leggiContatti, leggiNumero, metti, calendarioUscita, orariDa } from './uscita.mjs';
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
+import { creaCheckout, accreditaSessione, pagamentiAttivi } from './pagamenti.mjs';
 import { utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, ipDa, limite } from './account.mjs';
 import { regola, impostaPiano, puòChiamare, aCrediti, saldo, tariffa } from './crediti.mjs';
 import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaUscitaUtente, paginaAccesso } from './pannello.mjs';
@@ -303,6 +304,31 @@ export async function gestisciPannello(req, res, url) {
     return true;
   }
 
+  // ── Pagamenti Stripe: webhook (rete di sicurezza) e acquisto ──
+  if (req.method === 'POST' && percorso === '/stripe/webhook') {
+    try {
+      const raw = await corpo(req).catch(() => ({}));
+      // Il corpo può arrivare già letto come testo JSON: si legge solo l'id della sessione e si verifica tutto direttamente su Stripe
+      const ev = typeof req.body === 'object' && req.body && !Buffer.isBuffer(req.body) && req.body.data ? req.body : (() => { try { return JSON.parse(Object.keys(raw)[0] || '{}'); } catch { return {}; } })();
+      if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(ev.type) && pagamentiAttivi()) await accreditaSessione(ev.data?.object?.id);
+    } catch (e) { console.error('webhook stripe:', e.message); }
+    risposta(res, 200, 'text/plain', 'ok');
+    return true;
+  }
+  const mq = /^\/a\/([a-f0-9]+)\/acquista$/.exec(percorso);
+  if (mq && req.method === 'POST') {
+    const a = await perToken(mq[1]);
+    if (!a || a.riga) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
+    const u = await utenteDa(req);
+    if (a.proprietario ? u?.id !== a.proprietario : false) { vai(res, '/accedi'); return true; }
+    try {
+      if (!pagamentiAttivi()) throw new Error('i pagamenti non sono ancora attivi');
+      const p = await corpo(req);
+      vai(res, await creaCheckout(a, Number(p.pacchetto), u?.email));
+    } catch (e) { html(res, paginaAzienda(a, { admin: false, utente: a.proprietario ? await utentePerId(a.proprietario) : null, messaggio: `Errore: ${e.message}` })); }
+    return true;
+  }
+
   // ── Chiamate in uscita dell'attività: /a/<token>/uscita ──
   const mu = /^\/a\/([a-f0-9]+)\/uscita$/.exec(percorso);
   if (mu) {
@@ -360,7 +386,7 @@ export async function gestisciPannello(req, res, url) {
   // ── Scheda del cliente: /a/<token> ──
   const m = /^\/a\/([a-f0-9]+)$/.exec(percorso);
   if (m) {
-    const a = await perToken(m[1]);
+    let a = await perToken(m[1]);
     if (!a || a.riga) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
     const admin = èAdmin(req);
     if (a.proprietario && !admin && (await utenteDa(req))?.id !== a.proprietario) { vai(res, '/accedi'); return true; }
@@ -388,7 +414,12 @@ export async function gestisciPannello(req, res, url) {
       return true;
     }
     const q = url.searchParams;
-    html(res, paginaAzienda(a, { admin, utente, messaggio: q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Collegamento non riuscito, riprova.' : '' }));
+    let pag = '';
+    if (q.get('pagato') && q.get('sid')) {
+      try { const n = await accreditaSessione(q.get('sid')); pag = n ? `Pagamento ricevuto: ${n} crediti aggiunti.` : 'Pagamento ricevuto: i crediti sono già nel tuo saldo.'; } catch (e) { pag = 'Pagamento ricevuto: i crediti arrivano tra pochi istanti, ricarica la pagina.'; }
+      a = await perToken(m[1]) || a;
+    } else if (q.get('annullato')) pag = 'Pagamento annullato: non è stato addebitato nulla.';
+    html(res, paginaAzienda(a, { admin, utente, messaggio: pag || (q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Collegamento non riuscito, riprova.' : '') }));
     return true;
   }
 
