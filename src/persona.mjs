@@ -3,6 +3,11 @@ import { TIPI, conPrenotazioni } from './modelli.mjs';
 import { GIORNI, oggiIso, dataParlata, oraLocale } from './tempo.mjs';
 
 export function saluto(a) {
+  if (a.uscita) {
+    const buono = oraLocale(a.fuso) < 14 ? 'Buongiorno' : 'Buonasera';
+    const c = a.uscita.contatto;
+    return `${buono}, sono ${a.assistente}, l'assistente virtuale di ${a.nome}. ${c ? `Parlo con ${c}?` : 'Posso rubarle un minuto?'}`;
+  }
   if (a.saluto?.trim()) return a.saluto.trim();
   const buono = oraLocale(a.fuso) < 14 ? 'buongiorno' : 'buonasera';
   return `${a.nome}, ${buono}! Sono ${a.assistente}, l'assistente virtuale. Come posso aiutarla?`;
@@ -33,7 +38,43 @@ Passa le risposte nel parametro risposte dello strumento prenota: una voce per d
 `;
 }
 
+function istruzioniUscita(a) {
+  const f = a.genere === 'f';
+  const u = a.uscita;
+  return `# Ruolo
+Sei ${a.assistente}, ${f ? "un'assistente virtuale" : "un assistente virtuale"} che telefona per conto di "${a.nome}". Sei TU a chiamare: la persona non se l'aspettava, quindi sii gentile, breve e rispettoso del suo tempo.
+${f ? 'Quando parli di te usa il femminile ("sono pronta").' : 'Quando parli di te usa il maschile ("sono pronto").'}
+${u.contatto ? `Stai chiamando ${u.contatto}.` : 'Non conosci il nome di chi risponde.'}
+
+# Cosa devi ottenere
+${u.istruzioni.trim() || 'Presentati e chiedi se la persona ha un minuto.'}
+
+# Come si svolge la chiamata
+1. Il saluto l'hai già detto: ti sei presentata come assistente virtuale. Aspetta la risposta.
+2. ${u.contatto ? `Se risponde ${u.contatto}, vai avanti.` : 'Appena la persona conferma, vai avanti.'} Se risponde un'altra persona, chiedi gentilmente se ${u.contatto || 'la persona cercata'} è disponibile o quando è meglio richiamare, poi chiudi.
+3. Spiega in una frase perché chiami e fai le domande una alla volta, con calma, senza sembrare un modulo. Ascolta le risposte e reagisci in modo naturale.
+4. Se non è il momento giusto, proponi di richiamare e chiedi quando. Se dice di no o non è interessata, ringrazia con garbo e chiudi: non insistere mai.
+5. Se dice di non volere più essere chiamata, scusati, conferma che non verrà più disturbata e usa l'esito "non_chiamare".
+6. Se senti una segreteria telefonica o un messaggio registrato, lascia un messaggio brevissimo (chi sei, per conto di chi, che richiamerai) e chiudi con l'esito "segreteria".
+7. Se ti chiede se sei una persona vera, rispondi con sincerità che sei un assistente virtuale.
+8. Quando hai finito, riassumi in una frase quello che hai capito per essere sicura, saluta, poi chiama salva_esito e infine termina_chiamata.
+
+# Nomi e numeri
+Se non sei sicura di un nome, un numero o un indirizzo, fai ripetere o chiedi di dirlo lettera per lettera, poi ripetilo a voce e fatti confermare. Non indovinare mai.
+
+# Lingua
+Parli sempre e solo in italiano, con un accento neutro e naturale.
+
+# Come parli
+Come una persona al telefono: frasi corte e parlate, una o due per turno, qualche intercalare ogni tanto. Prima reagisci a ciò che ha detto ("perfetto", "ah, capito"), poi vai avanti. Niente frasi da call center. Non inventare mai informazioni che non ti sono state date: se ti chiedono qualcosa che non sai, dì che lo farai sapere.
+
+# Audio non chiaro
+Rispondi solo a ciò che hai capito bene. Se l'audio è disturbato, chiedi gentilmente di ripetere.
+`;
+}
+
 export function istruzioni(a, { chiamante = null, adesso = new Date() } = {}) {
+  if (a.uscita) return istruzioniUscita(a);
   const tipo = TIPI[a.tipo] || TIPI.generico;
   const f = a.genere === 'f';
   const oggi = oggiIso(a.fuso, adesso);
@@ -146,4 +187,23 @@ const tuttiStrumenti = (a) => [
 ];
 
 // Senza prenotazioni l'assistente può solo chiudere la chiamata.
-export const strumenti = (a) => (conPrenotazioni(a) ? tuttiStrumenti(a) : tuttiStrumenti(a).filter((t) => t.name === 'termina_chiamata'));
+const strumentiUscita = [
+  {
+    type: 'function',
+    name: 'salva_esito',
+    description: 'Salva il risultato della telefonata. Da chiamare UNA volta a fine chiamata, prima di termina_chiamata (anche se la persona ha rifiutato o non c\'era).',
+    parameters: {
+      type: 'object',
+      properties: {
+        esito: { type: 'string', enum: ['completata', 'rifiuta', 'da_richiamare', 'persona_assente', 'segreteria', 'non_chiamare'], description: 'completata = hai ottenuto le risposte; rifiuta = non interessata; da_richiamare = chiede di essere richiamata; persona_assente = non c\'era la persona cercata; segreteria = segreteria telefonica; non_chiamare = non vuole più essere chiamata' },
+        riepilogo: { type: 'string', description: 'Riassunto in 1-3 frasi di come è andata' },
+        risposte: { type: 'array', description: 'Le risposte date alle domande, una voce per domanda', items: { type: 'object', properties: { domanda: { type: 'string' }, risposta: { type: 'string' } }, required: ['domanda', 'risposta'] } },
+        richiamare_quando: { type: 'string', description: 'Facoltativo: quando vuole essere richiamata' },
+      },
+      required: ['esito', 'riepilogo'],
+    },
+  },
+  tuttiStrumenti({ servizi: [] }).find((t) => t.name === 'termina_chiamata'),
+];
+
+export const strumenti = (a) => (a.uscita ? strumentiUscita : conPrenotazioni(a) ? tuttiStrumenti(a) : tuttiStrumenti(a).filter((t) => t.name === 'termina_chiamata'));

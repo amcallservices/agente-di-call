@@ -9,6 +9,8 @@ import { gestisciV1, preriscalda } from './v1-realtime.mjs';
 import { elenca, perNumero, perToken, conSupabase } from './db.mjs';
 import { paginaProvaBrowser } from './prova-browser.mjs';
 import { gestisciPannello } from './rotte-pannello.mjs';
+import { aziendaUscita, avviaCoda, fineChiamata, twilioPronto } from './uscita.mjs';
+import { perId, aggiorna } from './db.mjs';
 
 if (CONFIG.urlPubblico && !process.env.SEGRETO) console.warn('⚠️ Manca SEGRETO: il webhook ha un indirizzo facile da indovinare.');
 if (!CONFIG.adminPassword) console.warn('⚠️ Manca ADMIN_PASSWORD: il pannello amministratore è disattivato.');
@@ -17,6 +19,7 @@ if (!conSupabase) console.warn('⚠️ Supabase non configurato: uso il file loc
 const gettoni = new Map(); // gettone monouso per il WebSocket → { azienda, scade }
 const xml = (s) => String(s ?? '').replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
 const risposta = (res, codice, tipo, testo) => { res.writeHead(codice, { 'Content-Type': tipo }); res.end(testo); };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dillo = (msg) => `<?xml version="1.0" encoding="UTF-8"?><Response><Say language="it-IT">${xml(msg)}</Say></Response>`;
 
 async function corpoForm(req) {
@@ -64,6 +67,53 @@ const server = http.createServer(async (req, res) => {
       return risposta(res, r.ok ? 200 : 502, 'text/plain; charset=utf-8', r.ok ? 'Sto chiamando il tuo cellulare: rispondi tra pochi secondi.' : `Twilio ha rifiutato: ${j.message || r.status}`);
     }
 
+    // ── Chiamate in uscita (le prepara l'amministratore dal pannello; qui si eseguono) ──
+    // Il pannello avvisa che c'è qualcosa in coda: si chiamano solo richieste già salvate dall'amministratore.
+    if (req.method === 'POST' && url.pathname === `/uscita/${CONFIG.segreto}/avvia`) {
+      return risposta(res, 200, 'text/plain; charset=utf-8', await avviaCoda());
+    }
+    // Twilio: la persona ha risposto
+    if (req.method === 'POST' && url.pathname === `/twilio/${CONFIG.segreto}/uscita`) {
+      const p = await corpoForm(req);
+      const riga = await perId(url.searchParams.get('id') || '');
+      if (!riga || riga.riga !== 'uscita') return risposta(res, 200, 'text/xml', dillo('Ci scusi, abbiamo sbagliato numero.'));
+      const azienda = aziendaUscita(riga);
+      console.log(`📞 uscita ${p.CallSid} → ${riga.contatto || riga.destinatario}`);
+      await preriscalda(p.CallSid, p.To, azienda, 2500);
+      const g = randomBytes(12).toString('hex');
+      gettoni.set(g, { azienda, scade: Date.now() + 60000 });
+      const host = CONFIG.urlPubblico ? new URL(CONFIG.urlPubblico).host : req.headers.host;
+      return risposta(res, 200, 'text/xml', `<?xml version="1.0" encoding="UTF-8"?>
+<Response><Connect><Stream url="wss://${xml(host)}/media/${g}"><Parameter name="from" value="${xml(p.To)}"/><Parameter name="to" value="${xml(p.From)}"/></Stream></Connect></Response>`);
+    }
+    // Twilio: la chiamata è finita (anche senza risposta)
+    if (req.method === 'POST' && url.pathname === `/twilio/${CONFIG.segreto}/stato`) {
+      const p = await corpoForm(req);
+      const id = url.searchParams.get('id') || '';
+      const riga = await perId(id);
+      if (riga?.riga === 'uscita' && riga.stato === 'in_corso') {
+        const mappa = { 'no-answer': 'senza_risposta', busy: 'senza_risposta', failed: 'fallita', canceled: 'fallita' };
+        await aggiorna(id, { stato: mappa[p.CallStatus] || 'finita', durataS: Number(p.CallDuration) || 0 });
+      } else if (riga?.riga === 'uscita') await aggiorna(id, { durataS: Number(p.CallDuration) || 0 });
+      fineChiamata(id, p.CallStatus);
+      return risposta(res, 200, 'text/plain', 'ok');
+    }
+    // Prova dal browser di una chiamata in uscita: tu fai la persona chiamata
+    const mu = url.pathname.match(/^\/provauscita\/([a-f0-9]+)(\/avvia)?$/);
+    if (mu) {
+      const riga = await perToken(mu[1]);
+      if (!riga || riga.riga !== 'uscita') return risposta(res, 404, 'text/plain; charset=utf-8', 'Pagina non trovata');
+      const azienda = aziendaUscita(riga);
+      if (req.method === 'GET' && !mu[2]) return risposta(res, 200, 'text/html; charset=utf-8', paginaProvaBrowser({ ...azienda, nome: 'Prova chiamata in uscita' }, mu[1], { base: '/provauscita/', intro: `Qui fai la parte della persona che riceve la chiamata${riga.contatto ? ` (${esc(riga.contatto)})` : ''}: l'assistente parlerà per primo, come in una vera telefonata.` }));
+      if (req.method === 'POST' && mu[2]) {
+        const callSid = 'CAweb' + randomBytes(8).toString('hex');
+        await preriscalda(callSid, '+390000000000', azienda);
+        const g = randomBytes(12).toString('hex');
+        gettoni.set(g, { azienda, scade: Date.now() + 60000 });
+        return risposta(res, 200, 'application/json', JSON.stringify({ gettone: g, callSid, numero: '' }));
+      }
+    }
+
     // Prova dal browser: pagina + avvio (gettone monouso per il WebSocket)
     const mt = url.pathname.match(/^\/test\/([A-Za-z0-9]+)(\/avvia)?$/);
     if (mt) {
@@ -80,7 +130,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/salute') {
-      return risposta(res, 200, 'application/json', JSON.stringify({ ok: true, supabase: conSupabase, openai: Boolean(CONFIG.openaiKey), google: googleConfigurato() }));
+      return risposta(res, 200, 'application/json', JSON.stringify({ ok: true, supabase: conSupabase, openai: Boolean(CONFIG.openaiKey), google: googleConfigurato(), twilio: twilioPronto() }));
     }
 
     if (await gestisciPannello(req, res, url)) return;

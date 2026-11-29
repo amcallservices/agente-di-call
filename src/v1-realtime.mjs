@@ -5,6 +5,7 @@ import { CONFIG } from './config.mjs';
 import { istruzioni, saluto, strumenti } from './persona.mjs';
 import { amplifica, guadagnoDi, ambienteDi, modelloDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
+import { salvaEsito, salvaTrascrizione } from './uscita.mjs';
 
 // Connessioni a OpenAI aperte in anticipo, mentre il telefono squilla: il saluto è già pronto
 // quando il cliente risponde. Chiave = callSid.
@@ -82,6 +83,7 @@ export function gestisciV1(chiamata, azienda) {
   let salutoInCorso = false;
   const risposteConAudio = new Set();
   const turni = [];
+  const trascrizione = [];
 
   const invia = (o) => {
     const m = JSON.stringify(o);
@@ -110,6 +112,7 @@ export function gestisciV1(chiamata, azienda) {
 
   chiamata.allaFine = () => {
     sessione?.ws.close();
+    if (azienda.uscita) salvaTrascrizione(azienda.uscita.id, trascrizione.join('\n'));
     if (turni.length) chiamata.log('⏱ ritardi (fine frase → primo audio):', turni.join(', '), 'ms');
   };
 
@@ -149,10 +152,12 @@ export function gestisciV1(chiamata, azienda) {
       case 'response.output_audio_transcript.done':
       case 'response.audio_transcript.done':
         chiamata.log(`🤖 ${e.transcript}`);
+        trascrizione.push(`Assistente: ${e.transcript}`);
         break;
 
       case 'conversation.item.input_audio_transcription.completed':
         chiamata.log(`👤 ${e.transcript?.trim()}`);
+        trascrizione.push(`Persona: ${e.transcript?.trim()}`);
         break;
 
       case 'response.done': {
@@ -208,7 +213,8 @@ export function gestisciV1(chiamata, azienda) {
 
     let risultato = { ok: false, errore: 'strumento sconosciuto' };
     try {
-      if (c.name === 'controlla_disponibilita') risultato = await controllaDisponibilita(azienda, argomenti);
+      if (c.name === 'salva_esito' && azienda.uscita) { await salvaEsito(azienda.uscita.id, { ...argomenti, quando: new Date().toISOString() }); risultato = { ok: true }; }
+      else if (c.name === 'controlla_disponibilita') risultato = await controllaDisponibilita(azienda, argomenti);
       else if (c.name === 'prenota') risultato = await prenota(azienda, argomenti, chiamata);
     } catch (e) {
       chiamata.log('❌ errore strumento', c.name, e.message);

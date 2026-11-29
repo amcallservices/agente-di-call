@@ -2,18 +2,18 @@
 // Parla lo stesso protocollo di Twilio Media Streams (μ-law 8 kHz), così il server è lo stesso della chiamata vera.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export const paginaProvaBrowser = (azienda, token) => `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Prova ${esc(azienda.nome)}</title>
+export const paginaProvaBrowser = (azienda, token, { base = '/test/', intro = '' } = {}) => `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Prova ${esc(azienda.nome)}</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;background:#eef1f5;color:#1c2430;margin:0;padding:16px}main{max-width:560px;margin:0 auto}
 section{background:#fff;border-radius:12px;padding:16px;margin:0 0 14px;box-shadow:0 1px 3px #0001}
 button{background:#1f3a5f;color:#fff;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:600;cursor:pointer;margin-right:8px}
 button.no{background:#b3261e}button:disabled{opacity:.5}#st{font-weight:600;margin-top:10px}small{color:#5b6676}</style></head><body><main>
 <h1>${esc(azienda.nome)}</h1>
-<section><p>Prova l'assistente parlando con il microfono del computer, come se fossi un cliente che telefona. <b>Usa le cuffie</b>, altrimenti l'assistente sente se stesso.</p>
+<section><p>${intro || 'Prova l\'assistente parlando con il microfono del computer, come se fossi un cliente che telefona.'} <b>Usa le cuffie</b>, altrimenti l'assistente sente se stesso.</p>
 <button id="avvia">Parla con l'assistente</button><button id="chiudi" class="no" disabled>Chiudi la chiamata</button>
 <div id="st">Pronto.</div></section>
 <section><small>È la stessa intelligenza della chiamata vera (istruzioni, orari, Google Calendar). Una prenotazione fatta qui finisce davvero nel calendario collegato.</small></section>
 <script>
-const TOKEN = ${JSON.stringify(token)};
+const TOKEN = ${JSON.stringify(token)}; const BASE = ${JSON.stringify(base)};
 const st = (t) => { document.getElementById('st').textContent = t; };
 // μ-law
 const mu = (x) => { const B = 0x84, C = 32635; let s = x < 0 ? 0x80 : 0; if (x < 0) x = -x; if (x > C) x = C; x += B;
@@ -39,7 +39,7 @@ document.getElementById('avvia').onclick = async () => {
   document.getElementById('avvia').disabled = true; st('Mi collego…');
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    const r = await fetch('/test/' + TOKEN + '/avvia', { method: 'POST' }); if (!r.ok) throw new Error('Impossibile avviare (' + r.status + ')');
+    const r = await fetch(BASE + TOKEN + '/avvia', { method: 'POST' }); if (!r.ok) throw new Error('Impossibile avviare (' + r.status + ')');
     const { gettone, callSid, numero } = await r.json();
     ctx = new (window.AudioContext || window.webkitAudioContext)(); await ctx.resume(); prossimo = 0; attivo = true;
     try { if (navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); } catch {} // schermo acceso: se si spegne il telefono sospende il microfono

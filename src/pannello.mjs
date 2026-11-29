@@ -103,7 +103,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 .vuoto{text-align:center;padding:28px 16px;color:var(--mu)}
 .guida ol{margin:10px 0 0;padding-left:1.2em}.guida li{margin:4px 0}
 code{background:#eceff2;padding:2px 6px;border-radius:6px;word-break:break-all;font-size:.88rem}
-.cod{display:flex;gap:8px;align-items:stretch;margin-top:10px}.cod code{flex:1;padding:10px 12px;border-radius:var(--rc);display:block}
+.cod input{flex:1;margin:0;min-width:0}.cod{display:flex;gap:8px;align-items:stretch;margin-top:10px}.cod code{flex:1;padding:10px 12px;border-radius:var(--rc);display:block}
 details.nuova{margin:0 0 16px}details.nuova>summary{list-style:none;background:var(--ac);color:#fff;border-radius:var(--rc);padding:0 18px;display:inline-flex;gap:8px;width:auto}
 details.nuova[open]>summary{margin-bottom:12px}
 .accesso{min-height:100dvh;display:grid;place-items:center;padding:16px}.accesso .card{width:100%;max-width:400px}
@@ -217,7 +217,7 @@ ${doppio.length ? `<div class="avviso" role="alert">Questo numero è usato anche
   }).join('');
   const webhook = `${CONFIG.urlVoce}/twilio/${CONFIG.segreto}/voce`;
   return pagina('Attività', `<div class="app med">
-<div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><button type="button" class="ghost pic" data-apri="dlgGuida">Collegare Twilio</button><a class="btn sec pic" href="/">Vai al sito</a></span></div>
+<div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><button type="button" class="ghost pic" data-apri="dlgGuida">Collegare Twilio</button><a class="btn sec pic" href="/admin/uscita">Chiamate in uscita</a><a class="btn sec pic" href="/">Vai al sito</a></span></div>
 <div class="titolo"><div><h1>Le tue attività</h1><p class="sub">${aziende.length ? `${aziende.length} ${aziende.length === 1 ? 'attività' : 'attività'}, ${pronte} ${pronte === 1 ? 'pronta' : 'pronte'} a ricevere chiamate.` : 'Ogni attività ha un numero di telefono, un assistente e un calendario.'}</p></div><button type="button" data-apri="dlgNuova">${ico('plus')}Nuova attività</button></div>
 ${aziende.length ? `<div class="filtri"><div class="sch" role="group" aria-label="Filtra le attività"><button type="button" data-f="tutte" aria-pressed="true">Tutte<b>${aziende.length}</b></button><button type="button" data-f="pronte" aria-pressed="false">Pronte<b>${pronte}</b></button><button type="button" data-f="da" aria-pressed="false">Da completare<b>${aziende.length - pronte}</b></button></div>
 <input class="cerca" id="cerca" type="search" placeholder="Cerca un'attività" aria-label="Cerca un'attività"></div>` : ''}
@@ -249,6 +249,54 @@ function filtra(){var n=0;document.querySelectorAll('#lista .att').forEach(funct
 document.querySelectorAll('.sch button').forEach(function(b){b.onclick=function(){stato=b.dataset.f;document.querySelectorAll('.sch button').forEach(function(o){o.setAttribute('aria-pressed',o===b?'true':'false')});filtra()}});
 if(cerca)cerca.addEventListener('input',function(){q=cerca.value.trim().toLowerCase();filtra()});
 </script>`);
+}
+
+
+const ETICHETTE_ESITO = { completata: 'Completata', rifiuta: 'Ha rifiutato', da_richiamare: 'Da richiamare', persona_assente: 'Persona assente', segreteria: 'Segreteria', non_chiamare: 'Non chiamare più' };
+const CHIP_STATO = { in_coda: 'wr', in_corso: 'wr', finita: 'ok', senza_risposta: '', fallita: '', annullata: '' };
+const NOMI_STATO = { in_coda: 'In coda', in_corso: 'In corso', finita: 'Finita', senza_risposta: 'Senza risposta', fallita: 'Non riuscita', annullata: 'Annullata', prova_browser: 'Prova nel browser' };
+
+export function paginaUscita(aziende, righe, { messaggio = '', link = '', valori = {}, twilio = true } = {}) {
+  const numeri = [...new Set(aziende.map((a) => String(a.numero || '').trim()).filter(Boolean))];
+  const v = { mittente: '', assistente: 'Giulia', genere: 'f', voce: 'marin', qualita: 'alta', da: numeri[0] || '', istruzioni: '', contatti: '', mio: '', ...valori };
+  const voci = VOCI.map(([k, n]) => `<option value="${k}"${k === v.voce ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const quando = (r) => { const d = new Date(r.chiamataIl || r.creataIl || 0); return Number.isNaN(+d) || !+d ? '' : d.toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  const storico = righe.map((r) => {
+    const e = r.esito || {};
+    const risp = (e.risposte || []).map((x) => `<li><b>${esc(x.domanda)}</b><br>${esc(x.risposta)}</li>`).join('');
+    const dettaglio = (risp || r.trascrizione) ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Risposte e trascrizione</summary>${risp ? `<ul style="padding-left:1.1em;margin:8px 0">${risp}</ul>` : ''}${r.trascrizione ? `<pre style="white-space:pre-wrap;font:inherit;margin:8px 0;color:var(--mu)">${esc(r.trascrizione)}</pre>` : ''}</details>` : '';
+    return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(r.contatto || r.destinatario || 'Prova nel browser')}</b>${r.destinatario ? `<span class="sub" style="margin:0">${esc(r.destinatario)}</span>` : ''}<span class="chip ${CHIP_STATO[r.stato] || ''}" style="margin-left:auto">${esc(NOMI_STATO[r.stato] || r.stato)}</span></div>
+<p class="sub" style="margin:6px 0 0">${esc(quando(r))}${e.esito ? ` · ` : ''}${e.esito ? esc(ETICHETTE_ESITO[e.esito] || e.esito) : ''}${r.durataS ? ` · ${Math.round(r.durataS / 6) / 10} min` : ''}</p>
+${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.richiamare_quando ? `<p class="sub" style="margin:4px 0 0">Richiamare: ${esc(e.richiamare_quando)}</p>` : ''}${dettaglio}</article>`;
+  }).join('');
+  return pagina('Chiamate in uscita', `<div class="app med">
+<div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><a class="btn sec pic" href="/admin">${ico('back')}Attività</a></span></div>
+<div class="titolo"><div><h1>Chiamate in uscita</h1><p class="sub">Solo per l'amministratore. L'assistente chiama i numeri che inserisci e fa le domande che scrivi.</p></div></div>
+${twilio ? '' : '<div class="avviso" role="alert">Sul server delle chiamate (Railway) mancano TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN: le prove nel browser funzionano, le chiamate vere no.</div>'}
+${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px">La prova è pronta. Usa le cuffie: fai tu la parte della persona che riceve la chiamata.</p><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${ico('mic')}Apri la prova</a></div>` : ''}
+<form method="post" action="/admin/uscita" class="card" id="fu" style="margin-bottom:24px">
+<h2>Cosa deve fare</h2>
+<label for="mi">Chiama a nome di</label><span class="aiuto">Come si presenta l'assistente: "sono Giulia, l'assistente virtuale di …".</span><input id="mi" name="mittente" required maxlength="80" value="${esc(v.mittente)}" placeholder="Studio dott. Rossi">
+<label for="is">Istruzioni per la chiamata</label><span class="aiuto">Perché chiama, cosa deve chiedere, cosa fare se non è il momento giusto. Scrivi come parleresti a una persona.</span><textarea id="is" name="istruzioni" required rows="8" maxlength="4000" placeholder="Chiamo per ricordare l'appuntamento di domani e chiedere se confermano.&#10;Domande:&#10;1. Confermi l'appuntamento?&#10;2. Preferisci essere avvisato anche via SMS?">${esc(v.istruzioni)}</textarea>
+<div class="due"><div><label for="as">Nome dell'assistente</label><input id="as" name="assistente" maxlength="30" value="${esc(v.assistente)}"></div>
+<div><label for="ge">Genere</label><select id="ge" name="genere"><option value="f"${v.genere !== 'm' ? ' selected' : ''}>Donna</option><option value="m"${v.genere === 'm' ? ' selected' : ''}>Uomo</option></select></div></div>
+<div class="due"><div><label for="vo">Voce</label><select id="vo" name="voce">${voci}</select></div>
+<div><label for="qu">Comprensione</label><select id="qu" name="qualita"><option value="alta"${v.qualita !== 'standard' ? ' selected' : ''}>Alta (capisce meglio i nomi)</option><option value="standard"${v.qualita === 'standard' ? ' selected' : ''}>Standard (più economica)</option></select></div></div>
+<label for="da">Numero da cui chiama</label><span class="aiuto">Un numero Twilio del tuo account, con prefisso.</span><input id="da" name="da" inputmode="tel" list="numeri" value="${esc(v.da)}" placeholder="+39 …"><datalist id="numeri">${numeri.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+
+<h2 style="margin-top:28px">Provalo prima</h2>
+<div class="azioni" style="justify-content:flex-start;flex-wrap:wrap"><button name="azione" value="browser" class="sec" formnovalidate>${ico('mic')}Prova nel browser</button></div>
+<label for="io">Oppure falla squillare sul tuo telefono</label><span class="aiuto">Con l'account Twilio di prova funziona solo con numeri già verificati in Twilio. Parte subito, a qualsiasi ora.</span>
+<div class="cod"><input id="io" name="mio" inputmode="tel" value="${esc(v.mio)}" placeholder="+39 3…"><button name="azione" value="mio" class="sec">Chiamami</button></div>
+
+<h2 style="margin-top:28px">Chi chiamare</h2>
+<label for="co">Contatti</label><span class="aiuto">Uno per riga: nome, barra verticale, numero. Per esempio: Mario Rossi | +39 333 1234567. Al massimo 50. Le chiamate partono una alla volta, tra le 9 e le 20.</span><textarea id="co" name="contatti" rows="6" placeholder="Mario Rossi | +39 333 1234567">${esc(v.contatti)}</textarea>
+<label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" name="consenso" value="1" style="width:auto;margin-top:4px"><span>Confermo che queste persone possono essere chiamate (consenso o rapporto con loro) e che non sono iscritte al Registro delle opposizioni.</span></label>
+<div class="azioni" style="margin-top:18px"><button name="azione" value="avvia">${ico('phone')}Avvia le chiamate</button></div>
+</form>
+<h2>Ultime chiamate</h2>
+${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
+</div>${COPIA_JS}${messaggioHtml(messaggio)}`);
 }
 
 const NOMI_GIORNI = [['1', 'Lunedì'], ['2', 'Martedì'], ['3', 'Mercoledì'], ['4', 'Giovedì'], ['5', 'Venerdì'], ['6', 'Sabato'], ['0', 'Domenica']];

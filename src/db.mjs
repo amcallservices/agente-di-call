@@ -44,8 +44,19 @@ function salvaFile() {
 
 // ── Interfaccia comune (tutta asincrona) ────────────────────────────────
 export async function elenca() {
-  if (!conSupabase) return locali;
-  return (await sb('?select=*&order=creata.asc')).map(daRiga);
+  if (!conSupabase) return locali.filter((a) => !a.riga);
+  return (await sb('?select=*&dati-%3E%3Eriga=is.null&order=creata.asc')).map(daRiga);
+}
+
+// Chiamate in uscita: righe della stessa tabella, con dati.riga = 'uscita' (così non compaiono tra le attività).
+export async function elencaUscite(limite = 60) {
+  if (!conSupabase) return locali.filter((a) => a.riga === 'uscita').slice(-limite).reverse();
+  return (await sb(`?select=*&dati-%3E%3Eriga=eq.uscita&order=aggiornata.desc&limit=${limite}`)).map(daRiga);
+}
+export async function creaUscita(dati) {
+  const a = { ...nuoviId(), numero: '', riga: 'uscita', ...dati };
+  if (!conSupabase) { locali.push(a); salvaFile(); return a; }
+  return daRiga((await sb('', { metodo: 'POST', corpo: inRiga(a) }))[0]);
 }
 export async function perId(id) {
   if (!conSupabase) return locali.find((a) => a.id === id);

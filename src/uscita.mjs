@@ -1,0 +1,107 @@
+// Chiamate in uscita (solo amministratore): l'assistente chiama i numeri che gli dai e fa le domande che scrivi.
+// Le richieste sono righe in archivio (stato in_coda → in_corso → finita…); il server voce le chiama una alla volta.
+import { CONFIG } from './config.mjs';
+import { elencaUscite, creaUscita, aggiorna, perId, normalizza } from './db.mjs';
+import { oraLocale, parti, pad } from './tempo.mjs';
+
+const FUSO = 'Europe/Rome';
+const ORA_DA = 9, ORA_A = 20; // fascia consentita per le chiamate vere (non per le prove)
+const MAX_GIORNO = Number(process.env.USCITA_MAX_GIORNO || 40);
+export const STATI = { in_coda: 'In coda', in_corso: 'In corso', finita: 'Finita', senza_risposta: 'Senza risposta', fallita: 'Non riuscita', annullata: 'Annullata' };
+
+export const leggiNumero = (t) => {
+  let n = String(t || '').replace(/[^\d+]/g, '');
+  if (n.startsWith('00')) n = '+' + n.slice(2);
+  if (!n.startsWith('+') && /^3\d{8,9}$/.test(n)) n = '+39' + n; // cellulare italiano scritto senza prefisso
+  return /^\+\d{8,15}$/.test(n) ? n : '';
+};
+
+// "Nome | numero" per riga (anche solo il numero), al massimo 50
+export function leggiContatti(testo) {
+  const ok = [], scartati = [];
+  for (const r of String(testo || '').split('\n').map((x) => x.trim()).filter(Boolean)) {
+    const i = r.lastIndexOf('|');
+    const numero = leggiNumero(i >= 0 ? r.slice(i + 1) : r);
+    const nome = (i >= 0 ? r.slice(0, i) : '').trim().slice(0, 60);
+    (numero ? ok : scartati).push({ nome, numero, riga: r });
+  }
+  return { ok: ok.slice(0, 50), scartati: scartati.map((s) => s.riga) };
+}
+
+// L'attività "finta" con cui parte la sessione: la persona.mjs la riconosce da .uscita
+export const aziendaUscita = (r) => ({
+  nome: r.mittente || 'la nostra azienda', assistente: r.assistente || 'Giulia', genere: r.genere || 'f', voce: r.voce || 'marin',
+  fuso: FUSO, volume: 'normale', ambiente: 'normale', qualita: r.qualita || 'standard', servizi: [], domande: [], orari: {},
+  tipo: 'personalizzato', prenotazioni: false,
+  uscita: { id: r.id, contatto: r.contatto || '', istruzioni: r.istruzioni || '' },
+});
+
+export async function metti(richieste, comune) {
+  const fatte = [];
+  for (const c of richieste) fatte.push(await creaUscita({ ...comune, contatto: c.nome, destinatario: c.numero, stato: 'in_coda', creataIl: new Date().toISOString() }));
+  return fatte;
+}
+
+export async function salvaEsito(id, esito) {
+  const r = await perId(id);
+  if (!r) return;
+  await aggiorna(id, { esito: { ...(r.esito || {}), ...esito }, stato: 'finita' });
+}
+export async function salvaTrascrizione(id, testo) { if (id && testo) await aggiorna(id, { trascrizione: String(testo).slice(0, 20000) }).catch(() => {}); }
+
+// ── Coda (gira sul server voce) ──
+const aspettaFine = new Map(); // id riga → funzione che sblocca la coda
+let inCorso = false;
+export const fineChiamata = (id, stato) => aspettaFine.get(id)?.(stato);
+
+const auth = () => 'Basic ' + Buffer.from(`${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64');
+export const twilioPronto = () => Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
+
+async function chiama(r) {
+  const base = `${CONFIG.urlVoce}/twilio/${CONFIG.segreto}`;
+  const corpo = new URLSearchParams({
+    To: r.destinatario, From: r.da,
+    Url: `${base}/uscita?id=${r.id}`, Method: 'POST',
+    StatusCallback: `${base}/stato?id=${r.id}`, StatusCallbackMethod: 'POST', StatusCallbackEvent: 'completed',
+    Timeout: '30',
+  });
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls.json`, { method: 'POST', headers: { Authorization: auth(), 'Content-Type': 'application/x-www-form-urlencoded' }, body: corpo });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.message || `Twilio ${res.status}`);
+  return j.sid;
+}
+
+export async function avviaCoda() {
+  if (inCorso) return 'già in corso';
+  if (!twilioPronto()) return 'mancano le chiavi Twilio sul server';
+  inCorso = true;
+  (async () => {
+    try {
+      for (;;) {
+        const coda = (await elencaUscite(100)).filter((r) => r.stato === 'in_coda').reverse();
+        const oggi = (await elencaUscite(200)).filter((r) => r.stato !== 'in_coda' && !r.prova && String(r.chiamataIl || '').slice(0, 10) === new Date().toISOString().slice(0, 10)).length;
+        const r = coda[0];
+        if (!r) break;
+        const h = oraLocale(FUSO);
+        if (!r.prova && (h < ORA_DA || h >= ORA_A)) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: `Fuori orario: le chiamate partono tra le ${ORA_DA} e le ${ORA_A}.` } }); continue; }
+        if (!r.prova && oggi >= MAX_GIORNO) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: `Limite di ${MAX_GIORNO} chiamate al giorno raggiunto.` } }); continue; }
+        await aggiorna(r.id, { stato: 'in_corso', chiamataIl: new Date().toISOString() });
+        try {
+          const sid = await chiama(r);
+          console.log(`📤 uscita ${r.id}: ${r.da} → ${r.destinatario} (${sid})`);
+          await new Promise((ok) => { const t = setTimeout(() => ok('timeout'), 8 * 60000); aspettaFine.set(r.id, (s) => { clearTimeout(t); ok(s); }); });
+          aspettaFine.delete(r.id);
+          const dopo = await perId(r.id);
+          if (dopo?.stato === 'in_corso') await aggiorna(r.id, { stato: 'finita' });
+        } catch (e) {
+          console.error('uscita fallita', e.message);
+          await aggiorna(r.id, { stato: 'fallita', esito: { riepilogo: String(e.message).slice(0, 200) } });
+        }
+        await new Promise((ok) => setTimeout(ok, 8000)); // pausa tra una chiamata e l'altra
+      }
+    } finally { inCorso = false; }
+  })();
+  return 'avviata';
+}
+
+export const adesso = () => { const p = parti(new Date(), FUSO); return `${pad(p.d)}/${pad(p.m)} ${pad(p.h)}:${pad(p.mi)}`; };

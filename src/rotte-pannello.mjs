@@ -2,9 +2,10 @@
 // Le usano sia Vercel (api/index.mjs) sia il server voce (voce.mjs).
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
-import { elenca, perToken, crea, aggiorna, elimina } from './db.mjs';
+import { elenca, perToken, crea, aggiorna, elimina, elencaUscite, creaUscita } from './db.mjs';
+import { leggiContatti, leggiNumero, metti } from './uscita.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
-import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini } from './pannello.mjs';
+import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
 const firma = (v) => createHmac('sha256', CONFIG.adminPassword + CONFIG.segreto).update(v).digest('hex');
@@ -128,6 +129,49 @@ export async function gestisciPannello(req, res, url) {
       return true;
     }
     html(res, èAdmin(req) ? paginaAdmin(await elenca()) : paginaLogin());
+    return true;
+  }
+
+  // ── Chiamate in uscita (solo amministratore) ──
+  if (percorso === '/admin/uscita') {
+    if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+    const mostra = async (extra = {}) => {
+      let twilio = true;
+      try { const j = await (await fetch(`${CONFIG.urlVoce}/salute`, { signal: AbortSignal.timeout(4000) })).json(); twilio = j.twilio !== false; } catch {}
+      html(res, paginaUscita(await elenca(), await elencaUscite(), { twilio, ...extra }));
+    };
+    if (req.method !== 'POST') { await mostra(); return true; }
+    const p = await corpo(req);
+    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
+    const comune = { mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, da: leggiNumero(valori.da) };
+    if (!valori.mittente || !valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi a nome di chi chiami e le istruzioni.' }); return true; }
+    const avvisa = () => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/avvia`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'errore');
+    try {
+      if (p.azione === 'browser') {
+        const r = await creaUscita({ ...comune, contatto: '', destinatario: '', stato: 'prova_browser', prova: true, creataIl: new Date().toISOString() });
+        await mostra({ valori, link: `${CONFIG.urlVoce}/provauscita/${r.token}` });
+        return true;
+      }
+      if (!comune.da) { await mostra({ valori, messaggio: 'Errore: inserisci il numero da cui chiamare, con il prefisso (+39…).' }); return true; }
+      if (p.azione === 'mio') {
+        const numero = leggiNumero(valori.mio);
+        if (!numero) { await mostra({ valori, messaggio: 'Errore: inserisci il tuo numero con il prefisso (+39…).' }); return true; }
+        await metti([{ nome: 'Prova sul mio telefono', numero }], { ...comune, prova: true });
+        const esito = await avvisa();
+        await mostra({ valori, messaggio: /avviata|già/.test(esito) ? 'Sto chiamando il tuo telefono: rispondi tra pochi secondi.' : `Errore: non riesco ad avviare la chiamata (${esito}).` });
+        return true;
+      }
+      if (p.azione === 'avvia') {
+        const { ok, scartati } = leggiContatti(p.contatti);
+        if (p.consenso !== '1') { await mostra({ valori, messaggio: 'Errore: spunta la conferma sul consenso delle persone da chiamare.' }); return true; }
+        if (!ok.length) { await mostra({ valori, messaggio: 'Errore: nessun numero valido nell\'elenco.' }); return true; }
+        await metti(ok, comune);
+        const esito = await avvisa();
+        await mostra({ valori: { ...valori, contatti: scartati.join('\n') }, messaggio: /avviata|già/.test(esito) ? `${ok.length} chiamate in coda${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.` : `Errore: chiamate salvate ma non avviate (${esito}).` });
+        return true;
+      }
+    } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
+    await mostra({ valori });
     return true;
   }
 
