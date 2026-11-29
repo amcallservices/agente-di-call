@@ -8,6 +8,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // Icone: Lucide (stile linea, uno solo per tutto il pannello)
 const IC = {
   check: '<path d="M20 6 9 17l-5-5"/>',
+  download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
   phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
   calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
@@ -340,7 +341,7 @@ export function paginaRegistro(righe) {
 <div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><a class="btn sec pic" href="/admin">${ico('back')}Attività</a></span></div>
 <div class="titolo"><div><h1>Registro e costi</h1><p class="sub">Ogni chiamata con durata, operazioni e costo. I costi sono stime in dollari: OpenAI dai token realmente usati, Twilio dai minuti (listino Italia). La fattura vera è quella dei fornitori.</p></div></div>
 <div class="griglia" style="margin-bottom:20px">${blocco('Oggi', oggi)}${blocco('Ultimi 30 giorni', mese)}${blocco('Tutto il registro', tutto)}</div>
-${tabella ? `<h2>Per attività</h2><div class="card" style="overflow-x:auto;margin-bottom:24px"><table style="width:100%;border-collapse:collapse;font-size:.95rem"><thead><tr style="text-align:left"><th>Attività</th><th>Chiamate</th><th>Minuti</th><th>OpenAI</th><th>Twilio</th><th>Totale</th></tr></thead><tbody>${tabella}</tbody></table></div>` : ''}
+${tabella ? `<h2>Scarica per analisi</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px"><a class="btn sec pic" href="/admin/registro/chiamate.csv">${ico('download')}Chiamate (CSV)</a><a class="btn sec pic" href="/admin/registro/operazioni.csv">${ico('download')}Operazioni (CSV)</a><a class="btn sec pic" href="/admin/registro/riepilogo.csv">${ico('download')}Riepilogo per giorno (CSV)</a></div>${righe.some((r) => r.stimato) ? '<p class="sub">Le chiamate in uscita già fatte prima del registro sono state aggiunte con il costo OpenAI stimato dai minuti (colonna costo_stimato = si). Le chiamate in entrata e le prove nel browser precedenti non erano state salvate e non si possono recuperare.</p>' : ''}<h2>Per attività</h2><div class="card" style="overflow-x:auto;margin-bottom:24px"><table style="width:100%;border-collapse:collapse;font-size:.95rem"><thead><tr style="text-align:left"><th>Attività</th><th>Chiamate</th><th>Minuti</th><th>OpenAI</th><th>Twilio</th><th>Totale</th></tr></thead><tbody>${tabella}</tbody></table></div>` : ''}
 <h2>Chiamate</h2>${elenco || '<div class="card vuoto">Ancora nessuna chiamata registrata. Compaiono qui al termine di ogni chiamata, anche di prova.</div>'}
 </div>`);
 }

@@ -123,7 +123,7 @@ export function gestisciV1(chiamata, azienda) {
         azienda: azienda.uscita ? `${azienda.nome} (chiamate in uscita)` : azienda.nome, aziendaId: azienda.id || '',
         direzione: prova ? 'prova' : azienda.uscita ? 'uscita' : 'entrata',
         numero: azienda.uscita ? chiamata.parametri?.from : chiamata.chiamante,
-        modello, durataS: (Date.now() - chiamata.t0) / 1000, operazioni, conto, callSid: chiamata.callSid,
+        modello, durataS: (Date.now() - chiamata.t0) / 1000, operazioni, conto, callSid: chiamata.callSid, origine: azienda.uscita?.id,
       });
     }
     if (azienda.uscita) salvaTrascrizione(azienda.uscita.id, trascrizione.join('\n'));

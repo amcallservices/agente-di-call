@@ -254,3 +254,20 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
   console.log('✅ costi ok');
 }
+
+// ── CSV e storico ──
+{
+  const c = await import('../src/costi.mjs');
+  const righe = [{ quando: '2026-11-29T10:00:00Z', azienda: 'A;"x"', direzione: 'entrata', numero: '+39021', modello: 'm', durataS: 90, costoOpenAI: 0.0123, costoTwilio: 0.008, costo: 0.0203, operazioni: [{ nome: 'prenota', ok: true, dettaglio: '=cmd', quando: '2026-11-29T10:01:00Z' }], uso: { aIn: 5 } }];
+  const t = c.csvChiamate(righe);
+  assert.ok(t.startsWith('﻿data_ora;attivita') && t.includes('"A;""x"""') && t.includes('0,0123') && t.includes('90;1,5;'));
+  assert.ok(c.csvOperazioni(righe).includes("'=cmd"));
+  assert.ok(c.csvRiepilogo(righe).split('\r\n')[1].startsWith('2026-11-29;'));
+  const { creaUscita, elencaRighe } = await import('../src/db.mjs');
+  const u = await creaUscita({ nome: 'Mario', contatto: 'X', destinatario: '+393331234567', stato: 'finita', durataS: 120, creataIl: '2026-11-20T10:00:00Z', chiamataIl: '2026-11-20T10:00:00Z', esito: { esito: 'completata' } });
+  assert.equal(await c.importaStorico(), 1);
+  assert.equal(await c.importaStorico(), 0);
+  const r = (await elencaRighe('registro', 50)).find((x) => x.origine === u.id);
+  assert.ok(r && r.stimato && r.durataS === 120 && r.costoTwilio > 0 && r.operazioni.length === 1);
+  console.log('✅ csv e storico ok');
+}

@@ -32,10 +32,69 @@ export function costoTwilio(direzione, numero, durataS) {
   return minuti * (/^\+39 ?3/.test(numero || '') ? TWILIO.uscitaMobile : TWILIO.uscitaFisso);
 }
 
-export async function registra({ azienda, aziendaId, direzione, numero, modello, durataS, operazioni, conto, callSid }) {
+export async function registra({ azienda, aziendaId, direzione, numero, modello, durataS, operazioni, conto, callSid, origine }) {
   const openai = costoOpenAI(modello, conto);
   const twilio = costoTwilio(direzione, numero, durataS);
   try {
-    await creaUscita({ riga: 'registro', quando: new Date().toISOString(), azienda, aziendaId, direzione, numero: numero || '', modello, durataS: Math.round(durataS), operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio, callSid });
+    await creaUscita({ riga: 'registro', quando: new Date().toISOString(), azienda, aziendaId, direzione, numero: numero || '', modello, durataS: Math.round(durataS), operazioni, origine, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio, callSid });
   } catch (e) { console.error('registro non salvato:', e.message); }
+}
+
+// ── Storico: porta nel registro le chiamate in uscita già fatte (token non noti: costo OpenAI stimato dai minuti) ──
+export async function importaStorico() {
+  const { elencaUscite, elencaRighe } = await import('./db.mjs');
+  const [uscite, reg] = await Promise.all([elencaUscite(500), elencaRighe('registro', 2000)]);
+  const gia = new Set(reg.map((r) => r.origine).filter(Boolean));
+  let n = 0;
+  for (const r of uscite) {
+    if (gia.has(r.id) || !['finita', 'senza_risposta', 'fallita', 'prova_browser'].includes(r.stato)) continue;
+    const t = r.chiamataIl || r.creataIl;
+    if (!t || Date.now() - new Date(t) < 10 * 60000) continue; // chiamata appena finita: la salva già il server
+    const durataS = Number(r.durataS) || 0;
+    if (r.stato === 'prova_browser' && !(r.trascrizione || []).length && !r.esito) continue;
+    const min = durataS / 60;
+    const conto = { ...nuovoConto(), aIn: Math.round(min * 600), aOut: Math.round(min * 300) };
+    const modello = r.qualita === 'alta' ? 'gpt-realtime' : 'gpt-realtime-2.1-mini';
+    const direzione = r.stato === 'prova_browser' ? 'prova' : 'uscita';
+    const operazioni = r.esito?.esito ? [{ nome: 'salva_esito', ok: true, quando: t, dettaglio: r.esito.esito }] : [];
+    const openai = costoOpenAI(modello, conto), twilio = costoTwilio(direzione, r.destinatario, durataS);
+    try {
+      await creaUscita({ riga: 'registro', origine: r.id, stimato: true, quando: t, azienda: `${r.nome || 'Chiamate'} (chiamate in uscita)`, direzione, numero: r.destinatario || '', modello, durataS, operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio });
+      n++;
+    } catch (e) { console.error('storico:', e.message); }
+  }
+  return n;
+}
+
+// ── CSV (separatore ; e virgola decimale: si aprono direttamente in Excel italiano) ──
+const cella = (v) => {
+  if (v === null || v === undefined) return '';
+  let s = typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6).replace('.', ',') : String(v);
+  if (/^[=+\-@\t\r]/.test(s) && typeof v !== 'number') s = "'" + s; // evita formule nei fogli
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const csv = (intest, righe) => '﻿' + [intest, ...righe].map((r) => r.map(cella).join(';')).join('\r\n') + '\r\n';
+const roma = (q) => new Date(q).toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }); // AAAA-MM-GG HH:MM:SS
+
+export function csvChiamate(righe) {
+  return csv(['data_ora', 'attivita', 'direzione', 'numero', 'modello', 'durata_secondi', 'durata_minuti', 'costo_openai_usd', 'costo_twilio_usd', 'costo_totale_usd', 'operazioni', 'token_audio_in', 'token_audio_in_cache', 'token_audio_out', 'token_testo_in', 'token_testo_in_cache', 'token_testo_out', 'costo_stimato', 'call_sid'],
+    righe.map((r) => { const u = r.uso || {}; return [roma(r.quando), r.azienda, r.direzione, r.numero, r.modello, r.durataS || 0, (r.durataS || 0) / 60, r.costoOpenAI || 0, r.costoTwilio || 0, r.costo || 0, (r.operazioni || []).length, u.aIn || 0, u.aInC || 0, u.aOut || 0, u.tIn || 0, u.tInC || 0, u.tOut || 0, r.stimato ? 'si' : 'no', r.callSid || '']; }));
+}
+
+export function csvOperazioni(righe) {
+  const out = [];
+  for (const r of righe) for (const o of r.operazioni || []) out.push([roma(o.quando || r.quando), r.azienda, r.direzione, o.nome, o.ok ? 'ok' : 'errore', o.dettaglio || '', o.errore || '', r.callSid || '']);
+  return csv(['data_ora', 'attivita', 'direzione', 'operazione', 'esito', 'dettaglio', 'errore', 'call_sid'], out);
+}
+
+export function csvRiepilogo(righe) {
+  const m = new Map();
+  for (const r of righe) {
+    const k = `${roma(r.quando).slice(0, 10)}|${r.azienda}|${r.direzione}`;
+    const x = m.get(k) || { n: 0, s: 0, oa: 0, tw: 0, op: 0 };
+    x.n++; x.s += r.durataS || 0; x.oa += r.costoOpenAI || 0; x.tw += r.costoTwilio || 0; x.op += (r.operazioni || []).length;
+    m.set(k, x);
+  }
+  return csv(['giorno', 'attivita', 'direzione', 'chiamate', 'minuti', 'operazioni', 'costo_openai_usd', 'costo_twilio_usd', 'costo_totale_usd'],
+    [...m].sort().map(([k, x]) => [...k.split('|'), x.n, x.s / 60, x.op, x.oa, x.tw, x.oa + x.tw]));
 }

@@ -1,5 +1,6 @@
 // Le pagine del pannello (amministratore, scheda del cliente, collegamento Google).
 // Le usano sia Vercel (api/index.mjs) sia il server voce (voce.mjs).
+import { importaStorico, csvChiamate, csvOperazioni, csvRiepilogo } from './costi.mjs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita, elencaRighe } from './db.mjs';
@@ -136,7 +137,17 @@ export async function gestisciPannello(req, res, url) {
   // ── Registro e costi (solo amministratore) ──
   if (req.method === 'GET' && percorso === '/admin/registro') {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+    await importaStorico().catch((e) => console.error('storico:', e.message));
     html(res, paginaRegistro(await elencaRighe('registro', 300)));
+    return true;
+  }
+  const mc = percorso.match(/^\/admin\/registro\/(chiamate|operazioni|riepilogo)\.csv$/);
+  if (req.method === 'GET' && mc) {
+    if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+    await importaStorico().catch(() => {});
+    const righe = await elencaRighe('registro', 5000);
+    const testo = { chiamate: csvChiamate, operazioni: csvOperazioni, riepilogo: csvRiepilogo }[mc[1]](righe);
+    risposta(res, 200, 'text/csv; charset=utf-8', testo, { 'Content-Disposition': `attachment; filename="registro-${mc[1]}-${new Date().toISOString().slice(0, 10)}.csv"` });
     return true;
   }
 
