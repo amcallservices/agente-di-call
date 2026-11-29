@@ -119,10 +119,11 @@ export async function avviaCoda() {
             if (['completed', 'busy', 'no-answer', 'failed', 'canceled'].includes(s.status)) fine = s;
           }
           const dopo = await perId(r.id);
-          if (dopo?.stato === 'in_corso') {
-            const mappa = { 'no-answer': 'senza_risposta', busy: 'senza_risposta', failed: 'fallita', canceled: 'fallita' };
-            await aggiorna(r.id, { stato: mappa[fine?.status] || 'finita', durataS: Number(fine?.duration) || 0 });
-          }
+          const mappa = { 'no-answer': 'senza_risposta', busy: 'senza_risposta', failed: 'fallita', canceled: 'fallita' };
+          const durataS = Number(fine?.duration) || 0;
+          // la durata si salva sempre, anche se l'esito è già stato scritto dall'assistente durante la chiamata
+          if (dopo?.stato === 'in_corso') await aggiorna(r.id, { stato: mappa[fine?.status] || 'finita', durataS });
+          else if (durataS) await aggiorna(r.id, { durataS });
         } catch (e) {
           console.error('uscita fallita', e.message);
           await aggiorna(r.id, { stato: 'fallita', esito: { riepilogo: String(e.message).slice(0, 200) } });

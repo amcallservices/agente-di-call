@@ -1,6 +1,6 @@
 // Le pagine del pannello (amministratore, scheda del cliente, collegamento Google).
 // Le usano sia Vercel (api/index.mjs) sia il server voce (voce.mjs).
-import { importaStorico, csvChiamate, csvOperazioni, csvRiepilogo } from './costi.mjs';
+import { importaStorico, csvChiamate, csvOperazioni, csvRiepilogo, csvTutto } from './costi.mjs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita, elencaRighe } from './db.mjs';
@@ -136,18 +136,34 @@ export async function gestisciPannello(req, res, url) {
   }
 
   // ── Registro e costi (solo amministratore) ──
+  if (percorso === '/admin/registro' && req.method === 'POST') {
+    if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+    const p = await corpo(req);
+    let n = 0;
+    try {
+      const righe = await elencaRighe('registro', 5000);
+      const daTogliere = p.azione === 'elimina' ? righe.filter((r) => r.id === taglia(p.id, 30)) : p.azione === 'pulisci' ? righe : [];
+      const uscite = new Map((await elencaUscite(500)).map((u) => [u.id, u]));
+      for (const r of daTogliere) {
+        if (r.origine && uscite.has(r.origine)) await aggiorna(r.origine, { fuoriRegistro: true }); // non va reimportata
+        await elimina(r.id); n++;
+      }
+    } catch (e) { console.error('registro:', e.message); }
+    vai(res, `/admin/registro?tolte=${n}`);
+    return true;
+  }
   if (req.method === 'GET' && percorso === '/admin/registro') {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
     await importaStorico().catch((e) => console.error('storico:', e.message));
-    html(res, paginaRegistro(await elencaRighe('registro', 300)));
+    html(res, paginaRegistro(await elencaRighe('registro', 300), url.searchParams.get('tolte') ? `Eliminate ${url.searchParams.get('tolte')} righe dal registro.` : ''));
     return true;
   }
-  const mc = percorso.match(/^\/admin\/registro\/(chiamate|operazioni|riepilogo)\.csv$/);
+  const mc = percorso.match(/^\/admin\/registro\/(chiamate|operazioni|riepilogo|tutto)\.csv$/);
   if (req.method === 'GET' && mc) {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
     await importaStorico().catch(() => {});
     const righe = await elencaRighe('registro', 5000);
-    const testo = { chiamate: csvChiamate, operazioni: csvOperazioni, riepilogo: csvRiepilogo }[mc[1]](righe);
+    const testo = mc[1] === 'tutto' ? csvTutto(righe, await elencaUscite(500)) : { chiamate: csvChiamate, operazioni: csvOperazioni, riepilogo: csvRiepilogo }[mc[1]](righe);
     risposta(res, 200, 'text/csv; charset=utf-8', testo, { 'Content-Disposition': `attachment; filename="registro-${mc[1]}-${new Date().toISOString().slice(0, 10)}.csv"` });
     return true;
   }

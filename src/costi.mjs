@@ -43,26 +43,42 @@ export async function registra({ azienda, aziendaId, direzione, numero, modello,
   } catch (e) { console.error('registro non salvato:', e.message); }
 }
 
-// ── Storico: porta nel registro le chiamate in uscita già fatte (token non noti: costo OpenAI stimato dai minuti) ──
+// ── Storico: porta nel registro le chiamate in uscita già fatte (token non noti: durata e costo OpenAI stimati) ──
+// Se la durata non è stata salvata, si stima dalla trascrizione (circa 150 parole al minuto di conversazione)
+const durataStimata = (r) => {
+  const d = Number(r.durataS) || 0;
+  if (d) return { durataS: d, stimata: false };
+  const parole = String(r.trascrizione || '').split(/\s+/).filter(Boolean).length;
+  return { durataS: Math.round(parole / 2.5), stimata: parole > 0 };
+};
+function datiStorico(r) {
+  const t = r.chiamataIl || r.creataIl;
+  const { durataS } = durataStimata(r);
+  const min = durataS / 60;
+  const conto = { ...nuovoConto(), aIn: Math.round(min * 600), aOut: Math.round(min * 300) };
+  const modello = r.qualita === 'alta' ? 'gpt-realtime' : 'gpt-realtime-2.1-mini';
+  const direzione = r.destinatario ? 'uscita' : 'prova'; // senza numero era una prova nel browser
+  const operazioni = r.esito?.esito ? [{ nome: 'salva_esito', ok: true, quando: t, dettaglio: r.esito.esito }] : [];
+  const openai = costoOpenAI(modello, conto), twilio = costoTwilio(direzione, r.destinatario, durataS);
+  return { quando: t, azienda: `${r.nome || 'Chiamate'} (chiamate in uscita)`, direzione, numero: r.destinatario || '', modello, durataS, operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio };
+}
 export async function importaStorico() {
-  const { elencaUscite, elencaRighe } = await import('./db.mjs');
+  const { elencaUscite, elencaRighe, aggiorna } = await import('./db.mjs');
   const [uscite, reg] = await Promise.all([elencaUscite(500), elencaRighe('registro', 2000)]);
-  const gia = new Set(reg.map((r) => r.origine).filter(Boolean));
+  const perOrigine = new Map(reg.filter((r) => r.origine).map((r) => [r.origine, r]));
   let n = 0;
   for (const r of uscite) {
-    if (gia.has(r.id) || !['finita', 'senza_risposta', 'fallita', 'prova_browser'].includes(r.stato)) continue;
+    if (r.fuoriRegistro || r.proprietario || !['finita', 'senza_risposta', 'fallita', 'prova_browser'].includes(r.stato)) continue;
     const t = r.chiamataIl || r.creataIl;
     if (!t || Date.now() - new Date(t) < 10 * 60000) continue; // chiamata appena finita: la salva già il server
-    const durataS = Number(r.durataS) || 0;
-    if (r.stato === 'prova_browser' && !(r.trascrizione || []).length && !r.esito) continue;
-    const min = durataS / 60;
-    const conto = { ...nuovoConto(), aIn: Math.round(min * 600), aOut: Math.round(min * 300) };
-    const modello = r.qualita === 'alta' ? 'gpt-realtime' : 'gpt-realtime-2.1-mini';
-    const direzione = r.stato === 'prova_browser' ? 'prova' : 'uscita';
-    const operazioni = r.esito?.esito ? [{ nome: 'salva_esito', ok: true, quando: t, dettaglio: r.esito.esito }] : [];
-    const openai = costoOpenAI(modello, conto), twilio = costoTwilio(direzione, r.destinatario, durataS);
+    const esistente = perOrigine.get(r.id);
     try {
-      await creaUscita({ riga: 'registro', origine: r.id, stimato: true, quando: t, azienda: `${r.nome || 'Chiamate'} (chiamate in uscita)`, direzione, numero: r.destinatario || '', modello, durataS, operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio });
+      if (esistente) { // riga stimata importata prima con durata 0: si rifà con i dati migliori
+        if (esistente.stimato && !esistente.durataS && durataStimata(r).durataS) await aggiorna(esistente.id, datiStorico(r)), n++;
+        continue;
+      }
+      if (r.stato === 'prova_browser' && !r.trascrizione && !r.esito) continue;
+      await creaUscita({ riga: 'registro', origine: r.id, stimato: true, crediti: 0, ...datiStorico(r) });
       n++;
     } catch (e) { console.error('storico:', e.message); }
   }
@@ -100,4 +116,13 @@ export function csvRiepilogo(righe) {
   }
   return csv(['giorno', 'attivita', 'direzione', 'chiamate', 'minuti', 'operazioni', 'costo_openai_usd', 'costo_twilio_usd', 'costo_totale_usd'],
     [...m].sort().map(([k, x]) => [...k.split('|'), x.n, x.s / 60, x.op, x.oa, x.tw, x.oa + x.tw]));
+}
+
+// Un solo file con tutto: una riga per chiamata, con operazioni, esito, risposte e trascrizione (per le uscite)
+export function csvTutto(righe, uscite = []) {
+  const perId = new Map(uscite.map((u) => [u.id, u]));
+  const testoOp = (r) => (r.operazioni || []).map((o) => `${o.nome}${o.dettaglio ? `: ${o.dettaglio}` : ''}${o.ok ? '' : ' (errore)'}`).join(' | ');
+  return csv(['data_ora', 'attivita', 'direzione', 'contatto', 'numero', 'modello', 'durata_secondi', 'durata_minuti', 'costo_openai_usd', 'costo_twilio_usd', 'costo_totale_usd', 'crediti_addebitati', 'costo_stimato', 'operazioni', 'esito', 'riepilogo', 'risposte', 'da_richiamare', 'trascrizione', 'token_audio_in', 'token_audio_out', 'token_testo_in', 'token_testo_out', 'call_sid'],
+    righe.map((r) => { const u = perId.get(r.origine) || {}; const e = u.esito || {}; const k = r.uso || {};
+      return [roma(r.quando), r.azienda, r.direzione, u.contatto || '', r.numero, r.modello, r.durataS || 0, (r.durataS || 0) / 60, r.costoOpenAI || 0, r.costoTwilio || 0, r.costo || 0, r.crediti || 0, r.stimato ? 'si' : 'no', testoOp(r), e.esito || '', e.riepilogo || '', (e.risposte || []).map((x) => `${x.domanda}: ${x.risposta}`).join(' | '), e.richiamare_quando || '', u.trascrizione || '', (k.aIn || 0) + (k.aInC || 0), k.aOut || 0, (k.tIn || 0) + (k.tInC || 0), k.tOut || 0, r.callSid || '']; }));
 }

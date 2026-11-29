@@ -1,6 +1,8 @@
 // Prove senza telefono né chiavi: fusi orari, calcolo degli orari liberi, prompt.
 import assert from 'node:assert/strict';
-process.env.CARTELLA_DATI = process.env.CARTELLA_DATI || '/tmp/prove-receptionist';
+import { rmSync } from 'node:fs';
+rmSync('/tmp/prove-receptionist', { recursive: true, force: true }); // ogni prova parte da un archivio vuoto
+process.env.CARTELLA_DATI = '/tmp/prove-receptionist';
 const { localeAUtc, giornoSettimana, dataParlata, oggiIso } = await import('../src/tempo.mjs');
 const { calcolaSlot, scegliSlot } = await import('../src/slot.mjs');
 const { nuovaAzienda } = await import('../src/modelli.mjs');
@@ -305,4 +307,21 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   for (const h of pagine) [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
   assert.ok(pagine[0].includes('Gestione crediti') && !pagine[1].includes('Gestione crediti') && pagine[1].includes('10550') && pagine[2].includes('crediti al minuto'));
   console.log('✅ crediti ok');
+}
+
+// ── Storico senza durata: si stima dalla trascrizione; eliminazione senza reimportazione; CSV unico ──
+{
+  const c = await import('../src/costi.mjs');
+  const { creaUscita, aggiorna, elencaRighe, perId, elimina } = await import('../src/db.mjs');
+  const testo = Array.from({ length: 300 }, () => 'parola').join(' '); // 300 parole = 120 s
+  const u = await creaUscita({ nome: 'Antonino', contatto: 'Z', destinatario: '', stato: 'finita', durataS: 0, creataIl: '2026-11-20T10:00:00Z', chiamataIl: '2026-11-20T10:00:00Z', trascrizione: testo, qualita: 'alta', esito: { esito: 'rifiuta', risposte: [{ domanda: 'D', risposta: 'R' }] } });
+  assert.equal(await c.importaStorico(), 1);
+  let r = (await elencaRighe('registro', 100)).find((x) => x.origine === u.id);
+  assert.equal(r.durataS, 120); assert.equal(r.direzione, 'prova'); assert.ok(r.costoOpenAI > 0 && r.stimato);
+  const t = c.csvTutto([r], [await perId(u.id)]);
+  assert.ok(t.includes('rifiuta') && t.includes('D: R') && t.split('\r\n')[0].includes('trascrizione'));
+  // eliminata dal registro: non torna
+  await aggiorna(u.id, { fuoriRegistro: true }); await elimina(r.id);
+  assert.equal(await c.importaStorico(), 0);
+  console.log('✅ storico stimato ok');
 }
