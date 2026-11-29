@@ -351,6 +351,31 @@ const NOMI_GIORNI = [['1', 'Lunedì'], ['2', 'Martedì'], ['3', 'Mercoledì'], [
 const fasceTesto = (f) => (f || []).map(([a, b]) => `${a}-${b}`).join(', ');
 
 
+
+// Registrazione, accesso, recupero password. tipo: accedi | registrati | dimenticata | reimposta | avviso
+export function paginaAccesso(tipo, { errore = '', ok = '', valori = {}, token = '', titolo = '', testo = '', emailAttiva = false } = {}) {
+  const msg = `${errore ? `<div class="msg er" role="alert">${esc(errore)}.</div>` : ''}${ok ? `<div class="msg" role="status">${esc(ok)}</div>` : ''}`;
+  const email = (v) => `<label for="em">Email</label><input id="em" type="email" name="email" autocomplete="email" inputmode="email" maxlength="120" required value="${esc(v || '')}">`;
+  const pw = (nuova) => `<label for="pw">Password</label>${nuova ? '<span class="aiuto">Almeno 8 caratteri.</span>' : ''}<input id="pw" type="password" name="password" autocomplete="${nuova ? 'new-password' : 'current-password'}" minlength="${nuova ? 8 : 1}" maxlength="100" required>`;
+  const conferma = '<label for="pw2">Ripeti la password</label><input id="pw2" type="password" name="password2" autocomplete="new-password" minlength="8" maxlength="100" required>';
+  const forme = {
+    accedi: { h: 'Accedi', s: 'Entra nella tua area per gestire il tuo assistente.', corpo: `<form method="post" action="/accedi">${msg}${email(valori.email)}${pw(false)}<div class="azioni"><button style="width:100%">Accedi</button></div></form><p class="sub" style="margin:16px 0 0"><a href="/password-dimenticata">Password dimenticata?</a> &nbsp; <a href="/registrati">Crea un account</a></p>` },
+    registrati: { h: 'Crea il tuo account', s: 'Scegli la tua email e una password: ti servono per tornare nella tua area.', corpo: `<form method="post" action="/registrati">${msg}<label for="na">Nome della tua attività</label><input id="na" name="nome" maxlength="80" required value="${esc(valori.nome || '')}" placeholder="Studio dott. Rossi">${email(valori.email)}${pw(true)}${conferma}<label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" name="consenso" value="1" required style="width:auto;margin-top:4px"><span>Ho letto e accetto i <a href="/termini">Termini</a> e la <a href="/privacy">Privacy</a>.</span></label><div class="azioni"><button style="width:100%">Crea account</button></div></form><p class="sub" style="margin:16px 0 0">Hai già un account? <a href="/accedi">Accedi</a></p>` },
+    dimenticata: { h: 'Recupera la password', s: emailAttiva ? 'Scrivi la tua email: ti mandiamo un link per sceglierne una nuova.' : 'Il recupero automatico non è ancora attivo: chiedi a chi ti ha dato l\'accesso di mandarti il link per la nuova password.', corpo: `<form method="post" action="/password-dimenticata">${msg}${email(valori.email)}<div class="azioni"><button style="width:100%"${emailAttiva ? '' : ' disabled'}>Manda il link</button></div></form><p class="sub" style="margin:16px 0 0"><a href="/accedi">Torna all'accesso</a></p>` },
+    reimposta: { h: 'Scegli una nuova password', s: 'Poi potrai accedere con la nuova password.', corpo: `<form method="post" action="/reimposta/${esc(token)}">${msg}${pw(true)}${conferma}<div class="azioni"><button style="width:100%">Salva la password</button></div></form>` },
+    avviso: { h: titolo, s: testo, corpo: `${msg}<div class="azioni"><a class="btn" style="width:100%;text-align:center" href="/accedi">Vai all'accesso</a></div>` },
+  };
+  const f = forme[tipo] || forme.accedi;
+  return pagina(f.h, `<div class="accesso"><div class="card"><header><div class="marchio">Agente di call</div><h1 style="margin-top:12px">${esc(f.h)}</h1><p class="sub">${esc(f.s)}</p></header>${f.corpo}</div></div>`);
+}
+
+// Blocco "Account" nella scheda: email, stato e, per l'amministratore, il link per reimpostare la password
+function sezioneAccount(utente, admin, linkReset) {
+  if (!utente) return '';
+  return `<section class="card" style="margin-bottom:20px"><h2 style="margin:0 0 4px">Account</h2><p style="margin:0">${esc(utente.email)} ${utente.verificata ? '<span class="chip ok">Email confermata</span>' : '<span class="chip wr">Email non confermata</span>'}</p>
+${admin ? `<form method="post" style="margin-top:12px"><input type="hidden" name="azione" value="resetlink"><button class="sec">Crea link per nuova password</button></form>${linkReset ? `<p class="sub" style="margin:12px 0 4px">Mandalo all'utente: vale 1 ora.</p><input readonly value="${esc(linkReset)}" onclick="this.select()">` : ''}` : '<p class="sub" style="margin:8px 0 0"><a href="/esci">Esci</a></p>'}</section>`;
+}
+
 const NOMI_SERVIZI = [['entrata', 'standard', 'Chiamata in entrata, modello economico'], ['entrata', 'alta', 'Chiamata in entrata, modello preciso'], ['uscita', 'standard', 'Chiamata in uscita, modello economico'], ['uscita', 'alta', 'Chiamata in uscita, modello preciso']];
 const minTxt = (s) => `${Math.round((s || 0) / 6) / 10}`.replace('.', ',');
 
@@ -423,7 +448,7 @@ ${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
 </div>${COPIA_JS}${messaggioHtml(messaggio)}`);
 }
 
-export function paginaAzienda(a, { admin = false, messaggio = '' } = {}) {
+export function paginaAzienda(a, { admin = false, messaggio = '', utente = null, linkReset = '' } = {}) {
   const cal = collegato(a);
   const lista = (t) => Object.entries(TIPI).map(([k, x]) => `<option value="${k}"${k === t ? ' selected' : ''}>${esc(x.etichetta)}</option>`).join('');
   const voci = VOCI.map(([k, n]) => `<option value="${k}"${k === a.voce ? ' selected' : ''}>${esc(n)}</option>`).join('');
@@ -449,7 +474,7 @@ export function paginaAzienda(a, { admin = false, messaggio = '' } = {}) {
   return pagina(a.nome, `<div class="app largo">
 <div class="top"><span class="marchio">Agente di call</span>${admin ? `<a class="btn sec pic" href="/admin">${ico('back')}Tutte le attività</a>` : ''}</div>
 <div class="titolo"><div><h1>${esc(a.nome)}</h1><p class="sub">${esc(TIPI[a.tipo]?.etichetta || '')}</p></div><a class="btn" href="${esc(prova)}" target="_blank" rel="noopener">${ico('mic')}Parla dal browser</a></div>
-${sezioneCrediti(a, admin)}
+${sezioneAccount(utente, admin, linkReset)}${sezioneCrediti(a, admin)}
 <div class="azioni" style="margin:-8px 0 20px"><a class="btn sec" href="/a/${esc(a.token)}/uscita">${ico('phone')}Chiamate in uscita</a></div>
 <div class="shell">
 <nav class="vai" id="vai" aria-label="Sezioni della scheda">${[['sez-inizio', 'Inizio', fatti === passi.length, ''], ['attivita', 'Attività', Boolean(String(a.tipo === 'personalizzato' ? a.compito : a.info || '').trim()), ''], ['sez-servizi', 'Servizi', a.servizi.length > 0, 'sez-pren'], ['sez-domande', 'Domande', (a.domande || []).length > 0, ''], ['sez-orari', 'Orari', Object.values(a.orari || {}).some((f) => f && f.length), 'sez-pren'], ['sez-assistente', 'Assistente', true, ''], ['calendario', 'Calendario', cal, '']].map(([id, t, ok, c]) => `<a${c ? ` class="${c}"` : ''} href="#${id}"><i class="pt${ok ? ' ok' : ''}"></i>${t}</a>`).join('')}</nav>
@@ -660,7 +685,7 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 .h-foot{border-top:1px solid var(--ln);padding:28px 0 40px;margin-top:56px}
 .h-foot .piede{margin:0 auto;max-width:1120px;padding:0 16px}
 </style>
-<header class="h-nav"><span class="marchio">Agente di call</span><nav><a class="h-solo" href="#come">Come funziona</a><a class="btn sec pic" href="/admin">Accesso amministratore</a></nav></header>
+<header class="h-nav"><span class="marchio">Agente di call</span><nav><a class="h-solo" href="#come">Come funziona</a><a class="btn sec pic" href="/admin">Accesso amministratore</a><a class="btn sec pic" href="/accedi">Accedi</a><a class="btn pic" href="/registrati">Registrati</a></nav></header>
 <main>
 <section class="h-w h-hero">
 <div><h1>Chi chiama trova sempre risposta.</h1>

@@ -325,3 +325,28 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal(await c.importaStorico(), 0);
   console.log('✅ storico stimato ok');
 }
+
+// ── Account ──
+{
+  const k = await import('../src/account.mjs');
+  assert.equal(k.validaEmail(' Mario@Test.IT '), 'mario@test.it');
+  assert.equal(k.validaEmail('senza-chiocciola'), ''); assert.equal(k.validaEmail('a@b'), ''); assert.equal(k.validaEmail('a b@c.it'), '');
+  assert.equal(k.validaPassword('corta'), ''); assert.ok(k.validaPassword('abcdefgh'));
+  const h = k.creaHash('segreta123');
+  assert.ok(k.controllaHash('segreta123', h) && !k.controllaHash('sbagliata', h) && !k.controllaHash('x', 'rotto'));
+  assert.notEqual(k.creaHash('segreta123'), h); // sale diverso
+  const { utente } = await k.registraUtente({ email: 'Prova@Esempio.it', password: 'password1', nomeAttivita: 'Studio Prova' });
+  assert.equal(utente.email, 'prova@esempio.it'); assert.ok(utente.attivitaToken);
+  await assert.rejects(k.registraUtente({ email: 'prova@esempio.it', password: 'password1', nomeAttivita: 'Altro' }), /già registrata/);
+  await assert.rejects(k.accedi('prova@esempio.it', 'sbagliata', 'ip-test'), /sbagliate/);
+  const u = await k.accedi('prova@esempio.it', 'password1', 'ip-test');
+  const cookie = k.cookieSessione(u).split(';')[0];
+  assert.equal((await k.utenteDa({ headers: { cookie } }))?.id, u.id);
+  assert.equal(await k.utenteDa({ headers: { cookie: cookie.slice(0, -2) + '00' } }), null);
+  const link = await k.creaLinkReset(u); const tok = link.split('/').pop();
+  await k.reimposta(tok, 'nuovapass9');
+  await assert.rejects(k.reimposta(tok, 'ancora12345'), /non è più valido/);
+  assert.equal(await k.utenteDa({ headers: { cookie } }), null); // la vecchia sessione decade
+  assert.ok(await k.accedi('prova@esempio.it', 'nuovapass9', 'ip-test'));
+  console.log('✅ account ok');
+}

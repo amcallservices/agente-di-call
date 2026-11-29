@@ -7,8 +7,9 @@ import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUsc
 import { leggiContatti, leggiNumero, metti, calendarioUscita, orariDa } from './uscita.mjs';
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
+import { utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, ipDa, limite } from './account.mjs';
 import { regola, impostaPiano, puòChiamare, aCrediti, saldo, tariffa } from './crediti.mjs';
-import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaUscitaUtente } from './pannello.mjs';
+import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaUscitaUtente, paginaAccesso } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
 const firma = (v) => createHmac('sha256', CONFIG.adminPassword + CONFIG.segreto).update(v).digest('hex');
@@ -247,11 +248,67 @@ export async function gestisciPannello(req, res, url) {
     return true;
   }
 
+  // ── Account degli utenti: registrazione, accesso, recupero password ──
+  if (percorso === '/registrati') {
+    if (req.method !== 'POST') { html(res, paginaAccesso('registrati')); return true; }
+    const p = await corpo(req);
+    const valori = { nome: taglia(p.nome, 80), email: taglia(p.email, 120) };
+    try {
+      if (!limite(`reg:${ipDa(req)}`, 5, 3600000)) throw new Error('troppe registrazioni da questa connessione, riprova più tardi');
+      if (p.consenso !== '1') throw new Error('devi accettare i Termini e la Privacy');
+      if (p.password !== p.password2) throw new Error('le due password non coincidono');
+      const { utente, verificaRichiesta } = await registraUtente({ email: p.email, password: p.password, nomeAttivita: p.nome });
+      if (verificaRichiesta) html(res, paginaAccesso('avviso', { titolo: 'Controlla la tua email', testo: `Ti abbiamo scritto a ${utente.email}: apri il link per confermare l'indirizzo e attivare l'account.` }));
+      else vai(res, `/a/${utente.attivitaToken}`, { 'Set-Cookie': cookieSessione(utente) });
+    } catch (e) { html(res, paginaAccesso('registrati', { errore: e.message.charAt(0).toUpperCase() + e.message.slice(1), valori })); }
+    return true;
+  }
+  if (percorso === '/accedi') {
+    const gia = await utenteDa(req);
+    if (gia?.attivitaToken && req.method !== 'POST') { vai(res, `/a/${gia.attivitaToken}`); return true; }
+    if (req.method !== 'POST') { html(res, paginaAccesso('accedi')); return true; }
+    const p = await corpo(req);
+    try {
+      const u = await accedi(p.email, p.password, ipDa(req));
+      vai(res, `/a/${u.attivitaToken}`, { 'Set-Cookie': cookieSessione(u) });
+    } catch (e) { html(res, paginaAccesso('accedi', { errore: e.message.charAt(0).toUpperCase() + e.message.slice(1), valori: { email: taglia(p.email, 120) } })); }
+    return true;
+  }
+  if (percorso === '/esci') { vai(res, '/', { 'Set-Cookie': cookieEsci() }); return true; }
+  if (percorso === '/password-dimenticata') {
+    if (req.method !== 'POST') { html(res, paginaAccesso('dimenticata', { emailAttiva: emailAttiva() })); return true; }
+    const p = await corpo(req);
+    try {
+      const attiva = await richiediReset(p.email, ipDa(req));
+      html(res, paginaAccesso('dimenticata', { emailAttiva: attiva, ok: attiva ? 'Se l\'email è registrata, ti abbiamo mandato il link. Controlla anche lo spam.' : '' }));
+    } catch (e) { html(res, paginaAccesso('dimenticata', { emailAttiva: emailAttiva(), errore: e.message.charAt(0).toUpperCase() + e.message.slice(1) })); }
+    return true;
+  }
+  const mr = /^\/reimposta\/([a-f0-9]+)$/.exec(percorso);
+  if (mr) {
+    if (!(await utentePerReset(mr[1]))) { html(res, paginaAccesso('avviso', { titolo: 'Link non valido', testo: 'Il link è scaduto o già usato. Chiedine uno nuovo dalla pagina di recupero.' })); return true; }
+    if (req.method !== 'POST') { html(res, paginaAccesso('reimposta', { token: mr[1] })); return true; }
+    const p = await corpo(req);
+    try {
+      if (p.password !== p.password2) throw new Error('le due password non coincidono');
+      await reimposta(mr[1], p.password);
+      html(res, paginaAccesso('avviso', { titolo: 'Password cambiata', testo: 'Ora puoi accedere con la nuova password.' }));
+    } catch (e) { html(res, paginaAccesso('reimposta', { token: mr[1], errore: e.message.charAt(0).toUpperCase() + e.message.slice(1) })); }
+    return true;
+  }
+  const mv = /^\/verifica\/([a-f0-9]+)$/.exec(percorso);
+  if (mv && req.method === 'GET') {
+    const u = await verificaEmail(mv[1]);
+    html(res, u ? paginaAccesso('avviso', { titolo: 'Email confermata', testo: 'Il tuo account è attivo: ora puoi accedere.' }) : paginaAccesso('avviso', { titolo: 'Link non valido', testo: 'Il link è scaduto o già usato. Prova ad accedere: ti mandiamo un nuovo link.' }));
+    return true;
+  }
+
   // ── Chiamate in uscita dell'attività: /a/<token>/uscita ──
   const mu = /^\/a\/([a-f0-9]+)\/uscita$/.exec(percorso);
   if (mu) {
     const a0 = await perToken(mu[1]);
     if (!a0 || a0.riga) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
+    if (a0.proprietario && !èAdmin(req) && (await utenteDa(req))?.id !== a0.proprietario) { vai(res, '/accedi'); return true; }
     const mostra = async (extra = {}) => { const a = await perToken(mu[1]); html(res, paginaUscitaUtente(a, (await elencaUscite(300)).filter((r) => r.proprietario === a.id), extra)); };
     if (req.method !== 'POST') { await mostra(); return true; }
     const p = await corpo(req);
@@ -304,8 +361,10 @@ export async function gestisciPannello(req, res, url) {
   const m = /^\/a\/([a-f0-9]+)$/.exec(percorso);
   if (m) {
     const a = await perToken(m[1]);
-    if (!a) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
+    if (!a || a.riga) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
     const admin = èAdmin(req);
+    if (a.proprietario && !admin && (await utenteDa(req))?.id !== a.proprietario) { vai(res, '/accedi'); return true; }
+    const utente = a.proprietario ? await utentePerId(a.proprietario) : null;
     if (req.method === 'POST') {
       let nuova = a; let msg = 'Salvato.';
       const p = await corpo(req);
@@ -316,15 +375,20 @@ export async function gestisciPannello(req, res, url) {
           else if (p.op === 'crediti') { nuova = await impostaPiano(a.id, 'crediti'); msg = 'Ora usa i crediti: saldo a zero, aggiungine.'; }
           else { const n = Math.abs(Math.trunc(Number(String(p.crediti).replace(/\D/g, '')) || 0)); nuova = await regola(a.id, p.op === 'togli' ? -n : n, taglia(p.nota, 80)); msg = p.op === 'togli' ? `Tolti ${n} crediti.` : `Aggiunti ${n} crediti.`; }
         } catch (e) { msg = `Errore: ${e.message}`; }
-        html(res, paginaAzienda(nuova || a, { admin, messaggio: msg }));
+        html(res, paginaAzienda(nuova || a, { admin, messaggio: msg, utente }));
+        return true;
+      }
+      if (p.azione === 'resetlink') {
+        if (!admin || !utente) { risposta(res, 403, 'text/plain; charset=utf-8', 'Solo l\'amministratore'); return true; }
+        html(res, paginaAzienda(a, { admin, utente, linkReset: await creaLinkReset(utente), messaggio: 'Link creato.' }));
         return true;
       }
       try { nuova = (await salvaDalForm(a, p, admin)) || a; } catch (e) { msg = numeroUsato(e) ? 'Questo numero è già assegnato a un\'altra attività.' : `Errore: ${e.message}`; }
-      html(res, paginaAzienda(nuova, { admin, messaggio: msg }));
+      html(res, paginaAzienda(nuova, { admin, messaggio: msg, utente }));
       return true;
     }
     const q = url.searchParams;
-    html(res, paginaAzienda(a, { admin, messaggio: q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Collegamento non riuscito, riprova.' : '' }));
+    html(res, paginaAzienda(a, { admin, utente, messaggio: q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Collegamento non riuscito, riprova.' : '' }));
     return true;
   }
 

@@ -9,6 +9,7 @@
     "test": "node test/prove.mjs"
   },
   "dependencies": {
+    "nodemailer": "^10.6.1",
     "ws": "^8.18.3"
   },
   "engines": {
