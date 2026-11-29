@@ -440,3 +440,42 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(paginaAdmin([u]).includes('da rilasciare') || paginaAdmin([u]).includes('Numeri da rilasciare'));
   console.log('✅ numero virtuale ok');
 }
+
+// ── Utente e amministratore nello stesso browser: la scheda dell'utente resta quella da utente ──
+{
+  process.env.STRIPE_SECRET_KEY = 'sk_test_finta'; process.env.ADMIN_PASSWORD = 'adminpw-di-prova';
+  const { createServer } = await import('node:http');
+  const { CONFIG } = await import('../src/config.mjs'); CONFIG.adminPassword = 'adminpw-di-prova';
+  const { gestisciPannello } = await import('../src/rotte-pannello.mjs');
+  const k = await import('../src/account.mjs');
+  const { utente } = await k.registraUtente({ email: 'cliente.browser@esempio.it', password: 'password1', nomeAttivita: 'Cliente Browser' });
+  const srv = createServer((req, res) => { gestisciPannello(req, res, new URL(req.url, 'http://x')).then((r) => { if (!r) { res.writeHead(404); res.end('no'); } }).catch((e) => { res.writeHead(500); res.end(e.message); }); });
+  await new Promise((r) => srv.listen(0, r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const chiedi = (p, o = {}) => fetch(base + p, { redirect: 'manual', ...o });
+  const lista = (r) => r.headers.getSetCookie().map((c) => c.split(';')[0]);
+  const ra = await chiedi('/admin', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'password=adminpw-di-prova' });
+  const cookieAdmin = lista(ra).find((c) => c.startsWith('sess=') && c.length > 8);
+  assert.ok(cookieAdmin);
+  const cookieUtente = k.cookieSessione(utente).split(';')[0];
+  const scheda = `/a/${utente.attivitaToken}`;
+  // solo utente
+  let h = await (await chiedi(scheda, { headers: { cookie: cookieUtente } })).text();
+  assert.ok(/name="pacchetto"/.test(h) && /Attiva il numero a 50/.test(h) && !/Gestione crediti/.test(h) && !/Aggiungi crediti/.test(h));
+  // utente con anche il cookie dell'amministratore nello stesso browser: vale l'utente
+  h = await (await chiedi(scheda, { headers: { cookie: `${cookieAdmin}; ${cookieUtente}` } })).text();
+  assert.ok(/name="pacchetto"/.test(h) && /Attiva il numero a 50/.test(h) && !/Gestione crediti/.test(h) && !/Aggiungi crediti/.test(h));
+  // con i due cookie non può aggiungersi crediti
+  const post = await chiedi(scheda, { method: 'POST', headers: { cookie: `${cookieAdmin}; ${cookieUtente}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'azione=crediti&op=aggiungi&crediti=500' });
+  assert.equal(post.status, 403);
+  // il solo amministratore vede tutto
+  h = await (await chiedi(scheda, { headers: { cookie: cookieAdmin } })).text();
+  assert.ok(/Gestione crediti/.test(h));
+  // l'accesso dell'utente toglie il cookie dell'amministratore
+  const rl = await chiedi('/accedi', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'email=cliente.browser%40esempio.it&password=password1' });
+  assert.ok(rl.headers.getSetCookie().some((c) => c.startsWith('sess=;')));
+  // senza accesso non si vede la scheda
+  assert.equal((await chiedi(scheda)).status, 303);
+  srv.close(); delete process.env.STRIPE_SECRET_KEY; CONFIG.adminPassword = '';
+  console.log('✅ utente e amministratore nello stesso browser ok');
+}

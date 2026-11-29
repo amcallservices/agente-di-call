@@ -16,6 +16,7 @@ import { urlAutorizzazione, collega } from './google.mjs';
 const firma = (v) => createHmac('sha256', CONFIG.adminPassword + CONFIG.segreto).update(v).digest('hex');
 const sessioneAdmin = () => firma('admin');
 const uguali = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const SCADE_ADMIN = 'sess=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0';
 function èAdmin(req) {
   if (!CONFIG.adminPassword) return false;
   const c = /(?:^|;\s*)sess=([a-f0-9]+)/.exec(req.headers.cookie || '');
@@ -120,7 +121,7 @@ export async function gestisciPannello(req, res, url) {
       const p = await corpo(req);
       if (p.password !== undefined) {
         if (uguali(firma(p.password), firma(CONFIG.adminPassword))) {
-          vai(res, '/admin', { 'Set-Cookie': `sess=${sessioneAdmin()}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${CONFIG.urlPubblico.startsWith('https') ? '; Secure' : ''}` });
+          vai(res, '/admin', { 'Set-Cookie': [`sess=${sessioneAdmin()}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${CONFIG.urlPubblico.startsWith('https') ? '; Secure' : ''}`, cookieEsci()] });
         } else html(res, paginaLogin('Password sbagliata'));
         return true;
       }
@@ -260,7 +261,7 @@ export async function gestisciPannello(req, res, url) {
       if (p.password !== p.password2) throw new Error('le due password non coincidono');
       const { utente, verificaRichiesta } = await registraUtente({ email: p.email, password: p.password, nomeAttivita: p.nome });
       if (verificaRichiesta) html(res, paginaAccesso('avviso', { titolo: 'Controlla la tua email', testo: `Ti abbiamo scritto a ${utente.email}: apri il link per confermare l'indirizzo e attivare l'account.` }));
-      else vai(res, `/a/${utente.attivitaToken}`, { 'Set-Cookie': cookieSessione(utente) });
+      else vai(res, `/a/${utente.attivitaToken}`, { 'Set-Cookie': [cookieSessione(utente), SCADE_ADMIN] });
     } catch (e) { html(res, paginaAccesso('registrati', { errore: e.message.charAt(0).toUpperCase() + e.message.slice(1), valori })); }
     return true;
   }
@@ -271,11 +272,11 @@ export async function gestisciPannello(req, res, url) {
     const p = await corpo(req);
     try {
       const u = await accedi(p.email, p.password, ipDa(req));
-      vai(res, `/a/${u.attivitaToken}`, { 'Set-Cookie': cookieSessione(u) });
+      vai(res, `/a/${u.attivitaToken}`, { 'Set-Cookie': [cookieSessione(u), SCADE_ADMIN] });
     } catch (e) { html(res, paginaAccesso('accedi', { errore: e.message.charAt(0).toUpperCase() + e.message.slice(1), valori: { email: taglia(p.email, 120) } })); }
     return true;
   }
-  if (percorso === '/esci') { vai(res, '/', { 'Set-Cookie': cookieEsci() }); return true; }
+  if (percorso === '/esci') { vai(res, '/', { 'Set-Cookie': [cookieEsci(), SCADE_ADMIN] }); return true; }
   if (percorso === '/password-dimenticata') {
     if (req.method !== 'POST') { html(res, paginaAccesso('dimenticata', { emailAttiva: emailAttiva() })); return true; }
     const p = await corpo(req);
@@ -409,8 +410,11 @@ export async function gestisciPannello(req, res, url) {
   if (m) {
     let a = await perToken(m[1]);
     if (!a || a.riga) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
-    const admin = èAdmin(req);
-    if (a.proprietario && !admin && (await utenteDa(req))?.id !== a.proprietario) { vai(res, '/accedi'); return true; }
+    // chi è entrato con il proprio account vede la scheda da utente anche se nello stesso browser c'è l'accesso da amministratore
+    const sessioneUtente = a.proprietario ? await utenteDa(req) : null;
+    const èProprietario = Boolean(sessioneUtente && sessioneUtente.id === a.proprietario);
+    const admin = èAdmin(req) && !èProprietario;
+    if (a.proprietario && !admin && !èProprietario) { vai(res, '/accedi'); return true; }
     const utente = a.proprietario ? await utentePerId(a.proprietario) : null;
     if (req.method === 'POST') {
       let nuova = a; let msg = 'Salvato.';
