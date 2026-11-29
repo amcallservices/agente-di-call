@@ -264,6 +264,7 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 <div class="due"><div><label for="ass">Nome</label><input id="ass" name="assistente" value="${esc(a.assistente)}"></div>
 <div><label for="gen">Genere</label><select id="gen" name="genere"><option value="f"${a.genere === 'f' ? ' selected' : ''}>Donna</option><option value="m"${a.genere === 'm' ? ' selected' : ''}>Uomo</option></select></div></div>
 <label for="voce">Voce</label><select id="voce" name="voce">${voci}</select>
+<label for="vol">Volume della voce</label><span class="aiuto">Se i clienti sentono poco, scegli Alto o Massimo. Un volume troppo alto può rendere la voce meno pulita.</span><select id="vol" name="volume"><option value="normale"${(a.volume || 'normale') === 'normale' ? ' selected' : ''}>Normale</option><option value="alto"${a.volume === 'alto' ? ' selected' : ''}>Alto</option><option value="massimo"${a.volume === 'massimo' ? ' selected' : ''}>Massimo</option></select>
 <label for="sal">Frase di saluto</label><span class="aiuto">Facoltativa. Se la lasci vuota usa quella standard. Deve dire che è un assistente virtuale (obbligo nell'UE).</span><input id="sal" name="saluto" value="${esc(a.saluto)}">
 <div class="anteprima">Chi chiama sentirà<b id="anteprima"></b></div></section>
 

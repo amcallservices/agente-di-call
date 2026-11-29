@@ -92,6 +92,7 @@ export function nuovaAzienda({ nome, numero = '', tipo = 'generico' }) {
     assistente: 'Giulia',
     genere: 'f',
     voce: 'marin',
+    volume: 'normale',
     saluto: '',
     fuso: 'Europe/Rome',
     orari: structuredClone(t.orari),

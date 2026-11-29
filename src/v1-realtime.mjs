@@ -3,6 +3,7 @@
 import WebSocket from 'ws';
 import { CONFIG } from './config.mjs';
 import { istruzioni, saluto, strumenti } from './persona.mjs';
+import { amplifica, guadagnoDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
 
 // Connessioni a OpenAI aperte in anticipo, mentre il telefono squilla: il saluto è già pronto
@@ -137,7 +138,7 @@ export function gestisciV1(chiamata, azienda) {
           if (tFineParlato) { turni.push(Date.now() - tFineParlato); tFineParlato = null; }
           primoAudio = false;
         }
-        chiamata.inviaAudio(e.delta);
+        chiamata.inviaAudio(amplifica(e.delta, guadagnoDi(azienda)));
         chiamata.marca();
         break;
 

@@ -133,3 +133,21 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal((await corpo({ body: 'prenotazioni=0&prenotazioni=1' })).prenotazioni, '1');
   console.log('✅ campi ripetuti ok');
 }
+
+// ── Volume della voce ──
+{
+  const { amplifica, guadagnoDi } = await import('../src/volume.mjs');
+  const campione = Buffer.from(Array.from({ length: 160 }, (_, i) => 0xff & (0x80 | ((i * 7) % 0x7f)))); // μ-law qualsiasi
+  const b64 = campione.toString('base64');
+  assert.equal(amplifica(b64, 1), b64);
+  const su = Buffer.from(amplifica(b64, 2.6), 'base64');
+  assert.equal(su.length, campione.length);
+  // un tono basso diventa più forte: confronto tra le ampiezze decodificate
+  const quieto = Buffer.from([0xf0, 0x70, 0xf0, 0x70]).toString('base64'); // ampiezza piccola
+  const piu = Buffer.from(amplifica(quieto, 2.6), 'base64');
+  const picco = (buf) => Math.max(...[...buf].map((x) => { const u = ~x & 0xff; const t = (((u & 0x0f) << 3) + 0x84) << ((u & 0x70) >> 4); return Math.abs(u & 0x80 ? 0x84 - t : t - 0x84); }));
+  assert.ok(picco(piu) > picco(Buffer.from(quieto, 'base64')) * 1.5);
+  assert.equal(guadagnoDi({ volume: 'alto' }), 1.8);
+  assert.equal(guadagnoDi({}), 1);
+  console.log('✅ volume ok');
+}
