@@ -65,7 +65,7 @@ async function chiama(r) {
   });
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls.json`, { method: 'POST', headers: { Authorization: auth(), 'Content-Type': 'application/x-www-form-urlencoded' }, body: corpo });
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(j.message || `Twilio ${res.status}`);
+  if (!res.ok) throw new Error(`${j.message || `Twilio ${res.status}`} (codice ${j.code ?? '?'}, da ${r.da || 'vuoto'})`);
   return j.sid;
 }
 
