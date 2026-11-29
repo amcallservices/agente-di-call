@@ -213,7 +213,7 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 <label for="fuso">Fuso orario</label><input id="fuso" name="fuso" value="${esc(a.fuso)}">
 <div class="azioni"><button class="sec" name="applicaModello" value="1" onclick="return confirm('Sostituire servizi e orari con quelli di partenza del tipo scelto?')">Ripristina servizi e orari standard</button></div></details></section>
 
-<section class="card sez-pren"><header><h2>Domande ai clienti</h2><p>Cosa deve chiedere l'assistente quando prende una prenotazione, per esempio "Ha allergie?" o "Che targa ha l'auto?". Fino a 20 domande. Se non ne scrivi, non fa domande oltre ai dati necessari. Le risposte finiscono nell'evento del calendario.</p></header>
+<section class="card"><header><h2>Domande ai clienti</h2><p>Cosa deve chiedere l'assistente, per esempio "Ha allergie?" o "Che targa ha l'auto?". Con le prenotazioni le risposte finiscono nell'evento del calendario. Nella formazione le fa all'inizio ("Che livello ha?", "Cosa vuole imparare?") e le usa per adattare le spiegazioni. Fino a 20. Se non ne scrivi, non fa domande aggiuntive.</p></header>
 <div id="domande"></div><noscript><textarea name="domande">${esc(domande)}</textarea></noscript>
 <button type="button" class="sec" id="aggDomanda">${ico('plus')}Aggiungi domanda</button> <span class="aiuto" id="contaDomande" style="display:inline"></span></section>
 

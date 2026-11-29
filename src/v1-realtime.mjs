@@ -72,6 +72,7 @@ export function gestisciV1(chiamata, azienda) {
   let ultimoItem = null;
   let inizioRispostaMs = null;
   let primoAudio = true;
+  let clienteHaParlato = false; // finché non parla, nessuna chiusura è valida (nemmeno quella del modello)
   let tFineParlato = null;
   let chiudereDopo = false;
   let salutoInCorso = false;
@@ -111,6 +112,7 @@ export function gestisciV1(chiamata, azienda) {
   async function evento(e) {
     switch (e.type) {
       case 'input_audio_buffer.speech_started':
+        clienteHaParlato = true;
         // il cliente parla sopra: smetti subito e taglia la risposta nel punto che ha sentito
         if (ultimoItem && inizioRispostaMs !== null && chiamata.sta_parlando) {
           const sentitoMs = Math.max(0, chiamata.msTwilio - inizioRispostaMs);
@@ -179,6 +181,11 @@ export function gestisciV1(chiamata, azienda) {
     try { argomenti = JSON.parse(c.arguments || '{}'); } catch {}
     chiamata.log(`🔧 ${c.name}`, argomenti);
 
+    if (c.name === 'termina_chiamata' && !clienteHaParlato) {
+      chiamata.log('⛔ termina_chiamata ignorato: il cliente non ha ancora parlato');
+      invia({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: c.call_id, output: '{"ok":false,"errore":"La chiamata è appena iniziata e la persona non ha ancora parlato: non chiudere. Aspetta che parli."}' } });
+      return;
+    }
     if (c.name === 'termina_chiamata') {
       invia({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: c.call_id, output: '{"ok":true}' } });
       if (haParlato) return riattaccaDopoAverParlato();

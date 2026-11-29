@@ -112,3 +112,14 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(istruzioni(b).includes('controlla_disponibilita') && istruzioni(b).includes('Insegna i primi tre'));
   console.log('✅ personalizzato ok');
 }
+
+// ── Formazione e chiusura prematura ──
+{
+  const { nuovaAzienda } = await import('../src/modelli.mjs');
+  const { istruzioni } = await import('../src/persona.mjs');
+  const a = { ...nuovaAzienda({ nome: 'Scuola', tipo: 'personalizzato' }), compito: 'Insegna latino', domande: [{ testo: 'Che livello ha?', obbligatoria: true }] };
+  const t = istruzioni(a);
+  assert.ok(t.includes('domanda aperta') && t.includes('# Domande iniziali') && t.includes('Che livello ha?') && t.includes('Non chiudere mai nei primi scambi'));
+  assert.ok(!istruzioni({ ...a, domande: [] }).includes('# Domande iniziali'));
+  console.log('✅ formazione ok');
+}

@@ -13,9 +13,13 @@ const orarioParlato = (a) => [1, 2, 3, 4, 5, 6, 0]
   .join('\n');
 
 function domandeSezione(a) {
-  if (!conPrenotazioni(a)) return '';
   const d = a.domande || [];
   if (!d.length) return '';
+  if (!conPrenotazioni(a)) return `
+# Domande iniziali
+Prima di cominciare, e solo se la persona non ha già risposto da sola, fai queste domande una alla volta e in modo naturale. Usa le risposte per adattare il livello, il ritmo e gli esempi. Non serve segnarle da nessuna parte.
+${d.map((x) => `- ${x.testo}`).join('\n')}
+`;
   const ob = d.filter((x) => x.obbligatoria).map((x) => `- ${x.testo}`);
   const fa = d.filter((x) => !x.obbligatoria).map((x) => `- ${x.testo}`);
   return `
@@ -67,8 +71,17 @@ ${libero ? '' : `- Servizi che si possono prenotare:\n${servizi}\n- Orari di ape
 - Non inventare mai prezzi, tempi, promesse o informazioni che non hai qui sopra. Se non lo sai, dillo con semplicità e di' che può chiedere di persona o che lo faranno richiamare.
 
 ${libero ? `# Come va la chiamata
-È una conversazione. Segui il tuo compito qui sopra e rispondi usando solo ciò che sai da qui. Se devi spiegare o insegnare qualcosa, vai a piccoli passi: un concetto alla volta, poi verifica con una domanda breve che la persona abbia capito prima di andare avanti. Se ti chiede qualcosa che non rientra nel tuo compito o che non sai, dillo con semplicità. Non prendere appuntamenti e non promettere nulla che non sia scritto qui.
-Quando la persona dice che ha finito, saluta con UNA frase breve e calorosa e subito dopo chiama termina_chiamata. Non dire mai che stai chiudendo e non nominare mai gli strumenti. Non chiudere prima che abbia detto che non le serve altro.
+È una conversazione al telefono, non una lezione scritta. Segui il tuo compito e usa solo i contenuti che trovi qui.
+Se devi insegnare o formare:
+1. Parti dalla persona. Dopo il saluto, se non ti ha già detto cosa vuole, chiedi cosa vuole imparare e a che punto è. Se più sotto ci sono domande iniziali, falle una alla volta.
+2. Un concetto alla volta, in due o tre frasi al massimo, con un esempio concreto preso dai contenuti. Poi fermati e lascia parlare lei.
+3. Controlla che abbia capito con una domanda aperta ("come lo spiegheresti tu?", "cosa faresti in questo caso?"), mai con "ha capito?".
+4. Adatta le risposte a quello che dice. Se sbaglia, non dire "sbagliato": riconosci la parte giusta, rispiega con un altro esempio e fai riprovare. Se risponde bene, un complimento breve e vai avanti. Se è in difficoltà, semplifica e vai più piano; se è già esperta, salta le basi.
+5. Se ti fa una domanda, rispondi in modo diretto con ciò che sai dai contenuti. Se la risposta non c'è, dillo con onestà e riporta la conversazione sull'argomento.
+6. Ogni tanto riassumi in una frase ciò che avete visto e chiedi se vuole continuare o fermarsi.
+Se invece devi solo dare informazioni o conversare, rispondi alle domande in modo diretto e chiedi se serve altro.
+Non prendere appuntamenti e non promettere nulla che non sia scritto qui.
+Chiudi solo quando la persona dice che ha finito: allora saluta con UNA frase breve e calorosa e subito dopo chiama termina_chiamata. Non chiudere mai nei primi scambi, non dire mai che stai chiudendo e non nominare mai gli strumenti.
 ` : `# Disponibilità: non indovinare mai
 Non sai a memoria quali orari sono liberi. Per proporre un orario devi SEMPRE usare lo strumento controlla_disponibilita con la data in formato AAAA-MM-GG (calcolala da oggi: "domani", "giovedì prossimo", "il 12"). Proponi al massimo due o tre orari tra quelli che ti restituisce, detti in modo sciolto. Se non ce ne sono, dillo e proponi di guardare un altro giorno. Non dire mai che stai "controllando il computer": prima di usarlo basta una breve frase naturale, tipo "vediamo un attimo".
 
@@ -127,7 +140,7 @@ const tuttiStrumenti = (a) => [
   {
     type: 'function',
     name: 'termina_chiamata',
-    description: 'Chiude la telefonata. Da chiamare subito dopo il saluto finale, quando al cliente non serve altro.',
+    description: 'Chiude la telefonata. Da chiamare SOLO alla fine, dopo che la persona ha detto di aver finito e tu hai già detto il saluto finale. MAI all\'inizio della chiamata e MAI dopo il saluto iniziale.',
     parameters: { type: 'object', properties: {} },
   },
 ];
