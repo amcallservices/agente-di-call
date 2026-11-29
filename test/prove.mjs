@@ -207,3 +207,14 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(!istruzioni(b).includes('Fissare appuntamenti'));
   console.log('✅ uscita con appuntamenti ok');
 }
+
+// ── Domande in uscita ──
+{
+  const u = await import('../src/uscita.mjs');
+  const { istruzioni } = await import('../src/persona.mjs');
+  const senza = istruzioni(u.aziendaUscita({ id: 'x', mittente: 'S', istruzioni: 'Sondaggio.' }));
+  assert.ok(senza.includes('scegli tu quelle più utili') && senza.includes('Durata e ritmo'));
+  const con = istruzioni(u.aziendaUscita({ id: 'x', mittente: 'S', istruzioni: 'Sondaggio.', domande: [{ testo: 'Quanti anni hai?', obbligatoria: true }] }));
+  assert.ok(con.includes('- Quanti anni hai?') && !con.includes('scegli tu quelle'));
+  console.log('✅ domande uscita ok');
+}

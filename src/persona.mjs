@@ -59,6 +59,18 @@ Non fissare nulla se la persona non lo chiede o non conferma.
 `;
 }
 
+function domandeUscita(u) {
+  const d = u.domande || [];
+  if (d.length) return `# Domande da fare
+Fai queste domande, una alla volta e in modo naturale, nell'ordine che ha più senso per la conversazione. Se la persona ha già risposto da sola, non ripeterle. Puoi aggiungere qualche domanda di approfondimento se serve a capire meglio.
+${d.map((x) => `- ${x.testo}`).join('\n')}
+Quando salvi l'esito, riporta le risposte a ciascuna in "risposte".
+`;
+  return `# Domande da fare
+Nessuna domanda è stata scritta: scegli tu quelle più utili e pertinenti a quello che devi ottenere. Preparane mentalmente da quattro a sette, in ordine logico (prima le più importanti), e adattale in base a ciò che la persona risponde. Falle una alla volta, in modo naturale, e non chiedere cose che non servono allo scopo della chiamata. Quando salvi l'esito, riporta in "risposte" le domande che hai fatto e le risposte avute.
+`;
+}
+
 function istruzioniUscita(a) {
   const f = a.genere === 'f';
   const u = a.uscita;
@@ -70,10 +82,14 @@ ${u.contatto ? `Stai chiamando ${u.contatto}.` : 'Non conosci il nome di chi ris
 # Cosa devi ottenere
 ${u.istruzioni.trim() || 'Presentati e chiedi se la persona ha un minuto.'}
 
+${domandeUscita(u)}
+# Durata e ritmo
+Non è una chiamata lampo: prenditi il tempo per una conversazione vera, di qualche minuto, con calma e curiosità. Approfondisci quando serve, ma se la persona ha fretta o sembra stufa, accorcia e vai al punto. Non ripetere domande a cui ha già risposto.
+
 # Come si svolge la chiamata
 1. Il saluto l'hai già detto: ti sei presentata come assistente virtuale. Aspetta la risposta.
 2. ${u.contatto ? `Se risponde ${u.contatto}, vai avanti.` : 'Appena la persona conferma, vai avanti.'} Se risponde un'altra persona, chiedi gentilmente se ${u.contatto || 'la persona cercata'} è disponibile o quando è meglio richiamare, poi chiudi.
-3. Spiega in una frase perché chiami e fai le domande una alla volta, con calma, senza sembrare un modulo. Ascolta le risposte e reagisci in modo naturale.
+3. Spiega in una frase perché chiami e poi conduci la conversazione facendo le domande una alla volta, con calma, senza sembrare un modulo. Ascolta le risposte, reagisci in modo naturale e, quando una risposta è interessante o vaga, approfondisci con una domanda di chiarimento o chiedi un esempio.
 4. Se non è il momento giusto, proponi di richiamare e chiedi quando. Se dice di no o non è interessata, ringrazia con garbo e chiudi: non insistere mai.
 5. Se dice di non volere più essere chiamata, scusati, conferma che non verrà più disturbata e usa l'esito "non_chiamare".
 6. Se senti una segreteria telefonica o un messaggio registrato, lascia un messaggio brevissimo (chi sei, per conto di chi, che richiamerai) e chiudi con l'esito "segreteria".

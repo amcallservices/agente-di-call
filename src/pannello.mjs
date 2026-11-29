@@ -259,7 +259,7 @@ const NOMI_STATO = { in_coda: 'In coda', in_corso: 'In corso', finita: 'Finita',
 export function paginaUscita(righe, { messaggio = '', link = '', valori = {}, twilio = true, calendario = null } = {}) {
   const cal = calendario || {};
   const calOk = collegato(cal);
-  const v = { mittente: '', assistente: 'Giulia', genere: 'f', voce: 'marin', qualita: 'alta', volume: 'normale', ambiente: 'normale', appuntamenti: '', da: '', istruzioni: '', contatti: '', mio: '', ...valori };
+  const v = { mittente: '', assistente: 'Giulia', genere: 'f', voce: 'marin', qualita: 'alta', volume: 'normale', ambiente: 'normale', appuntamenti: '', domande: '', da: '', istruzioni: '', contatti: '', mio: '', ...valori };
   const voci = VOCI.map(([k, n]) => `<option value="${k}"${k === v.voce ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const quando = (r) => { const d = new Date(r.chiamataIl || r.creataIl || 0); return Number.isNaN(+d) || !+d ? '' : d.toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
   const storico = righe.map((r) => {
@@ -286,6 +286,7 @@ ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px
 <h2>Cosa deve fare</h2>
 <label for="mi">Chiama a nome di</label><span class="aiuto">Come si presenta l'assistente: "sono Giulia, l'assistente virtuale di …".</span><input id="mi" name="mittente" required maxlength="80" value="${esc(v.mittente)}" placeholder="Studio dott. Rossi">
 <label for="is">Istruzioni per la chiamata</label><span class="aiuto">Perché chiama, cosa deve chiedere, cosa fare se non è il momento giusto. Scrivi come parleresti a una persona.</span><textarea id="is" name="istruzioni" required rows="8" maxlength="4000" placeholder="Chiamo per ricordare l'appuntamento di domani e chiedere se confermano.&#10;Domande:&#10;1. Confermi l'appuntamento?&#10;2. Preferisci essere avvisato anche via SMS?">${esc(v.istruzioni)}</textarea>
+<label for="dq">Domande da fare (facoltative)</label><span class="aiuto">Una per riga, al massimo 20. Se lasci vuoto, l'assistente sceglie da solo le domande più adatte a quello che deve ottenere.</span><textarea id="dq" name="domande" rows="4" maxlength="4000" placeholder="Lascia vuoto per farle scegliere all'assistente">${esc(v.domande)}</textarea>
 <div class="due"><div><label for="as">Nome dell'assistente</label><input id="as" name="assistente" maxlength="30" value="${esc(v.assistente)}"></div>
 <div><label for="ge">Genere</label><select id="ge" name="genere"><option value="f"${v.genere !== 'm' ? ' selected' : ''}>Donna</option><option value="m"${v.genere === 'm' ? ' selected' : ''}>Uomo</option></select></div></div>
 <div class="due"><div><label for="vo">Voce</label><select id="vo" name="voce">${voci}</select></div>
