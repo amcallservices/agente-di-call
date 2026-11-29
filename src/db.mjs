@@ -53,6 +53,11 @@ export async function elencaUscite(limite = 60) {
   if (!conSupabase) return locali.filter((a) => a.riga === 'uscita').slice(-limite).reverse();
   return (await sb(`?select=*&dati-%3E%3Eriga=eq.uscita&order=aggiornata.desc&limit=${limite}`)).map(daRiga);
 }
+export async function perRiga(tipo) {
+  if (!conSupabase) return locali.find((a) => a.riga === tipo);
+  const r = await sb(`?select=*&dati-%3E%3Eriga=eq.${encodeURIComponent(tipo)}&limit=1`);
+  return r[0] ? daRiga(r[0]) : undefined;
+}
 export async function creaUscita(dati) {
   const a = { ...nuoviId(), numero: '', riga: 'uscita', ...dati };
   if (!conSupabase) { locali.push(a); salvaFile(); return a; }

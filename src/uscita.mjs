@@ -1,7 +1,7 @@
 // Chiamate in uscita (solo amministratore): l'assistente chiama i numeri che gli dai e fa le domande che scrivi.
 // Le richieste sono righe in archivio (stato in_coda → in_corso → finita…); il server voce le chiama una alla volta.
 import { CONFIG } from './config.mjs';
-import { elencaUscite, creaUscita, aggiorna, perId, normalizza } from './db.mjs';
+import { elencaUscite, creaUscita, aggiorna, perId, perRiga, normalizza } from './db.mjs';
 import { oraLocale, parti, pad } from './tempo.mjs';
 
 const FUSO = 'Europe/Rome';
@@ -29,6 +29,15 @@ export function leggiContatti(testo) {
 }
 
 // L'attività "finta" con cui parte la sessione: la persona.mjs la riconosce da .uscita
+// Il calendario Google dedicato alle chiamate in uscita (non è di nessuna attività): una riga a parte, con i suoi orari
+export const GIORNI_APP = { lunven: [1, 2, 3, 4, 5], lunsab: [1, 2, 3, 4, 5, 6], tutti: [0, 1, 2, 3, 4, 5, 6] };
+export const orariDa = (giorni, fasce) => Object.fromEntries((GIORNI_APP[giorni] || GIORNI_APP.lunven).map((g) => [g, fasce]));
+export async function calendarioUscita(crea = false) {
+  const r = await perRiga('calendario_uscita');
+  if (r || !crea) return r;
+  return creaUscita({ riga: 'calendario_uscita', nome: 'Calendario chiamate in uscita', servizi: [{ nome: 'Appuntamento', durata: 30, prezzo: '' }], orari: orariDa('lunven', [['09:00', '13:00'], ['15:00', '18:00']]), giorniApp: 'lunven', capacita: 1, passo: 30, preavvisoMin: 60, fuso: FUSO, google: null, calendarioId: 'primary' });
+}
+
 export const aziendaUscita = (r, agenda = null) => ({
   servizi: [], orari: {},
   ...(agenda ? { id: agenda.id, servizi: agenda.servizi || [], orari: agenda.orari || {}, capacita: agenda.capacita, passo: agenda.passo, preavvisoMin: agenda.preavvisoMin, google: agenda.google, calendarioId: r.calendarioId || agenda.calendarioId } : {}),

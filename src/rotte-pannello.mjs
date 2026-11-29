@@ -3,7 +3,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita } from './db.mjs';
-import { leggiContatti, leggiNumero, metti } from './uscita.mjs';
+import { leggiContatti, leggiNumero, metti, calendarioUscita, orariDa } from './uscita.mjs';
+import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
 import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
@@ -135,10 +136,16 @@ export async function gestisciPannello(req, res, url) {
   // ── Chiamate in uscita (solo amministratore) ──
   if (percorso === '/admin/uscita') {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+    if (req.method === 'GET' && url.searchParams.get('collega')) {
+      const cal = await calendarioUscita(true);
+      if (!googleConfigurato()) { risposta(res, 503, 'text/plain; charset=utf-8', 'Google non è configurato'); return true; }
+      vai(res, urlAutorizzazione(cal.token)); return true;
+    }
     const mostra = async (extra = {}) => {
       let twilio = true;
       try { const j = await (await fetch(`${CONFIG.urlVoce}/salute`, { signal: AbortSignal.timeout(4000) })).json(); twilio = j.twilio !== false; } catch {}
-      html(res, paginaUscita(await elenca(), await elencaUscite(), { twilio, ...extra }));
+      const q = url.searchParams;
+      html(res, paginaUscita(await elencaUscite(), { twilio, calendario: await calendarioUscita(), messaggio: q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Errore: collegamento di Google non riuscito, riprova.' : '', ...extra }));
     };
     if (req.method !== 'POST') { await mostra(); return true; }
     const p = await corpo(req);
@@ -152,9 +159,28 @@ export async function gestisciPannello(req, res, url) {
       await mostra({ messaggio: n ? (n === 1 ? 'Chiamata eliminata.' : `${n} chiamate eliminate.`) : 'Niente da eliminare: le chiamate in coda o in corso non si cancellano.' });
       return true;
     }
-    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', agenda: taglia(p.agenda, 30), calendarioId: taglia(p.calendarioId, 200), da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
-    const comune = { mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, agenda: valori.agenda || '', calendarioId: valori.calendarioId, da: leggiNumero(valori.da) };
+    if (p.azione === 'salva_calendario' || p.azione === 'scollega_calendario') {
+      const cal = await calendarioUscita(true);
+      try {
+        if (p.azione === 'scollega_calendario') await aggiorna(cal.id, { google: null });
+        else {
+          const fasce = leggiFasce(p.fasce);
+          if (!fasce.length) { await mostra({ messaggio: 'Errore: scrivi gli orari così: 09:00-13:00, 15:00-18:00.' }); return true; }
+          const giorni = ['lunven', 'lunsab', 'tutti'].includes(p.giorni) ? p.giorni : 'lunven';
+          await aggiorna(cal.id, { servizi: [{ nome: taglia(p.servizio, 60) || 'Appuntamento', durata: intero(p.durata, 5, 240, 30), prezzo: '' }], orari: orariDa(giorni, fasce), giorniApp: giorni, passo: intero(p.durata, 5, 240, 30), calendarioId: taglia(p.calendarioId, 200) || 'primary' });
+        }
+      } catch (e) { await mostra({ messaggio: `Errore: ${e.message}` }); return true; }
+      await mostra({ messaggio: p.azione === 'scollega_calendario' ? 'Google Calendar scollegato.' : 'Impostazioni salvate.' });
+      return true;
+    }
+    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' ? '1' : '', da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
+    const comune = { mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(valori.da) };
     if (!valori.mittente || !valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi a nome di chi chiami e le istruzioni.' }); return true; }
+    if (valori.appuntamenti) {
+      const cal = await calendarioUscita();
+      if (!cal || !collegato(cal)) { await mostra({ valori, messaggio: 'Errore: collega prima Google Calendar per poter fissare appuntamenti.' }); return true; }
+      comune.agenda = cal.id;
+    }
     const avvisa = () => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/avvia`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'errore');
     try {
       if (p.azione === 'browser') {
@@ -213,9 +239,10 @@ export async function gestisciPannello(req, res, url) {
   if (req.method === 'GET' && percorso === '/google/callback') {
     const a = await perToken(url.searchParams.get('state'));
     if (!a) { risposta(res, 400, 'text/plain', 'Richiesta non valida'); return true; }
-    if (!url.searchParams.get('code')) { vai(res, `/a/${a.token}?errore=1`); return true; }
-    try { await collega(a, url.searchParams.get('code')); } catch (e) { console.error(e.message); vai(res, `/a/${a.token}?errore=1`); return true; }
-    vai(res, `/a/${a.token}?ok=1`);
+    const dopo = a.riga === 'calendario_uscita' ? '/admin/uscita' : `/a/${a.token}`;
+    if (!url.searchParams.get('code')) { vai(res, `${dopo}?errore=1`); return true; }
+    try { await collega(a, url.searchParams.get('code')); } catch (e) { console.error(e.message); vai(res, `${dopo}?errore=1`); return true; }
+    vai(res, `${dopo}?ok=1`);
     return true;
   }
 

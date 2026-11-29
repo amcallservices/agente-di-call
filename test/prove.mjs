@@ -186,7 +186,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(istruzioni(a).includes('Chiedi se conferma domani.'));
   assert.deepEqual(strumenti(a).map((t) => t.name), ['salva_esito', 'termina_chiamata']);
   const { paginaUscita } = await import('../src/pannello.mjs');
-  const h = paginaUscita([{ numero: '+39000' }], [{ id: '1', contatto: 'M', stato: 'finita', esito: { esito: 'completata', riepilogo: 'ok', risposte: [{ domanda: 'd', risposta: 'r' }] } }]);
+  const h = paginaUscita([{ id: '1', contatto: 'M', stato: 'finita', esito: { esito: 'completata', riepilogo: 'ok', risposte: [{ domanda: 'd', risposta: 'r' }] } }]);
   assert.ok(h.includes('Chiamate in uscita') && h.includes('Completata'));
   [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
   console.log('✅ uscita ok');
