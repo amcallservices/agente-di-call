@@ -9,7 +9,7 @@ import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
 import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, sincronizzaAbbonamento, sincronizzaSessioneNumero, cambiaDisdetta } from './pagamenti.mjs';
 import { utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, inviaEmail, ipDa, limite } from './account.mjs';
-import { regola, impostaPiano, bloccoUso, MOTIVI, aCrediti, saldo, tariffa } from './crediti.mjs';
+import { regola, impostaPiano, bloccoUso, bloccoProva, MOTIVI, aCrediti, saldo, tariffa } from './crediti.mjs';
 import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaUscitaUtente, paginaAccesso } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
@@ -371,7 +371,8 @@ export async function gestisciPannello(req, res, url) {
     const comune = { proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(a.numero) };
     if (valori.appuntamenti) comune.agenda = a.id;
     if (!valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi le istruzioni per la chiamata.' }); return true; }
-    const blocco = bloccoUso(a, 'uscita', valori.qualita);
+    // la prova nel browser non usa il numero: bastano i crediti; per le chiamate vere serve anche il numero
+    const blocco = p.azione === 'browser' ? bloccoProva(a, 'uscita', valori.qualita) : bloccoUso(a, 'uscita', valori.qualita);
     if (blocco) { await mostra({ valori, messaggio: `Errore: ${MOTIVI[blocco]}` }); return true; }
     const avvisa = () => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/avvia`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'errore');
     try {

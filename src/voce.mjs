@@ -113,6 +113,7 @@ const server = http.createServer(async (req, res) => {
       const azienda = await aziendaDaRiga(riga);
       if (req.method === 'GET' && !mu[2]) return risposta(res, 200, 'text/html; charset=utf-8', paginaProvaBrowser({ ...azienda, nome: 'Prova chiamata in uscita' }, mu[1], { base: '/provauscita/', intro: `Qui fai la parte della persona che riceve la chiamata${riga.contatto ? ` (${esc(riga.contatto)})` : ''}: l'assistente parlerà per primo, come in una vera telefonata.` }));
       if (req.method === 'POST' && mu[2]) {
+        { const blocco = bloccoProva(azienda, 'uscita', riga.qualita === 'alta' ? 'alta' : 'standard'); if (blocco) return risposta(res, 402, 'application/json', JSON.stringify({ errore: MOTIVI[blocco] })); }
         const callSid = 'CAweb' + randomBytes(8).toString('hex');
         await preriscalda(callSid, '+390000000000', azienda);
         const g = randomBytes(12).toString('hex');
