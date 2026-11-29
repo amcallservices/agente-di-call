@@ -303,15 +303,14 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 @media(hover:hover){.h-nav nav a:not(.btn):hover{background:#e8ecf0}}
 @media(max-width:560px){.h-nav nav a.h-solo{display:none}}
 .h-w{max-width:1120px;margin:0 auto;padding:0 16px}
-.h-hero{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;min-height:calc(100dvh - 64px);padding:16px 0 56px}
-@media(max-width:920px){.h-hero{grid-template-columns:1fr;gap:32px;min-height:auto;padding:8px 0 48px}}
+.h-hero{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;min-height:calc(100dvh - 64px);padding:16px 16px 56px}
+@media(max-width:920px){.h-hero{grid-template-columns:1fr;gap:32px;min-height:auto;padding:8px 16px 48px}}
 .h-hero h1{font-size:clamp(2.2rem,5.2vw,3.5rem);line-height:1.08;letter-spacing:-.03em;font-weight:650;max-width:14ch}
 .h-hero .sub{font-size:1.1rem;max-width:34em;margin-top:16px}
 .h-hero .azioni{margin-top:28px}
 .h-demo{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);overflow:hidden}
-.h-tabs{display:flex;gap:6px;overflow-x:auto;padding:12px;background:#f7f9fa;scrollbar-width:none}
-.h-tabs::-webkit-scrollbar{display:none}
-.h-tab{flex:none;min-height:40px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--mu);font-weight:600;font-size:.92rem}
+.h-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px;background:#f7f9fa}
+.h-tab{min-height:40px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--mu);font-weight:600;font-size:.92rem}
 @media(hover:hover){.h-tab:hover{background:#e8ecf0;color:var(--ink);border-color:transparent}}
 .h-tab[aria-selected=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
 .h-tag{display:flex;align-items:center;gap:8px;padding:12px 16px 0;color:var(--mu);font-size:.88rem}
