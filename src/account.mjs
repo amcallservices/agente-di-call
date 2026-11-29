@@ -140,3 +140,10 @@ export async function reimposta(token, password) {
   if (!u) throw new Error('il link non è più valido: chiedine uno nuovo');
   return aggiorna(u.id, { hash: creaHash(password), resetHash: '', resetScade: 0, verificata: true }); // chi riceve il link ha accesso all'email
 }
+
+// Avviso all'amministratore (per esempio: numero da attivare). Serve la posta configurata e EMAIL_ADMIN
+export async function avvisaAdmin(oggetto, testo) {
+  if (!emailAttiva() || !process.env.EMAIL_ADMIN) return false;
+  await inviaEmail(process.env.EMAIL_ADMIN, oggetto, testo).catch((e) => console.error('avviso admin:', e.message));
+  return true;
+}

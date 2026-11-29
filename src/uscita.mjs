@@ -102,7 +102,7 @@ export async function avviaCoda() {
         const oggi = (await elencaUscite(300)).filter((x) => x.stato !== 'in_coda' && !x.prova && (x.proprietario || '') === (r.proprietario || '') && String(x.chiamataIl || '').slice(0, 10) === new Date().toISOString().slice(0, 10)).length;
         if (r.proprietario) {
           const o = await perId(r.proprietario);
-          if (!o || !puòChiamare(o, 'uscita', r.qualita === 'alta' ? 'alta' : qualitaDa('mini'))) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: 'Crediti esauriti: ricarica per far partire le chiamate.' } }); continue; }
+          if (!o || !puòChiamare(o, 'uscita', r.qualita === 'alta' ? 'alta' : qualitaDa('mini'))) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: 'Numero virtuale o crediti non disponibili: controlla la tua scheda.' } }); continue; }
         }
         const h = oraLocale(FUSO);
         if (!r.prova && (h < ORA_DA || h >= ORA_A)) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: `Fuori orario: le chiamate partono tra le ${ORA_DA} e le ${ORA_A}.` } }); continue; }

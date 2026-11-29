@@ -22,8 +22,29 @@ export const aCrediti = (a) => a?.piano === 'crediti';
 export const saldo = (a) => Math.max(0, Math.floor(Number(a?.crediti) || 0));
 export const contatori = (a) => ({ chiamate: 0, secondi: 0, crediti: 0, ...(a?.contatori || {}) });
 
-// Può partire una chiamata? Serve almeno un minuto di credito
-export const puòChiamare = (a, direzione, qualita) => !aCrediti(a) || saldo(a) >= tariffa(direzione, qualita);
+// Numero virtuale in abbonamento (solo per chi si registra da solo): 50 € al mese, lo attiva l'amministratore su Twilio
+export const NUMERO = { euro: 50 };
+export const abbonamentoValido = (a) => ['active', 'trialing'].includes(a?.abbonamento?.stato);
+const dataIt = (ms) => new Date(ms).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: 'numeric', month: 'long', year: 'numeric' });
+export function statoNumero(a) {
+  if (!a?.proprietario) return { codice: 'manuale', testo: 'gestito da te', ok: true };
+  const s = a.abbonamento;
+  if (!s) return { codice: 'nessuno', testo: 'non acquistato', ok: false };
+  if (abbonamentoValido(a)) {
+    if (!a.numero) return { codice: 'da_attivare', testo: 'pagato, da attivare su Twilio', ok: false };
+    return s.disdetta ? { codice: 'disdetto', testo: `disdetto, attivo fino al ${dataIt(s.fine)}`, ok: true } : { codice: 'attivo', testo: `attivo, rinnovo il ${dataIt(s.fine)}`, ok: true };
+  }
+  return a.numero ? { codice: 'da_rilasciare', testo: 'scaduto: rilascia il numero su Twilio', ok: false } : { codice: 'scaduto', testo: 'scaduto', ok: false };
+}
+// Perché non si può usare l'agente: '' = si può. Senza numero virtuale attivo non si usa nulla; poi servono i crediti
+export function bloccoUso(a, direzione, qualita) {
+  if (a?.proprietario) { if (!abbonamentoValido(a)) return 'numero'; if (!a.numero) return 'attivazione'; }
+  if (aCrediti(a) && saldo(a) < tariffa(direzione, qualita)) return 'crediti';
+  return '';
+}
+export const MOTIVI = { numero: 'Per usare l\'assistente serve il numero virtuale: attivalo dalla tua scheda.', attivazione: 'Il tuo numero è in attivazione: appena è pronto potrai usare l\'assistente.', crediti: 'Crediti insufficienti: acquista un pacchetto dalla tua scheda.' };
+// Può partire una chiamata? Serve il numero (se a registrazione) e almeno un minuto di credito
+export const puòChiamare = (a, direzione, qualita) => !bloccoUso(a, direzione, qualita);
 // Secondi massimi di una chiamata con il saldo che c'è (Infinity se illimitata)
 export const secondiMassimi = (a, direzione, qualita) => (aCrediti(a) ? Math.floor(saldo(a) / tariffa(direzione, qualita) * 60) : Infinity);
 

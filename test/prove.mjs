@@ -384,3 +384,54 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   } finally { globalThis.fetch = vero; delete process.env.STRIPE_SECRET_KEY; }
   console.log('✅ stripe ok');
 }
+
+// ── Numero virtuale in abbonamento ──
+{
+  process.env.STRIPE_SECRET_KEY = 'sk_test_finta';
+  const k = await import('../src/crediti.mjs');
+  const pg = await import('../src/pagamenti.mjs');
+  const { crea, aggiorna, perId } = await import('../src/db.mjs');
+  const a = await crea({ nome: 'Utente Numero', numero: '', tipo: 'personalizzato' });
+  await aggiorna(a.id, { proprietario: 'u1', crediti: 500 });
+  let x = await perId(a.id);
+  assert.equal(k.statoNumero(x).codice, 'nessuno'); assert.equal(k.bloccoUso(x, 'entrata', 'standard'), 'numero');
+  assert.equal(k.statoNumero({ nome: 'legacy' }).codice, 'manuale'); assert.equal(k.bloccoUso({ nome: 'legacy' }, 'entrata', 'standard'), ''); // chi non si è registrato da solo non cambia
+  let sub = { id: 'sub_1', status: 'active', cancel_at_period_end: false, current_period_end: 1900000000, metadata: { tipo: 'numero', attivita: a.id }, items: { data: [{ price: { unit_amount: 5000, currency: 'eur', recurring: { interval: 'month' } } }] } };
+  const chiamate = [];
+  const vero = globalThis.fetch;
+  globalThis.fetch = async (url, o = {}) => {
+    chiamate.push([String(url), o.method || 'GET', String(o.body || '')]);
+    if (/subscriptions\/sub_1$/.test(String(url)) && o.method === 'POST') { sub = { ...sub, cancel_at_period_end: new URLSearchParams(o.body).get('cancel_at_period_end') === 'true' }; return { ok: true, json: async () => sub }; }
+    if (/subscriptions\/sub_1$/.test(String(url))) return { ok: true, json: async () => sub };
+    if (/subscriptions\/sub_falso$/.test(String(url))) return { ok: true, json: async () => ({ ...sub, id: 'sub_falso', items: { data: [{ price: { unit_amount: 100, currency: 'eur', recurring: { interval: 'month' } } }] } }) };
+    if (/checkout\/sessions\/cs_sub$/.test(String(url))) return { ok: true, json: async () => ({ mode: 'subscription', payment_status: 'paid', subscription: 'sub_1' }) };
+    if (o.method === 'POST') return { ok: true, json: async () => ({ url: 'https://checkout.stripe.com/c/pay/cs_num' }) };
+    return { ok: false, status: 404, json: async () => ({ error: { message: 'no' } }) };
+  };
+  try {
+    assert.equal(await pg.creaCheckoutNumero(a, 'x@y.it'), 'https://checkout.stripe.com/c/pay/cs_num');
+    const c = new URLSearchParams(chiamate[0][2]);
+    assert.equal(c.get('mode'), 'subscription'); assert.equal(c.get('line_items[0][price_data][unit_amount]'), '5000'); assert.equal(c.get('line_items[0][price_data][recurring][interval]'), 'month'); assert.equal(c.get('subscription_data[metadata][attivita]'), a.id);
+    assert.equal(await pg.sincronizzaAbbonamento('sub_falso'), null); // importo diverso: non è il nostro prodotto
+    assert.equal(await pg.sincronizzaAbbonamento('../x'), null);
+    await pg.sincronizzaSessioneNumero('cs_sub');
+    x = await perId(a.id);
+    assert.equal(k.statoNumero(x).codice, 'da_attivare'); assert.equal(k.bloccoUso(x, 'entrata', 'standard'), 'attivazione');
+    await aggiorna(a.id, { numero: '+39021999000' });
+    x = await perId(a.id);
+    assert.equal(k.statoNumero(x).codice, 'attivo'); assert.equal(k.bloccoUso(x, 'entrata', 'standard'), '');
+    assert.equal(k.bloccoUso({ ...x, crediti: 1 }, 'entrata', 'standard'), 'crediti');
+    x = await pg.cambiaDisdetta(x, true);
+    assert.equal(k.statoNumero(x).codice, 'disdetto'); assert.equal(k.bloccoUso(x, 'entrata', 'standard'), ''); // resta attivo fino a fine periodo
+    x = await pg.cambiaDisdetta(x, false);
+    assert.equal(k.statoNumero(x).codice, 'attivo');
+    sub = { ...sub, status: 'canceled' };
+    x = await pg.sincronizzaAbbonamento('sub_1');
+    assert.equal(k.statoNumero(x).codice, 'da_rilasciare'); assert.equal(k.bloccoUso(x, 'entrata', 'standard'), 'numero');
+  } finally { globalThis.fetch = vero; delete process.env.STRIPE_SECRET_KEY; }
+  const { paginaAzienda, paginaAdmin } = await import('../src/pannello.mjs');
+  const u = await perId(a.id);
+  for (const h of [paginaAzienda(u, {}), paginaAzienda(u, { admin: true }), paginaAdmin([u])]) [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
+  assert.ok(paginaAdmin([u]).includes('da rilasciare') || paginaAdmin([u]).includes('Numeri da rilasciare'));
+  console.log('✅ numero virtuale ok');
+}

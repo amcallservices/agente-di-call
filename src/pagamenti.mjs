@@ -2,8 +2,9 @@
 // I crediti si accreditano leggendo la sessione direttamente da Stripe (mai fidandosi di quello che arriva dal browser),
 // una sola volta per sessione, sia dal ritorno dell'utente sia dal webhook.
 import { CONFIG } from './config.mjs';
-import { PACCHETTI, regola } from './crediti.mjs';
-import { creaUscita, elencaRighe, perId } from './db.mjs';
+import { PACCHETTI, NUMERO, regola, abbonamentoValido } from './crediti.mjs';
+import { creaUscita, elencaRighe, perId, aggiorna } from './db.mjs';
+import { avvisaAdmin } from './account.mjs';
 
 export const pagamentiAttivi = () => Boolean(process.env.STRIPE_SECRET_KEY);
 const api = (percorso, opzioni = {}) => fetch(`https://api.stripe.com/v1/${percorso}`, { ...opzioni, headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, ...(opzioni.headers || {}) }, signal: AbortSignal.timeout(15000) })
@@ -39,4 +40,49 @@ export async function accreditaSessione(sessionId) {
   await creaUscita({ riga: 'pagamento', sessionId, attivita: a.id, euro, crediti, quando: new Date().toISOString(), email: s.customer_details?.email || '' });
   await regola(a.id, crediti, `Acquisto con carta, ${euro} €`);
   return crediti;
+}
+
+// ── Numero virtuale: abbonamento mensile. Lo stato si legge sempre da Stripe, mai da quello che arriva dal browser ──
+const MAIL_FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
+export async function creaCheckoutNumero(attivita, email) {
+  const corpo = new URLSearchParams({
+    mode: 'subscription', locale: 'it', client_reference_id: attivita.id,
+    'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': 'eur', 'line_items[0][price_data][unit_amount]': String(NUMERO.euro * 100),
+    'line_items[0][price_data][recurring][interval]': 'month',
+    'line_items[0][price_data][product_data][name]': 'Numero virtuale Agente di call',
+    'line_items[0][price_data][product_data][description]': `Numero di telefono dedicato per ${attivita.nome}. Disdici quando vuoi dalla tua scheda.`,
+    'metadata[attivita]': attivita.id, 'metadata[tipo]': 'numero', 'subscription_data[metadata][attivita]': attivita.id, 'subscription_data[metadata][tipo]': 'numero',
+    success_url: `${CONFIG.urlPubblico}/a/${attivita.token}?numero=ok&sid={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${CONFIG.urlPubblico}/a/${attivita.token}?annullato=1`,
+  });
+  if (email) corpo.set('customer_email', email);
+  return (await api('checkout/sessions', { method: 'POST', headers: MAIL_FORM, body: corpo })).url;
+}
+
+// Allinea l'attività allo stato dell'abbonamento su Stripe. Ritorna l'attività aggiornata (o null se non è il nostro abbonamento)
+export async function sincronizzaAbbonamento(subId) {
+  if (!/^sub_[A-Za-z0-9_]+$/.test(String(subId || ''))) return null;
+  const s = await api(`subscriptions/${subId}`);
+  const voce = s.items?.data?.[0];
+  if (s.metadata?.tipo !== 'numero' || voce?.price?.unit_amount !== NUMERO.euro * 100 || voce?.price?.currency !== 'eur' || voce?.price?.recurring?.interval !== 'month') return null;
+  const a = await perId(s.metadata?.attivita);
+  if (!a || a.riga) return null;
+  const fine = (s.current_period_end || voce.current_period_end || 0) * 1000;
+  const prima = abbonamentoValido(a);
+  const nuovo = { id: s.id, stato: s.status, disdetta: Boolean(s.cancel_at_period_end || s.cancel_at), fine };
+  const agg = await aggiorna(a.id, { abbonamento: nuovo });
+  if (abbonamentoValido(agg) && !prima && !agg.numero) await avvisaAdmin('Numero virtuale da attivare', `${agg.nome} (${agg.emailAccount || 'senza email'}) ha acquistato il numero virtuale. Crealo su Twilio, collegalo al webhook e assegnalo nella sua scheda: ${CONFIG.urlPubblico}/a/${agg.token}`);
+  if (prima && !abbonamentoValido(agg) && agg.numero) await avvisaAdmin('Numero virtuale da rilasciare', `L'abbonamento di ${agg.nome} è terminato: rilascia il numero ${agg.numero} su Twilio e toglilo dalla sua scheda: ${CONFIG.urlPubblico}/a/${agg.token}`);
+  return agg;
+}
+export async function sincronizzaSessioneNumero(sessionId) {
+  if (!/^cs_[A-Za-z0-9_]+$/.test(String(sessionId || ''))) return null;
+  const s = await api(`checkout/sessions/${sessionId}`);
+  if (s.mode !== 'subscription' || !s.subscription || !['paid', 'no_payment_required'].includes(s.payment_status)) return null;
+  return sincronizzaAbbonamento(typeof s.subscription === 'string' ? s.subscription : s.subscription.id);
+}
+export async function cambiaDisdetta(a, disdici) {
+  if (!a.abbonamento?.id) throw new Error('nessun abbonamento attivo');
+  await api(`subscriptions/${a.abbonamento.id}`, { method: 'POST', headers: MAIL_FORM, body: new URLSearchParams({ cancel_at_period_end: disdici ? 'true' : 'false' }) });
+  return sincronizzaAbbonamento(a.abbonamento.id);
 }

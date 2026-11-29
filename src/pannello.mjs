@@ -2,7 +2,7 @@
 import { TIPI, VOCI } from './modelli.mjs';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { collegato } from './google.mjs';
-import { TARIFFE, PACCHETTI, aCrediti, saldo, contatori } from './crediti.mjs';
+import { TARIFFE, PACCHETTI, NUMERO, aCrediti, saldo, contatori, statoNumero } from './crediti.mjs';
 import { pagamentiAttivi } from './pagamenti.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -211,7 +211,7 @@ export function paginaAdmin(aziende, messaggio = '') {
     const doppio = cifre(a.numero) && conta[cifre(a.numero)].length > 1 ? conta[cifre(a.numero)].filter((n) => n !== a.nome) : [];
     return `<article class="card att" data-nome="${esc(a.nome.toLowerCase())}" data-stato="${ok ? 'pronte' : 'da'}">
 <header><span class="av" aria-hidden="true">${esc((a.nome.trim()[0] || '?').toUpperCase())}</span><div><h2>${esc(a.nome)}</h2><p class="sub" style="margin:0">${esc(TIPI[a.tipo]?.etichetta || a.tipo)}</p></div><span class="chip ${ok ? 'ok' : 'wr'}">${ok ? ico('check') + 'Pronta' : 'Da completare'}</span></header>
-<ul class="ver">${riga(Boolean(a.numero), 'Numero di telefono', a.numero || 'da collegare')}${riga(cal, 'Google Calendar', cal ? 'collegato' : 'da collegare')}${riga(!aCrediti(a) || saldo(a) > 0, 'Crediti', aCrediti(a) ? `${saldo(a)} crediti, ${minTxt(contatori(a).secondi)} min usati` : `illimitati, ${minTxt(contatori(a).secondi)} min usati`)}${riga(Boolean(contenuti(a)), a.tipo === 'personalizzato' ? 'Compito dell\'assistente' : 'Informazioni utili', contenuti(a) ? 'compilate' : 'da compilare')}</ul>
+<ul class="ver">${riga(Boolean(a.numero), 'Numero di telefono', a.numero || 'da collegare')}${riga(cal, 'Google Calendar', cal ? 'collegato' : 'da collegare')}${a.proprietario ? riga(statoNumero(a).ok, 'Numero virtuale', statoNumero(a).testo) : ''}${riga(!aCrediti(a) || saldo(a) > 0, 'Crediti', aCrediti(a) ? `${saldo(a)} crediti, ${minTxt(contatori(a).secondi)} min usati` : `illimitati, ${minTxt(contatori(a).secondi)} min usati`)}${riga(Boolean(contenuti(a)), a.tipo === 'personalizzato' ? 'Compito dell\'assistente' : 'Informazioni utili', contenuti(a) ? 'compilate' : 'da compilare')}</ul>
 ${doppio.length ? `<div class="avviso" role="alert">Questo numero è usato anche da: ${esc(doppio.join(', '))}. Le chiamate possono finire all'attività sbagliata: lascia il numero a una sola.</div>` : ''}
 <div class="azioni"><a class="btn" href="/a/${esc(a.token)}">Apri scheda</a>
 <a class="btn sec" href="${esc(CONFIG.urlVoce)}/test/${esc(a.token)}" target="_blank" rel="noopener">${ico('mic')}Prova</a>
@@ -222,6 +222,7 @@ ${doppio.length ? `<div class="avviso" role="alert">Questo numero è usato anche
   return pagina('Attività', `<div class="app med">
 <div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><button type="button" class="ghost pic" data-apri="dlgGuida">Collegare Twilio</button><a class="btn sec pic" href="/admin/registro">Registro e costi</a><a class="btn sec pic" href="/admin/uscita">Chiamate in uscita</a><a class="btn sec pic" href="/">Vai al sito</a></span></div>
 <div class="titolo"><div><h1>Le tue attività</h1><p class="sub">${aziende.length ? `${aziende.length} ${aziende.length === 1 ? 'attività' : 'attività'}, ${pronte} ${pronte === 1 ? 'pronta' : 'pronte'} a ricevere chiamate.` : 'Ogni attività ha un numero di telefono, un assistente e un calendario.'}</p></div><button type="button" data-apri="dlgNuova">${ico('plus')}Nuova attività</button></div>
+${(() => { const da = aziende.filter((a) => statoNumero(a).codice === 'da_attivare'), ri = aziende.filter((a) => statoNumero(a).codice === 'da_rilasciare'); return da.length || ri.length ? `<div class="avviso" role="alert">${da.length ? `<b>Numeri da attivare su Twilio:</b> ${esc(da.map((a) => a.nome).join(', '))}. ` : ''}${ri.length ? `<b>Numeri da rilasciare:</b> ${esc(ri.map((a) => a.nome).join(', '))}.` : ''}</div>` : ''; })()}
 ${aziende.length ? `<div class="filtri"><div class="sch" role="group" aria-label="Filtra le attività"><button type="button" data-f="tutte" aria-pressed="true">Tutte<b>${aziende.length}</b></button><button type="button" data-f="pronte" aria-pressed="false">Pronte<b>${pronte}</b></button><button type="button" data-f="da" aria-pressed="false">Da completare<b>${aziende.length - pronte}</b></button></div>
 <input class="cerca" id="cerca" type="search" placeholder="Cerca un'attività" aria-label="Cerca un'attività"></div>` : ''}
 <div class="griglia" id="lista">${schede || `<div class="card vuoto" style="grid-column:1/-1"><p style="margin:0 0 14px">Non hai ancora nessuna attività.</p><button type="button" data-apri="dlgNuova">${ico('plus')}Crea la prima attività</button></div>`}</div>
@@ -370,6 +371,22 @@ export function paginaAccesso(tipo, { errore = '', ok = '', valori = {}, token =
   return pagina(f.h, `<div class="accesso"><div class="card"><header><div class="marchio">Agente di call</div><h1 style="margin-top:12px">${esc(f.h)}</h1><p class="sub">${esc(f.s)}</p></header>${f.corpo}</div></div>`);
 }
 
+// Numero virtuale in abbonamento: acquisto, stato e disdetta (l'utente vede solo il suo)
+function sezioneNumero(a, admin) {
+  if (!a.proprietario) return '';
+  const st = statoNumero(a), pagamenti = pagamentiAttivi();
+  const f = (azione, testo, classe = '', conferma = '') => `<form method="post" action="/a/${esc(a.token)}/numero" style="margin:12px 0 0"><button name="azione" value="${azione}" class="${classe}"${conferma ? ` onclick="return confirm('${conferma}')"` : ''}>${testo}</button></form>`;
+  const cosa = {
+    nessuno: `<p style="margin:0 0 8px">Per usare l'assistente ti serve un numero di telefono dedicato: <b>${NUMERO.euro} € al mese</b>, senza crediti inclusi. I crediti li compri a parte e li usi per le chiamate. Puoi disdire quando vuoi da qui.</p>${admin ? '' : pagamenti ? f('acquista', `Attiva il numero a ${NUMERO.euro} € al mese`) : '<p class="sub" style="margin:0">L\'acquisto online non è ancora attivo.</p>'}`,
+    da_attivare: '<p style="margin:0">Pagamento ricevuto. Stiamo attivando il tuo numero: appena è pronto lo vedi qui e puoi usare l\'assistente.</p>',
+    attivo: `<p style="margin:0">Il tuo numero è <b>${esc(a.numero)}</b>. Rinnovo mensile di ${NUMERO.euro} €.</p>${admin ? '' : f('disdici', 'Disdici il numero', 'sec', 'Disdire il numero? Resta attivo fino alla fine del periodo già pagato, poi non ricevi più chiamate.')}`,
+    disdetto: `<p style="margin:0">Il tuo numero <b>${esc(a.numero)}</b> è disdetto e resta attivo fino al ${esc(st.testo.replace(/^.*fino al /, ''))}. Dopo non verrà rinnovato.</p>${admin ? '' : f('riattiva', 'Annulla la disdetta', 'sec')}`,
+    da_rilasciare: '<p style="margin:0">L\'abbonamento è terminato: il numero non è più attivo.</p>' + (admin ? '' : (pagamenti ? f('acquista', `Riattiva il numero a ${NUMERO.euro} € al mese`) : '')),
+    scaduto: `<p style="margin:0 0 8px">L'abbonamento è terminato.</p>${admin ? '' : pagamenti ? f('acquista', `Riattiva il numero a ${NUMERO.euro} € al mese`) : ''}`,
+  }[st.codice] || '';
+  return `<section class="card" style="margin-bottom:20px"><h2 style="margin:0 0 8px">Numero virtuale ${st.ok ? '<span class="chip ok">Attivo</span>' : st.codice === 'da_attivare' ? '<span class="chip wr">In attivazione</span>' : ''}</h2>${cosa}</section>`;
+}
+
 // Blocco "Account" nella scheda: email, stato e, per l'amministratore, il link per reimpostare la password
 function sezioneAccount(utente, admin, linkReset) {
   if (!utente) return '';
@@ -459,7 +476,7 @@ export function paginaAzienda(a, { admin = false, messaggio = '', utente = null,
   const servizi = a.servizi.map((s) => `${s.nome} | ${s.durata} | ${s.prezzo || ''}`).join('\n');
   const prova = `${CONFIG.urlVoce}/test/${a.token}`;
   const passi = [
-    { ok: Boolean(a.numero), t: 'Numero di telefono', d: a.numero ? `Le chiamate a ${a.numero} arrivano al tuo assistente.` : 'Il numero non è ancora collegato. Lo configura chi ti ha dato questo link.' },
+    { ok: Boolean(a.numero), t: 'Numero di telefono', d: a.numero ? `Le chiamate a ${a.numero} arrivano al tuo assistente.` : a.proprietario ? 'Attiva il numero virtuale qui sotto: senza non si può usare l\'assistente.' : 'Il numero non è ancora collegato. Lo configura chi ti ha dato questo link.' },
     { ok: String(a.info || '').trim().length > 20, t: 'Informazioni utili', d: 'Indirizzo, prezzi e risposte alle domande più frequenti, qui sotto.', ancora: '#attivita', cta: 'Compila ora' },
     { ok: cal, t: 'Google Calendar', d: cal ? 'Gli appuntamenti finiscono nel tuo calendario.' : 'Collegalo per salvare gli appuntamenti e non doppiare gli orari.', ancora: '#calendario', cta: 'Collega' },
   ];
@@ -476,7 +493,7 @@ export function paginaAzienda(a, { admin = false, messaggio = '', utente = null,
   return pagina(a.nome, `<div class="app largo">
 <div class="top"><span class="marchio">Agente di call</span>${admin ? `<a class="btn sec pic" href="/admin">${ico('back')}Tutte le attività</a>` : ''}</div>
 <div class="titolo"><div><h1>${esc(a.nome)}</h1><p class="sub">${esc(TIPI[a.tipo]?.etichetta || '')}</p></div><a class="btn" href="${esc(prova)}" target="_blank" rel="noopener">${ico('mic')}Parla dal browser</a></div>
-${sezioneAccount(utente, admin, linkReset)}${sezioneCrediti(a, admin)}
+${sezioneAccount(utente, admin, linkReset)}${sezioneNumero(a, admin)}${sezioneCrediti(a, admin)}
 <div class="azioni" style="margin:-8px 0 20px"><a class="btn sec" href="/a/${esc(a.token)}/uscita">${ico('phone')}Chiamate in uscita</a></div>
 <div class="shell">
 <nav class="vai" id="vai" aria-label="Sezioni della scheda">${[['sez-inizio', 'Inizio', fatti === passi.length, ''], ['attivita', 'Attività', Boolean(String(a.tipo === 'personalizzato' ? a.compito : a.info || '').trim()), ''], ['sez-servizi', 'Servizi', a.servizi.length > 0, 'sez-pren'], ['sez-domande', 'Domande', (a.domande || []).length > 0, ''], ['sez-orari', 'Orari', Object.values(a.orari || {}).some((f) => f && f.length), 'sez-pren'], ['sez-assistente', 'Assistente', true, ''], ['calendario', 'Calendario', cal, '']].map(([id, t, ok, c]) => `<a${c ? ` class="${c}"` : ''} href="#${id}"><i class="pt${ok ? ' ok' : ''}"></i>${t}</a>`).join('')}</nav>

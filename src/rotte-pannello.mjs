@@ -7,9 +7,9 @@ import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUsc
 import { leggiContatti, leggiNumero, metti, calendarioUscita, orariDa } from './uscita.mjs';
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
-import { creaCheckout, accreditaSessione, pagamentiAttivi } from './pagamenti.mjs';
+import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, sincronizzaAbbonamento, sincronizzaSessioneNumero, cambiaDisdetta } from './pagamenti.mjs';
 import { utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, ipDa, limite } from './account.mjs';
-import { regola, impostaPiano, puòChiamare, aCrediti, saldo, tariffa } from './crediti.mjs';
+import { regola, impostaPiano, bloccoUso, MOTIVI, aCrediti, saldo, tariffa } from './crediti.mjs';
 import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaUscitaUtente, paginaAccesso } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
@@ -310,9 +310,29 @@ export async function gestisciPannello(req, res, url) {
       const raw = await corpo(req).catch(() => ({}));
       // Il corpo può arrivare già letto come testo JSON: si legge solo l'id della sessione e si verifica tutto direttamente su Stripe
       const ev = typeof req.body === 'object' && req.body && !Buffer.isBuffer(req.body) && req.body.data ? req.body : (() => { try { return JSON.parse(Object.keys(raw)[0] || '{}'); } catch { return {}; } })();
-      if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(ev.type) && pagamentiAttivi()) await accreditaSessione(ev.data?.object?.id);
+      const o = ev.data?.object || {};
+      if (pagamentiAttivi()) {
+        if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(ev.type)) { await accreditaSessione(o.id); await sincronizzaSessioneNumero(o.id); }
+        else if (String(ev.type).startsWith('customer.subscription.')) await sincronizzaAbbonamento(o.id);
+        else if (['invoice.paid', 'invoice.payment_failed'].includes(ev.type) && o.subscription) await sincronizzaAbbonamento(o.subscription);
+      }
     } catch (e) { console.error('webhook stripe:', e.message); }
     risposta(res, 200, 'text/plain', 'ok');
+    return true;
+  }
+  const mn = /^\/a\/([a-f0-9]+)\/numero$/.exec(percorso);
+  if (mn && req.method === 'POST') {
+    const a = await perToken(mn[1]);
+    if (!a || a.riga || !a.proprietario) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
+    const u = await utenteDa(req);
+    if (u?.id !== a.proprietario) { vai(res, '/accedi'); return true; }
+    try {
+      if (!pagamentiAttivi()) throw new Error('i pagamenti non sono ancora attivi');
+      const p = await corpo(req);
+      if (p.azione === 'acquista') { if (a.abbonamento && ['active', 'trialing'].includes(a.abbonamento.stato)) throw new Error('hai già il numero'); vai(res, await creaCheckoutNumero(a, u.email)); return true; }
+      if (p.azione === 'disdici' || p.azione === 'riattiva') { await cambiaDisdetta(a, p.azione === 'disdici'); vai(res, `/a/${a.token}?numero=${p.azione}`); return true; }
+      throw new Error('azione non valida');
+    } catch (e) { html(res, paginaAzienda(a, { admin: false, utente: u, messaggio: `Errore: ${e.message}` })); }
     return true;
   }
   const mq = /^\/a\/([a-f0-9]+)\/acquista$/.exec(percorso);
@@ -350,7 +370,8 @@ export async function gestisciPannello(req, res, url) {
     const comune = { proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(a.numero) };
     if (valori.appuntamenti) comune.agenda = a.id;
     if (!valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi le istruzioni per la chiamata.' }); return true; }
-    if (!puòChiamare(a, 'uscita', valori.qualita)) { await mostra({ valori, messaggio: `Errore: crediti insufficienti, servono almeno ${tariffa('uscita', valori.qualita)} crediti per un minuto di chiamata.` }); return true; }
+    const blocco = bloccoUso(a, 'uscita', valori.qualita);
+    if (blocco) { await mostra({ valori, messaggio: `Errore: ${MOTIVI[blocco]}` }); return true; }
     const avvisa = () => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/avvia`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'errore');
     try {
       if (p.azione === 'browser') {
@@ -418,7 +439,12 @@ export async function gestisciPannello(req, res, url) {
     if (q.get('pagato') && q.get('sid')) {
       try { const n = await accreditaSessione(q.get('sid')); pag = n ? `Pagamento ricevuto: ${n} crediti aggiunti.` : 'Pagamento ricevuto: i crediti sono già nel tuo saldo.'; } catch (e) { pag = 'Pagamento ricevuto: i crediti arrivano tra pochi istanti, ricarica la pagina.'; }
       a = await perToken(m[1]) || a;
-    } else if (q.get('annullato')) pag = 'Pagamento annullato: non è stato addebitato nulla.';
+    } else if (q.get('numero') === 'ok' && q.get('sid')) {
+      try { await sincronizzaSessioneNumero(q.get('sid')); pag = 'Pagamento ricevuto: stiamo attivando il tuo numero.'; } catch { pag = 'Pagamento ricevuto: il numero risulterà attivo tra pochi istanti, ricarica la pagina.'; }
+      a = await perToken(m[1]) || a;
+    } else if (q.get('numero') === 'disdici') pag = 'Disdetta registrata: il numero resta attivo fino alla fine del periodo già pagato.';
+    else if (q.get('numero') === 'riattiva') pag = 'Abbonamento riattivato.';
+    else if (q.get('annullato')) pag = 'Pagamento annullato: non è stato addebitato nulla.';
     html(res, paginaAzienda(a, { admin, utente, messaggio: pag || (q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Collegamento non riuscito, riprova.' : '') }));
     return true;
   }
