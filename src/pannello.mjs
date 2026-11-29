@@ -4,6 +4,7 @@ import { CONFIG, googleConfigurato } from './config.mjs';
 import { collegato } from './google.mjs';
 import { TARIFFE, PACCHETTI, NUMERO, aCrediti, saldo, contatori, statoNumero } from './crediti.mjs';
 import { pagamentiAttivi } from './pagamenti.mjs';
+import { emailAttiva } from './account.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -25,6 +26,8 @@ const IC = {
   book: '<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/>',
+  sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4M17 19h4"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
 };
 const ico = (n) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
@@ -180,9 +183,103 @@ dialog h2{margin:0 0 4px}dialog .azioni{justify-content:flex-end}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
 
+const STILE_EXTRA = `
+.skip{position:absolute;left:-999px;top:8px;z-index:60;background:#fff;color:var(--ink);padding:10px 14px;border-radius:var(--rc);font-weight:600}.skip:focus{left:8px}
+.card{transition:box-shadow .2s,border-color .2s}
+@media(hover:hover){.card:hover{border-color:#c6cdd5;box-shadow:0 8px 24px rgba(18,26,34,.06)}}
+main>*,.colmain>.card,.colmain>form>.card,.app>.card,.duecol>.card,.perc{animation:entra .4s cubic-bezier(.22,1,.36,1) both}
+.top .btn,.titolo .btn{white-space:nowrap}
+.perc{margin:0 0 20px}
+.perc-t{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.perc-t h2{font-size:1.25rem}.perc-t .sub{margin-top:4px}
+.perc ol{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;counter-reset:ps}
+.perc li a{display:flex;flex-direction:column;gap:6px;height:100%;padding:14px;border:1px solid var(--ln);border-radius:var(--rc);text-decoration:none;color:var(--ink);background:#fff;transition:border-color .18s,background-color .18s,transform .15s,box-shadow .18s}
+@media(hover:hover){.perc li a:hover{border-color:var(--ac);transform:translateY(-2px);box-shadow:0 8px 20px rgba(10,108,90,.1)}}
+.perc li.ok a{background:var(--acs);border-color:#b9ddd4}
+.perc li.ora a{border-color:var(--ac);box-shadow:0 0 0 3px #cfe8e2}
+.perc .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#eceff2;color:var(--mu);font-weight:700;font-size:.92rem}
+.perc li.ok .n{background:var(--ac);color:#fff}.perc li.ora .n{background:var(--ink);color:#fff}
+.perc .n .ico{width:16px;height:16px;stroke-width:3}
+.perc strong{line-height:1.25}.perc small{color:var(--mu);font-size:.88rem;line-height:1.35}
+.perc li.ok small{color:#2d5d52}
+.duecol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start;margin:0 0 20px}
+.duecol>.card{margin:0!important}
+.tour-fab{position:fixed;right:16px;bottom:16px;z-index:7;min-height:44px;padding:0 16px;border-radius:999px;background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:0 8px 24px rgba(18,26,34,.25)}
+@media(hover:hover){.tour-fab:hover{background:#27323d;border-color:#27323d}}
+.tour-fab.su{bottom:88px}
+@media(max-width:560px){.tour-fab .et{display:none}.tour-fab{width:48px;padding:0}}
+.tv-blocco{position:fixed;inset:0;z-index:40;background:transparent}
+.tv-ev{position:fixed;z-index:41;border-radius:14px;box-shadow:0 0 0 9999px rgba(18,26,34,.58);outline:3px solid #fff;pointer-events:none;transition:top .3s cubic-bezier(.22,1,.36,1),left .3s cubic-bezier(.22,1,.36,1),width .3s cubic-bezier(.22,1,.36,1),height .3s cubic-bezier(.22,1,.36,1)}
+.tv-ev.pieno{top:50%!important;left:50%!important;width:0!important;height:0!important;outline:0}
+.tv-box{position:fixed;z-index:42;width:min(360px,calc(100% - 24px));background:var(--sf);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(18,26,34,.35);animation:entra .25s cubic-bezier(.22,1,.36,1) both}
+.tv-box h3{margin:0 0 6px;font-size:1.1rem;line-height:1.3}.tv-box p{margin:0;color:var(--mu)}
+.tv-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
+.tv-pt{display:flex;gap:5px;align-items:center}.tv-pt i{width:7px;height:7px;border-radius:99px;background:#c3cad3;transition:width .2s,background-color .2s}.tv-pt i.on{width:20px;background:var(--ac)}
+.tv-az{display:flex;gap:8px}.tv-az button{min-height:40px;padding:0 14px}
+.tv-x{position:absolute;top:8px;right:8px;min-height:36px;width:36px;padding:0}
+@media(prefers-reduced-motion:reduce){main>*,.colmain>.card,.colmain>form>.card,.app>.card,.duecol>.card,.perc,.tv-box{animation:none!important}.tv-ev{transition:none!important}html{scroll-behavior:auto}}
+`;
+
+// Visita guidata: passi con evidenziazione, riapribile dal pulsante "Visita guidata". Si ricorda se l'hai già vista.
+const TOUR_JS = `<script>
+(function(){
+function mem(){try{return window.localStorage}catch(e){return null}}
+window.avviaTour=function(chiave,passi,manuale){
+  var ls=mem(),ridotto=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(document.querySelector('.tv-box'))return;
+  var lista=passi.filter(function(p){if(!p.s)return true;var e=document.querySelector(p.s);return e&&e.getClientRects().length>0});
+  if(!lista.length)return;
+  var i=0,prima=document.activeElement;
+  var blocco=document.createElement('div');blocco.className='tv-blocco';
+  var ev=document.createElement('div');ev.className='tv-ev';
+  var box=document.createElement('div');box.className='tv-box';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','tv-t');
+  document.body.appendChild(blocco);document.body.appendChild(ev);document.body.appendChild(box);
+  function chiudi(){window.removeEventListener('resize',posiziona);window.removeEventListener('scroll',posiziona,true);document.removeEventListener('keydown',tasti);blocco.remove();ev.remove();box.remove();if(ls)try{ls.setItem(chiave,'1')}catch(e){}if(prima&&prima.focus)try{prima.focus()}catch(e){}}
+  function posiziona(){
+    var p=lista[i],e=p.s?document.querySelector(p.s):null;
+    if(!e){ev.className='tv-ev pieno';box.style.top=Math.max(8,(window.innerHeight-box.offsetHeight)/2)+'px';box.style.left=Math.max(8,(window.innerWidth-box.offsetWidth)/2)+'px';return}
+    ev.className='tv-ev';box.style.transform='';
+    var r=e.getBoundingClientRect(),m=8,vw=window.innerWidth,vh=window.innerHeight;
+    var t=Math.max(4,r.top-m),h=Math.min(r.height+m*2,vh-8);
+    ev.style.top=t+'px';ev.style.left=Math.max(4,r.left-m)+'px';ev.style.width=Math.min(r.width+m*2,vw-8)+'px';ev.style.height=h+'px';
+    var bw=box.offsetWidth,bh=box.offsetHeight,x=Math.min(Math.max(12,r.left),vw-bw-12),y;
+    if(vw<560){y=(r.top+r.height/2<vh/2)?vh-bh-12:12;x=(vw-bw)/2}
+    else if(r.bottom+m+bh+16<vh)y=r.bottom+m+12;
+    else if(r.top-m-bh-16>0)y=r.top-m-bh-12;
+    else{y=vh-bh-16;x=Math.min(vw-bw-16,Math.max(16,r.right+16))}
+    box.style.left=x+'px';box.style.top=Math.max(8,y)+'px';
+  }
+  function mostra(){
+    var p=lista[i],ultimo=i===lista.length-1;
+    var pt='';for(var k=0;k<lista.length;k++)pt+='<i'+(k===i?' class="on"':'')+'></i>';
+    box.innerHTML='<button type="button" class="ghost tv-x" aria-label="Chiudi la visita guidata" data-x>&times;</button><h3 id="tv-t"></h3><p></p><div class="tv-pie"><div class="tv-pt" aria-hidden="true">'+pt+'</div><div class="tv-az">'+(i>0?'<button type="button" class="sec" data-ind>Indietro</button>':'<button type="button" class="ghost" data-x>Salta</button>')+'<button type="button" data-av>'+(ultimo?'Fine':'Avanti')+'</button></div></div>';
+    box.querySelector('h3').textContent=p.t;box.querySelector('p').textContent=p.d;
+    var e=p.s?document.querySelector(p.s):null;
+    if(e){var r=e.getBoundingClientRect();if(r.top<80||r.bottom>window.innerHeight-80)window.scrollTo({top:Math.max(0,r.top+window.scrollY-Math.max(90,(window.innerHeight-Math.min(r.height,window.innerHeight*0.45))/3)),behavior:ridotto?'auto':'smooth'})}
+    posiziona();setTimeout(posiziona,ridotto?0:380);
+    var b=box.querySelector('[data-av]');if(b)b.focus({preventScroll:true});
+  }
+  function tasti(e){if(e.key==='Escape')chiudi();else if(e.key==='ArrowRight'){e.preventDefault();avanti()}else if(e.key==='ArrowLeft'){e.preventDefault();indietro()}else if(e.key==='Tab'){var f=box.querySelectorAll('button');if(!f.length)return;var a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}}
+  function avanti(){if(i>=lista.length-1)chiudi();else{i++;mostra()}}
+  function indietro(){if(i>0){i--;mostra()}}
+  box.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-av'))avanti();else if(b.hasAttribute('data-ind'))indietro();else if(b.hasAttribute('data-x'))chiudi()});
+  blocco.addEventListener('click',function(){});
+  window.addEventListener('resize',posiziona);window.addEventListener('scroll',posiziona,true);document.addEventListener('keydown',tasti);
+  mostra();
+};
+window.preparaTour=function(chiave,passi,auto){
+  document.addEventListener('click',function(e){var b=e.target.closest('[data-tour]');if(b){e.preventDefault();avviaTour(chiave,passi,true)}});
+  var ls=mem(),vista=false;try{vista=ls&&ls.getItem(chiave)==='1'}catch(e){}
+  if(auto&&!vista&&!/[?&]notour=1/.test(location.search))setTimeout(function(){avviaTour(chiave,passi,false)},900);
+};
+})();
+</script>`;
+const tour = (chiave, passi, auto) => `<script>preparaTour(${JSON.stringify(chiave)},${JSON.stringify(passi).replace(/</g, '\\u003c')},${auto ? 'true' : 'false'})</script>`;
+const BTN_TOUR = (extra = '') => `<button type="button" class="sec pic" data-tour${extra}>${ico('help')}Visita guidata</button>`;
+
 const pagina = (titolo, corpo, { pubblica = false, larga = false } = {}) => `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${pubblica ? '' : '<meta name="robots" content="noindex">'}<title>${esc(titolo)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;650;700&display=swap" rel="stylesheet">
-<style>${STILE}</style></head><body>${corpo}</body></html>`;
+<meta name="theme-color" content="#0a6c5a"><style>${STILE}${STILE_EXTRA}</style></head><body>${TOUR_JS}<a class="skip" href="#contenuto">Vai al contenuto</a><div id="contenuto">${corpo}</div></body></html>`;
 
 const messaggioHtml = (m, alto = false) => (m ? `<script>mostraToast(${JSON.stringify(m).replace(/</g, '\\u003c')},${/^Errore|già assegnato|non riuscito/.test(m)},${alto})</script>` : '');
 
@@ -371,6 +468,42 @@ export function paginaAccesso(tipo, { errore = '', ok = '', valori = {}, token =
   return pagina(f.h, `<div class="accesso"><div class="card"><header><div class="marchio">Agente di call</div><h1 style="margin-top:12px">${esc(f.h)}</h1><p class="sub">${esc(f.s)}</p></header>${f.corpo}</div></div>`);
 }
 
+// Percorso dell'utente: cosa fare, in ordine, con il prossimo passo evidenziato
+function percorsoUtente(a, utente, prova) {
+  if (!a.proprietario) return '';
+  const st = statoNumero(a);
+  const emailOk = !emailAttiva() || Boolean(utente?.verificata);
+  const creditiOk = !aCrediti(a) || saldo(a) > 0 || (a.movimenti || []).length > 0;
+  const info = String(a.info || '').trim().length > 20 || String(a.compito || '').trim().length > 20;
+  const passi = [
+    { ok: emailOk, t: 'Conferma l\'email', d: emailOk ? 'Fatto.' : 'Apri il link che ti abbiamo scritto.', href: '#account-sez', cta: 'Controlla la tua casella email' },
+    { ok: st.ok, t: 'Attiva il numero', d: st.ok ? `Il tuo numero: ${a.numero}` : st.codice === 'da_attivare' ? 'Pagato: lo stiamo attivando.' : `${NUMERO.euro} € al mese, disdici quando vuoi.`, href: '#numero-sez', cta: st.codice === 'da_attivare' ? 'Attendi l\'attivazione' : 'Attiva il numero' },
+    { ok: creditiOk, t: 'Compra i crediti', d: creditiOk ? `Hai ${saldo(a)} crediti.` : 'Servono per le chiamate. Da 10 €.', href: '#crediti', cta: 'Scegli un pacchetto' },
+    { ok: info, t: 'Descrivi la tua attività', d: info ? 'Informazioni inserite.' : 'Orari, prezzi, risposte ai clienti.', href: '#attivita', cta: 'Compila le informazioni' },
+    { ok: collegato(a), t: 'Collega il calendario', d: collegato(a) ? 'Collegato.' : 'Facoltativo: salva gli appuntamenti.', href: '#calendario', cta: 'Collega Google Calendar', facolt: true },
+  ];
+  const obbl = passi.filter((x) => !x.facolt), fatti = obbl.filter((x) => x.ok).length;
+  const prossimo = obbl.find((x) => !x.ok);
+  const lista = passi.map((x, i) => `<li class="${x.ok ? 'ok' : x === prossimo ? 'ora' : ''}"><a href="${x.href}"><span class="n">${x.ok ? ico('check') : i + 1}</span><strong>${esc(x.t)}</strong><small>${esc(x.d)}</small></a></li>`).join('');
+  const azione = prossimo
+    ? `<a class="btn" href="${prossimo.href}">${esc(prossimo.cta)}${ico('arrow')}</a>`
+    : `<a class="btn" href="${esc(prova)}" target="_blank" rel="noopener">${ico('mic')}Prova l'assistente</a>`;
+  return `<section class="card perc" id="sez-inizio"><div class="perc-t"><div><h2>${prossimo ? 'Il tuo percorso' : 'Tutto pronto'}</h2><p class="sub">${prossimo ? `${fatti} di ${obbl.length} passaggi fatti. Prossimo: ${esc(prossimo.t.toLowerCase())}.` : 'Puoi provare l\'assistente e dare il numero ai tuoi clienti.'}</p></div>${azione}</div>
+<div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="${obbl.length}" aria-valuenow="${fatti}" aria-label="Passaggi completati"><i style="width:${Math.round((fatti / obbl.length) * 100)}%"></i></div><ol>${lista}</ol></section>`;
+}
+
+const PASSI_UTENTE = (admin) => [
+  { t: 'Benvenuto nella tua area', d: 'Qui compri il numero e i crediti e configuri il tuo assistente. Ti mostriamo dove si trova ogni cosa. Puoi riaprire questa guida quando vuoi.' },
+  { s: '#sez-inizio', t: 'Il tuo percorso', d: 'Cinque passaggi in ordine. Quello evidenziato è il prossimo da fare, e il pulsante in alto ti ci porta.' },
+  { s: '#numero-sez', t: 'Il numero di telefono', d: `Senza un numero attivo l'assistente non risponde. Costa ${NUMERO.euro} € al mese e lo disdici da qui quando vuoi.` },
+  { s: '#crediti', t: 'I crediti', d: 'Ogni minuto di chiamata consuma crediti. Qui vedi il saldo, i minuti usati e i pacchetti da acquistare con carta.' },
+  { s: '#attivita', t: 'Le informazioni sulla tua attività', d: 'Indirizzo, prezzi, regole e risposte alle domande frequenti: l\'assistente risponde solo con quello che scrivi qui.' },
+  { s: '#sez-assistente', t: 'Nome e voce', d: 'Scegli come si chiama, la voce e il modello. Il modello economico costa meno al minuto, quello preciso capisce meglio i nomi.' },
+  { s: '#vai-prova', t: 'Provalo prima degli altri', d: 'Parla con il tuo assistente dal browser, come farebbe un cliente, prima di comunicare il numero.' },
+  { s: '#vai-uscita', t: 'Chiamate in uscita', d: 'Se vuoi, l\'assistente può anche chiamare i numeri che gli dai e fare le domande che scegli.' },
+  { s: '.salva', t: 'Salva le modifiche', d: 'Dopo ogni cambiamento premi Salva: finché non lo fai, l\'assistente usa le impostazioni precedenti.' },
+];
+
 // Numero virtuale in abbonamento: acquisto, stato e disdetta (l'utente vede solo il suo)
 function sezioneNumero(a, admin) {
   if (!a.proprietario) return '';
@@ -384,13 +517,13 @@ function sezioneNumero(a, admin) {
     da_rilasciare: '<p style="margin:0">L\'abbonamento è terminato: il numero non è più attivo.</p>' + (admin ? '' : (pagamenti ? f('acquista', `Riattiva il numero a ${NUMERO.euro} € al mese`) : '')),
     scaduto: `<p style="margin:0 0 8px">L'abbonamento è terminato.</p>${admin ? '' : pagamenti ? f('acquista', `Riattiva il numero a ${NUMERO.euro} € al mese`) : ''}`,
   }[st.codice] || '';
-  return `<section class="card" style="margin-bottom:20px"><h2 style="margin:0 0 8px">Numero virtuale ${st.ok ? '<span class="chip ok">Attivo</span>' : st.codice === 'da_attivare' ? '<span class="chip wr">In attivazione</span>' : ''}</h2>${cosa}</section>`;
+  return `<section class="card" id="numero-sez" style="margin-bottom:20px"><h2 style="margin:0 0 8px">Numero virtuale ${st.ok ? '<span class="chip ok">Attivo</span>' : st.codice === 'da_attivare' ? '<span class="chip wr">In attivazione</span>' : ''}</h2>${cosa}</section>`;
 }
 
 // Blocco "Account" nella scheda: email, stato e, per l'amministratore, il link per reimpostare la password
 function sezioneAccount(utente, admin, linkReset) {
   if (!utente) return '';
-  return `<section class="card" style="margin-bottom:20px"><h2 style="margin:0 0 4px">Account</h2><p style="margin:0">${esc(utente.email)} ${utente.verificata ? '<span class="chip ok">Email confermata</span>' : '<span class="chip wr">Email non confermata</span>'}</p>
+  return `<section class="card" id="account-sez" style="margin-bottom:20px"><h2 style="margin:0 0 4px">Account</h2><p style="margin:0">${esc(utente.email)} ${utente.verificata ? '<span class="chip ok">Email confermata</span>' : '<span class="chip wr">Email non confermata</span>'}</p>
 ${admin ? `<form method="post" style="margin-top:12px"><input type="hidden" name="azione" value="resetlink"><button class="sec">Crea link per nuova password</button></form>${linkReset ? `<p class="sub" style="margin:12px 0 4px">Mandalo all'utente: vale 1 ora.</p><input readonly value="${esc(linkReset)}" onclick="this.select()">` : ''}` : '<p class="sub" style="margin:8px 0 0"><a href="/esci">Esci</a></p>'}</section>`;
 }
 
@@ -492,14 +625,13 @@ export function paginaAzienda(a, { admin = false, messaggio = '', utente = null,
 
   return pagina(a.nome, `<div class="app largo">
 <div class="top"><span class="marchio">Agente di call</span>${admin ? `<a class="btn sec pic" href="/admin">${ico('back')}Tutte le attività</a>` : ''}</div>
-<div class="titolo"><div><h1>${esc(a.nome)}</h1><p class="sub">${esc(TIPI[a.tipo]?.etichetta || '')}</p></div><a class="btn" href="${esc(prova)}" target="_blank" rel="noopener">${ico('mic')}Parla dal browser</a></div>
-${sezioneAccount(utente, admin, linkReset)}${sezioneNumero(a, admin)}${sezioneCrediti(a, admin)}
-<div class="azioni" style="margin:-8px 0 20px"><a class="btn sec" href="/a/${esc(a.token)}/uscita">${ico('phone')}Chiamate in uscita</a></div>
+<div class="titolo"><div><h1>${esc(a.nome)}</h1><p class="sub">${esc(TIPI[a.tipo]?.etichetta || '')}</p></div><div class="azioni" style="margin:0">${BTN_TOUR()}<a class="btn sec" id="vai-uscita" href="/a/${esc(a.token)}/uscita">${ico('phone')}Chiamate in uscita</a><a class="btn" id="vai-prova" href="${esc(prova)}" target="_blank" rel="noopener">${ico('mic')}Parla dal browser</a></div></div>
+${admin ? sezioneAccount(utente, admin, linkReset) : ''}${percorsoUtente(a, utente, prova)}<div class="duecol">${sezioneNumero(a, admin)}${sezioneCrediti(a, admin)}</div>
 <div class="shell">
 <nav class="vai" id="vai" aria-label="Sezioni della scheda">${[['sez-inizio', 'Inizio', fatti === passi.length, ''], ['attivita', 'Attività', Boolean(String(a.tipo === 'personalizzato' ? a.compito : a.info || '').trim()), ''], ['sez-servizi', 'Servizi', a.servizi.length > 0, 'sez-pren'], ['sez-domande', 'Domande', (a.domande || []).length > 0, ''], ['sez-orari', 'Orari', Object.values(a.orari || {}).some((f) => f && f.length), 'sez-pren'], ['sez-assistente', 'Assistente', true, ''], ['calendario', 'Calendario', cal, '']].map(([id, t, ok, c]) => `<a${c ? ` class="${c}"` : ''} href="#${id}"><i class="pt${ok ? ' ok' : ''}"></i>${t}</a>`).join('')}</nav>
 <div class="colmain">
 
-<section class="card" id="sez-inizio"><header><h2>${fatti === passi.length ? 'Tutto pronto' : 'Per iniziare'}</h2><p>${fatti} di ${passi.length} passaggi completati</p><div class="barra"><i style="width:${Math.round((fatti / passi.length) * 100)}%"></i></div></header><ul class="passi">${lisPassi}</ul></section>
+${a.proprietario ? '' : `<section class="card" id="sez-inizio"><header><h2>${fatti === passi.length ? 'Tutto pronto' : 'Per iniziare'}</h2><p>${fatti} di ${passi.length} passaggi completati</p><div class="barra"><i style="width:${Math.round((fatti / passi.length) * 100)}%"></i></div></header><ul class="passi">${lisPassi}</ul></section>`}
 
 <section class="card"><header><h2>Prova l'assistente</h2><p>Parla con lui come farebbe un cliente, prima di dare il numero a tutti.</p></header>
 ${a.numero ? `<div class="sub">Numero dell'assistente</div><div class="numero">${esc(a.numero)}</div>` : ''}
@@ -559,8 +691,11 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 <div class="sez-pren"><div class="pv-t">Servizi</div><ul id="pv-servizi"></ul></div>
 <div class="sez-pren"><div class="pv-t">Orari</div><ul id="pv-orari"></ul></div></div>
 <p class="aiuto">Anteprima: si aggiorna mentre scrivi.</p></aside>
-</div></div>
+</div>
+${admin ? '' : `<div style="margin-top:8px">${sezioneAccount(utente, admin, linkReset)}</div>`}</div>
 ${COPIA_JS}${messaggioHtml(messaggio, true)}
+<button type="button" class="tour-fab su" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
+${tour('tour-utente', PASSI_UTENTE(admin), !admin && Boolean(a.proprietario))}
 <script>
 (function(){
 var f=document.getElementById('modulo');
@@ -701,15 +836,20 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 .h-cta .btn{background:#fff;color:var(--ach);border-color:#fff}
 @media(hover:hover){.h-cta .btn:hover{background:#e2f1ed;border-color:#e2f1ed}}
 .h-g{color:var(--mu);max-width:46em;margin:0 0 0;font-size:.95rem}
+.h-prezzi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:28px}
+.h-p{margin:0}.h-p-i{width:44px;height:44px;border-radius:var(--rc);background:var(--acs);color:var(--ach);display:grid;place-items:center;margin-bottom:14px}
+.h-p h3{margin:0;font-size:1.1rem;font-weight:650}.h-p-v{margin:8px 0 0;font-size:1.1rem}.h-p-v b{font-size:1.9rem;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.h-pk{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px 16px;font-size:.93rem}
+.h-pk li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--ln)}.h-pk li span{color:var(--mu)}
 .h-foot{border-top:1px solid var(--ln);padding:28px 0 40px;margin-top:56px}
 .h-foot .piede{margin:0 auto;max-width:1120px;padding:0 16px}
 </style>
-<header class="h-nav"><span class="marchio">Agente di call</span><nav><a class="h-solo" href="#come">Come funziona</a><a class="btn sec pic" href="/admin">Accesso amministratore</a><a class="btn sec pic" href="/accedi">Accedi</a><a class="btn pic" href="/registrati">Registrati</a></nav></header>
+<header class="h-nav"><span class="marchio">Agente di call</span><nav><a class="h-solo" href="#come">Come funziona</a><a class="h-solo" href="#prezzi">Prezzi</a><button type="button" class="ghost pic h-solo" data-tour>${ico('help')}Visita guidata</button><a class="btn sec pic" id="h-acc" href="/accedi">Accedi</a><a class="btn pic" id="h-reg" href="/registrati">Registrati</a></nav></header>
 <main>
-<section class="h-w h-hero">
+<section class="h-w h-hero" id="inizio">
 <div><h1>Chi chiama trova sempre risposta.</h1>
 <p class="sub">Un assistente vocale risponde al telefono della tua attività, prende gli appuntamenti nel tuo Google Calendar e risponde alle domande dei clienti.</p>
-<div class="azioni"><a class="btn" href="mailto:stramantonio@gmail.com?subject=Vorrei%20provare%20Agente%20di%20call">Richiedi una prova</a><a class="btn sec" href="#demo">Guarda una chiamata</a></div></div>
+<div class="azioni"><a class="btn" href="/registrati">Registrati</a><a class="btn sec" href="#demo">Guarda una chiamata</a></div></div>
 <div class="h-demo" id="demo" aria-label="Esempio di conversazione">
 <div class="h-tabs" id="h-tabs" role="tablist" aria-label="Tipo di attività"></div>
 <div class="h-tag">${ico('mic')}<span>Conversazione di esempio con <b id="h-nome"></b></span></div>
@@ -736,10 +876,25 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 <div><b>Prova la chiamata</b><span>Parli con l&#39;assistente dal browser prima di attivarlo.</span></div>
 </div></section>
 
-<section class="h-w" style="padding-bottom:8px"><div class="h-cta"><h2>Vuoi provarlo sulla tua attività?</h2><a class="btn" href="mailto:stramantonio@gmail.com?subject=Vorrei%20provare%20Agente%20di%20call">Richiedi una prova</a></div>
+<section class="h-w h-sec" id="prezzi" style="padding-top:0"><h2 style="max-width:20ch">Prezzi semplici</h2>
+<div class="h-prezzi">
+<article class="card h-p"><div class="h-p-i">${ico('phone')}</div><h3>Numero di telefono dedicato</h3><p class="h-p-v"><b>${NUMERO.euro} €</b> al mese</p><p class="sub">Un numero tutto tuo per l'assistente. Lo attivi dopo la registrazione e puoi disdire quando vuoi: resta valido fino alla fine del mese già pagato.</p></article>
+<article class="card h-p"><div class="h-p-i">${ico('euro')}</div><h3>Crediti, solo quello che usi</h3><p class="h-p-v"><b>da ${PACCHETTI[0].euro} €</b> a pacchetto</p><p class="sub">Si paga al minuto di chiamata. Con ${PACCHETTI[0].euro} € hai ${PACCHETTI[0].crediti} crediti: circa ${Math.floor(PACCHETTI[0].crediti / TARIFFE.entrata.standard)} minuti di chiamate in entrata. Più ricarichi, meno spendi per credito.</p>
+<ul class="h-pk">${PACCHETTI.map((x) => `<li><span>${x.euro} €</span><b>${x.crediti} crediti</b></li>`).join('')}</ul></article></div></section>
+
+<section class="h-w" style="padding-bottom:8px"><div class="h-cta"><h2>Vuoi provarlo sulla tua attività?</h2><a class="btn" href="/registrati">Registrati</a></div>
 <p class="h-g" style="margin-top:28px">Se colleghi il tuo Google Calendar, il servizio legge i tuoi impegni solo per proporre orari liberi e crea gli eventi degli appuntamenti. Non vende né condivide questi dati. Dettagli nell&#39;<a href="/privacy">informativa sulla privacy</a>.</p></section>
 </main>
 <footer class="h-foot">${PIEDE}</footer>
+<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
+${tour('tour-home', [
+  { t: 'Benvenuto', d: 'Ti mostriamo in pochi passaggi cosa fa Agente di call e come si parte. Puoi usare le frecce della tastiera e chiudere quando vuoi.' },
+  { s: '#demo', t: 'Una chiamata di esempio', d: 'Scegli un tipo di attività e guarda come risponde l\'assistente. Con "Rivedi" la conversazione riparte da capo.' },
+  { s: '#funzioni', t: 'Cosa sa fare', d: 'Prende gli appuntamenti nel tuo Google Calendar, fa le domande che scegli tu, dice i prezzi e può anche insegnare.' },
+  { s: '#come', t: 'Si parte in pochi minuti', d: 'Ti registri, compili le informazioni sulla tua attività, colleghi il calendario e provi la chiamata dal browser.' },
+  { s: '#prezzi', t: 'Quanto costa', d: `Il numero di telefono dedicato costa ${NUMERO.euro} € al mese, disdicibile quando vuoi. Le chiamate si pagano a minuti con pacchetti di crediti, da ${PACCHETTI[0].euro} €.` },
+  { s: '#h-reg', t: 'Crea il tuo account', d: 'Registrati con email e password. Dalla tua area compri il numero e i crediti e configuri il tuo assistente. Se hai già un account, usa Accedi.' },
+], true)}
 <script>
 (function(){
 var D={

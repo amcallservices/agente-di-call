@@ -479,3 +479,17 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   srv.close(); delete process.env.STRIPE_SECRET_KEY; CONFIG.adminPassword = '';
   console.log('✅ utente e amministratore nello stesso browser ok');
 }
+
+// Interfaccia: home senza accesso admin, tour presenti
+{
+  const { paginaHome, paginaAzienda } = await import('../src/pannello.mjs');
+  const h = paginaHome();
+  assert.ok(!/Accesso amministratore|\/admin/.test(h.replace(/<script[\s\S]*?<\/script>/g, '')), 'home senza link admin');
+  assert.ok(!h.includes('Richiedi una prova') && h.includes('href="/registrati"'));
+  assert.ok(h.includes('data-tour') && h.includes('preparaTour'));
+  const { crea: creaAz } = await import('../src/db.mjs');
+  const az = await creaAz({ nome: 'T', numero: '', tipo: 'personalizzato' }); az.proprietario = 'u1';
+  const u = paginaAzienda(az, { admin: false, utente: { email: 'a@b.it', verificata: true } });
+  assert.ok(u.includes('id="sez-inizio"') && u.includes('tour-utente') && u.includes('id="numero-sez"'));
+  console.log('ok interfaccia');
+}
