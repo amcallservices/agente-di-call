@@ -64,7 +64,10 @@ export async function perRiga(tipo) {
 }
 export async function creaUscita(dati) {
   const a = { ...nuoviId(), numero: '', riga: 'uscita', ...dati };
-  if (!conSupabase) { locali.push(a); salvaFile(); return a; }
+  if (!conSupabase) {
+    if (dati.id && locali.some((x) => x.id === dati.id)) { const e = new Error('già presente'); e.codice = '23505'; throw e; }
+    locali.push(a); salvaFile(); return a;
+  }
   return daRiga((await sb('', { metodo: 'POST', corpo: inRiga(a) }))[0]);
 }
 export async function perId(id) {

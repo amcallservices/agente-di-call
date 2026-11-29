@@ -1,6 +1,7 @@
 // Pagamenti dei crediti con Stripe Checkout. Serve solo STRIPE_SECRET_KEY (meglio una chiave con permessi limitati).
 // I crediti si accreditano leggendo la sessione direttamente da Stripe (mai fidandosi di quello che arriva dal browser),
 // una sola volta per sessione, sia dal ritorno dell'utente sia dal webhook.
+import { createHash } from 'node:crypto';
 import { CONFIG } from './config.mjs';
 import { PACCHETTI, NUMERO, regola, abbonamentoValido } from './crediti.mjs';
 import { creaUscita, elencaRighe, perId, aggiorna } from './db.mjs';
@@ -37,7 +38,9 @@ export async function accreditaSessione(sessionId) {
   if (!PACCHETTI.some((p) => p.crediti === crediti && p.euro === euro) || s.amount_total !== euro * 100) return 0;
   const a = await perId(s.metadata?.attivita);
   if (!a || a.riga) return 0;
-  await creaUscita({ riga: 'pagamento', sessionId, attivita: a.id, euro, crediti, quando: new Date().toISOString(), email: s.customer_details?.email || '' });
+  // il segno di pagamento ha un id fisso ricavato dalla sessione: se ritorno dell'utente e webhook arrivano insieme, il secondo non riesce a scriverlo e non accredita
+  try { await creaUscita({ id: createHash('sha256').update(sessionId).digest('hex').slice(0, 12), riga: 'pagamento', sessionId, attivita: a.id, euro, crediti, quando: new Date().toISOString(), email: s.customer_details?.email || '' }); }
+  catch (e) { if (e.codice === '23505' || /duplicate|già presente/i.test(e.message)) return 0; throw e; }
   await regola(a.id, crediti, `Acquisto con carta, ${euro} €`);
   return crediti;
 }

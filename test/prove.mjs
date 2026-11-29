@@ -360,6 +360,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const a = await crea({ nome: 'Cliente Stripe', numero: '', tipo: 'personalizzato' });
   const sessioni = { cs_ok: { payment_status: 'paid', currency: 'eur', amount_total: 2500, metadata: { attivita: a.id, crediti: '255', euro: '25' }, customer_details: { email: 'x@y.it' } },
     cs_troppo_poco: { payment_status: 'paid', currency: 'eur', amount_total: 100, metadata: { attivita: a.id, crediti: '10550', euro: '1000' } },
+    cs_doppia: { payment_status: 'paid', currency: 'eur', amount_total: 1000, metadata: { attivita: a.id, crediti: '100', euro: '10' } },
     cs_non_pagata: { payment_status: 'unpaid', currency: 'eur', amount_total: 2500, metadata: { attivita: a.id, crediti: '255', euro: '25' } } };
   const chiamate = [];
   const vero = globalThis.fetch;
@@ -380,6 +381,10 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
     assert.equal(await accreditaSessione('cs_ok'), 0); // una volta sola
     assert.equal(await accreditaSessione('../x'), 0);
     assert.equal((await perId(a.id)).crediti, 255);
+    // ritorno dell'utente e webhook insieme: accredita una volta sola
+    const insieme = await Promise.all([accreditaSessione('cs_doppia'), accreditaSessione('cs_doppia'), accreditaSessione('cs_doppia')]);
+    assert.equal(insieme.reduce((x, y) => x + y, 0), 100);
+    assert.equal((await perId(a.id)).crediti, 355);
     await assert.rejects(creaCheckout(a, 99), /non valido/);
   } finally { globalThis.fetch = vero; delete process.env.STRIPE_SECRET_KEY; }
   console.log('✅ stripe ok');
