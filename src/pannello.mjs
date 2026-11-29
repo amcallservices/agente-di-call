@@ -417,8 +417,9 @@ ${aziende.length ? `<div class="filtri"><div class="sch" role="group" aria-label
 <dialog id="dlgElimina"><form method="post" action="/admin"><h2>Eliminare l'attività?</h2><p class="sub" style="margin:0 0 4px"><b class="nome-el"></b> verrà eliminata con tutti i suoi dati. Non si può annullare.</p><input type="hidden" name="elimina" value="">
 <div class="azioni" style="margin-top:20px"><button type="button" class="sec" data-chiudi autofocus>Annulla</button><button class="peri">${ico('trash')}Elimina</button></div></form></dialog>
 
-<dialog id="dlgGuida"><h2>Collegare un numero Twilio</h2><p class="sub" style="margin:0 0 8px">Si fa una sola volta per numero.</p>
-<ol style="padding-left:1.2em;margin:12px 0"><li>In Twilio apri il numero, sezione <b>Voice configuration</b>.</li><li>Alla voce <b>A call comes in</b> scegli <b>Webhook</b>, metodo <b>POST</b>.</li><li>Incolla questo indirizzo e salva.</li></ol>
+<dialog id="dlgGuida"><h2>Collegare un numero Twilio</h2><p class="sub" style="margin:0 0 8px">Lo stesso indirizzo vale per tutti i numeri: per ogni nuovo numero ripeti solo questi passaggi.</p>
+<p style="margin:0 0 8px"><a href="https://console.twilio.com/us1/develop/phone-numbers/manage/incoming" target="_blank" rel="noopener"><b>Apri i tuoi numeri su Twilio</b></a></p>
+<ol style="padding-left:1.2em;margin:12px 0"><li>In Twilio <a href="https://console.twilio.com/us1/develop/phone-numbers/manage/incoming" target="_blank" rel="noopener">apri il numero</a>, sezione <b>Voice configuration</b>.</li><li>Alla voce <b>A call comes in</b> scegli <b>Webhook</b>, metodo <b>POST</b>.</li><li>Incolla questo indirizzo e salva.</li></ol>
 <div class="cod"><code>${esc(webhook)}</code><button type="button" class="sec" data-copia="${esc(webhook)}">Copia</button></div>
 <div class="azioni" style="margin-top:20px"><button type="button" data-chiudi>Chiudi</button></div></dialog>
 ${COPIA_JS}${messaggioHtml(messaggio)}
@@ -739,7 +740,7 @@ ${modo('entrata', admin ? '/admin/uscita' : `/a/${esc(a.token)}/uscita`)}
 <section class="card" id="attivita"><header><h2>L'attività</h2><p>Queste informazioni servono all'assistente per rispondere bene.</p></header>
 <label for="nome">Nome dell'attività</label><input id="nome" name="nome" value="${esc(a.nome)}" required>
 <label for="tipo">Tipo di attività</label><span class="aiuto">Cambia lo stile della conversazione e le regole (per esempio le urgenze mediche). "Personalizzato" serve per un assistente che parla o insegna ciò che scrivi tu.</span><select id="tipo" name="tipo">${lista(a.tipo)}</select>
-${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="numero" value="${esc(a.numero)}" placeholder="+39…" inputmode="tel">` : ''}
+${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="numero" value="${esc(a.numero)}" placeholder="+39…" inputmode="tel"><span class="aiuto">Dopo aver acquistato il numero su Twilio, <a href="https://console.twilio.com/us1/develop/phone-numbers/manage/incoming" target="_blank" rel="noopener">apri i tuoi numeri</a>, imposta il webhook (guida nella lista attività) e scrivilo qui.</span>` : ''}
 <label for="info">Informazioni utili</label><span class="aiuto">Indirizzo, come arrivare, parcheggio, prezzi, regole, domande frequenti. L'assistente risponde solo con quello che scrivi qui.</span>
 <div class="sug" id="sugInfo" style="margin:0 0 10px"><span class="aiuto">Tocca per aggiungere una voce:</span></div>
 <textarea id="info" name="info" placeholder="Es. Siamo in via Roma 10, parcheggio gratuito dietro l'edificio. Accettiamo carte e contanti.">${esc(a.info)}</textarea></section>
