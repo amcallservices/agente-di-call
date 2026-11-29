@@ -57,12 +57,14 @@ export async function prenota(a, args, chiamata) {
     chiamata.log('⚠️ calendario non collegato: appuntamento salvato solo nel file locale');
     return { ok: true, riepilogo: `${titolo}, ${dataParlata(args.data)} alle ${ora}` };
   }
+  let invitoInviato = false;
   try {
-    await creaEvento(a, { titolo, descrizione, inizio: scelto.inizio, fine: scelto.fine });
+    const ev = await creaEvento(a, { titolo, descrizione, inizio: scelto.inizio, fine: scelto.fine, invitato: email });
+    invitoInviato = Boolean(ev?.invitoInviato);
   } catch (e) {
     chiamata.log('❌ errore Google Calendar', e.message);
     return { ok: false, errore: 'non sono riuscito a registrarlo: di\' al cliente che lo faranno richiamare per confermare' };
   }
-  chiamata.log('📅 prenotato', titolo, args.data, ora);
-  return { ok: true, riepilogo: `${titolo}, ${dataParlata(args.data)} alle ${ora}` };
+  chiamata.log('📅 prenotato', titolo, args.data, ora, invitoInviato ? '(invito inviato)' : '');
+  return { ok: true, riepilogo: `${titolo}, ${dataParlata(args.data)} alle ${ora}`, ...(email ? { invito_email: invitoInviato ? 'inviato: di\' al cliente che riceverà un invito via email' : 'non inviato: non promettere l\'invito' } : {}) };
 }

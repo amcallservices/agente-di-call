@@ -85,14 +85,24 @@ export async function eventiDelGiorno(azienda, data) {
       : { inizio: new Date(e.start.dateTime), fine: new Date(e.end.dateTime) }));
 }
 
-export async function creaEvento(azienda, { titolo, descrizione, inizio, fine }) {
-  return api(azienda, '/events', {
+// Con `invitato` (email) Google manda l'invito al cliente. Se l'invito non va (indirizzo rifiutato), l'appuntamento si salva lo stesso, senza invito.
+export async function creaEvento(azienda, { titolo, descrizione, inizio, fine, invitato = '' }) {
+  const evento = (conInvito) => ({
     method: 'POST',
     body: JSON.stringify({
       summary: titolo,
       description: descrizione,
       start: { dateTime: inizio.toISOString(), timeZone: azienda.fuso },
       end: { dateTime: fine.toISOString(), timeZone: azienda.fuso },
+      ...(conInvito ? { attendees: [{ email: invitato }] } : {}),
     }),
   });
+  if (!invitato) return api(azienda, '/events', evento(false));
+  try {
+    const e = await api(azienda, '/events?sendUpdates=all', evento(true));
+    return { ...e, invitoInviato: true };
+  } catch (err) {
+    console.error('invito non inviato, salvo senza:', err.message);
+    return api(azienda, '/events', evento(false));
+  }
 }
