@@ -6,7 +6,8 @@ import { WebSocketServer } from 'ws';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { ChiamataTwilio } from './twilio-stream.mjs';
 import { gestisciV1, preriscalda } from './v1-realtime.mjs';
-import { elenca, perNumero, conSupabase } from './db.mjs';
+import { elenca, perNumero, perToken, conSupabase } from './db.mjs';
+import { paginaProvaBrowser } from './prova-browser.mjs';
 import { gestisciPannello } from './rotte-pannello.mjs';
 
 if (CONFIG.urlPubblico && !process.env.SEGRETO) console.warn('⚠️ Manca SEGRETO: il webhook ha un indirizzo facile da indovinare.');
@@ -61,6 +62,21 @@ const server = http.createServer(async (req, res) => {
       const j = await r.json().catch(() => ({}));
       console.log(`📞 prova: ${da} → ${a}: ${r.status} ${j.status || j.message || ''}`);
       return risposta(res, r.ok ? 200 : 502, 'text/plain; charset=utf-8', r.ok ? 'Sto chiamando il tuo cellulare: rispondi tra pochi secondi.' : `Twilio ha rifiutato: ${j.message || r.status}`);
+    }
+
+    // Prova dal browser: pagina + avvio (gettone monouso per il WebSocket)
+    const mt = url.pathname.match(/^\/test\/([A-Za-z0-9]+)(\/avvia)?$/);
+    if (mt) {
+      const azienda = await perToken(mt[1]);
+      if (!azienda) return risposta(res, 404, 'text/plain; charset=utf-8', 'Pagina non trovata');
+      if (req.method === 'GET' && !mt[2]) return risposta(res, 200, 'text/html; charset=utf-8', paginaProvaBrowser(azienda, mt[1]));
+      if (req.method === 'POST' && mt[2]) {
+        const callSid = 'CAweb' + randomBytes(8).toString('hex');
+        await preriscalda(callSid, '+390000000000', azienda);
+        const g = randomBytes(12).toString('hex');
+        gettoni.set(g, { azienda, scade: Date.now() + 60000 });
+        return risposta(res, 200, 'application/json', JSON.stringify({ gettone: g, callSid, numero: azienda.numero || '' }));
+      }
     }
 
     if (req.method === 'GET' && url.pathname === '/salute') {

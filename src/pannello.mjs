@@ -32,6 +32,7 @@ export function paginaAdmin(aziende, messaggio = '') {
 <section><h2>${esc(a.nome)}</h2>
 <p>${esc(TIPI[a.tipo]?.etichetta || a.tipo)} · numero: <b>${esc(a.numero || 'da collegare')}</b> · calendario: <b class="${collegato(a) ? 'ok' : 'no'}">${collegato(a) ? 'collegato' : 'non collegato'}</b></p>
 <p>Link del cliente per configurarsi:<br><code>${esc(CONFIG.urlPubblico)}/a/${esc(a.token)}</code></p>
+<p><a class="btn sec" href="${esc(CONFIG.urlVoce)}/test/${esc(a.token)}" target="_blank">Prova nel browser</a></p>
 <a class="btn" href="/a/${esc(a.token)}">Apri</a>
 <form method="post" action="/admin" style="display:inline" onsubmit="return confirm('Eliminare ${esc(a.nome).replace(/'/g, '')}?')"><input type="hidden" name="elimina" value="${esc(a.id)}"> <button class="sec">Elimina</button></form></section>`).join('');
   return pagina('Amministratore', `
