@@ -43,3 +43,4 @@ export const ambienteDi = (a) => AMBIENTI[a?.ambiente] || AMBIENTI.normale;
 // Qualità di comprensione: "alta" usa il modello completo (capisce meglio nomi e parole difficili, costa di più).
 export const MODELLO_ALTA = 'gpt-realtime';
 export const modelloDi = (a, predefinito) => (a?.qualita === 'alta' ? MODELLO_ALTA : predefinito);
+export const MODELLO_ECONOMICO = 'gpt-realtime-2.1-mini'; // quello di Railway (V1_MODELLO) se non cambiato
