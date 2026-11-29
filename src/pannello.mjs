@@ -16,6 +16,12 @@ const IC = {
   trash: '<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  msg: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  euro: '<path d="M4 10h12M4 14h9M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/>',
+  book: '<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
 };
 const ico = (n) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 
@@ -289,11 +295,184 @@ f.addEventListener('change',function(){document.getElementById('stato').textCont
 const paginaPubblica = (titolo, corpo) => pagina(titolo, `<article class="testo">${corpo}</article>`, { pubblica: true });
 const PIEDE = '<nav class="piede"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/termini">Termini di servizio</a></nav>';
 
-export const paginaHome = () => paginaPubblica('Agente di call', `
-<h1>Agente di call</h1>
-<section><p>Agente di call è un assistente telefonico virtuale per attività come studi medici, parrucchieri, ristoranti e officine. Risponde alle chiamate, comunica gli orari disponibili e registra gli appuntamenti direttamente nel Google Calendar dell'attività.</p>
-<p>Per usare il servizio, il titolare dell'attività riceve un link riservato dal quale configura orari, servizi e, se vuole, collega il proprio Google Calendar.</p>
-<p style="margin-top:20px"><a class="btn" href="/admin">Accesso amministratore</a></p></section>${PIEDE}`);
+export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico per la tua attività', `
+<style>
+.h-nav{display:flex;align-items:center;justify-content:space-between;height:64px;max-width:1120px;margin:0 auto;padding:0 16px}
+.h-nav .marchio{font-size:1.1rem}.h-nav nav{display:flex;align-items:center;gap:8px}
+.h-nav nav a:not(.btn){color:var(--ink);text-decoration:none;font-weight:600;padding:10px 12px;border-radius:var(--rc);transition:background-color .18s}
+@media(hover:hover){.h-nav nav a:not(.btn):hover{background:#e8ecf0}}
+@media(max-width:560px){.h-nav nav a.h-solo{display:none}}
+.h-w{max-width:1120px;margin:0 auto;padding:0 16px}
+.h-hero{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;min-height:calc(100dvh - 64px);padding:16px 0 56px}
+@media(max-width:920px){.h-hero{grid-template-columns:1fr;gap:32px;min-height:auto;padding:8px 0 48px}}
+.h-hero h1{font-size:clamp(2.2rem,5.2vw,3.5rem);line-height:1.08;letter-spacing:-.03em;font-weight:650;max-width:14ch}
+.h-hero .sub{font-size:1.1rem;max-width:34em;margin-top:16px}
+.h-hero .azioni{margin-top:28px}
+.h-demo{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);overflow:hidden}
+.h-tabs{display:flex;gap:6px;overflow-x:auto;padding:12px;background:#f7f9fa;scrollbar-width:none}
+.h-tabs::-webkit-scrollbar{display:none}
+.h-tab{flex:none;min-height:40px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--mu);font-weight:600;font-size:.92rem}
+@media(hover:hover){.h-tab:hover{background:#e8ecf0;color:var(--ink);border-color:transparent}}
+.h-tab[aria-selected=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
+.h-tag{display:flex;align-items:center;gap:8px;padding:12px 16px 0;color:var(--mu);font-size:.88rem}
+.h-tag .ico{width:16px;height:16px}
+.h-chat{height:340px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+@media(max-width:560px){.h-chat{height:320px}}
+.b{max-width:86%;padding:10px 14px;border-radius:16px;line-height:1.45;animation:entra .28s cubic-bezier(.22,1,.36,1)}
+.b.a{align-self:flex-start;background:var(--acs);color:#06382e;border-bottom-left-radius:4px}
+.b.c{align-self:flex-end;background:#eceff2;border-bottom-right-radius:4px}
+.b small{display:block;font-size:.76rem;font-weight:600;opacity:.75;margin-bottom:2px;letter-spacing:.04em;text-transform:uppercase}
+.pun{align-self:flex-start;display:flex;gap:4px;padding:12px 14px;background:var(--acs);border-radius:16px;border-bottom-left-radius:4px}
+.pun i{width:7px;height:7px;border-radius:50%;background:var(--ac);animation:pul 1s infinite ease-in-out}
+.pun i:nth-child(2){animation-delay:.15s}.pun i:nth-child(3){animation-delay:.3s}
+@keyframes pul{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@keyframes entra{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+.h-fine{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;min-height:76px;border-top:1px solid var(--ln)}
+.h-ev{display:flex;align-items:center;gap:10px;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s}
+.h-ev.on{opacity:1;transform:none}
+.h-ev .ico{width:22px;height:22px;color:var(--ac);flex:none}
+.h-ev b{display:block;line-height:1.25}.h-ev span{color:var(--mu);font-size:.9rem}
+.h-sec{padding:72px 0}
+.h-sec h2{font-size:clamp(1.6rem,3.2vw,2.2rem);line-height:1.15;letter-spacing:-.025em;font-weight:650;max-width:16ch}
+.h-split{display:grid;grid-template-columns:5fr 7fr;gap:56px;align-items:start}
+@media(max-width:820px){.h-split{grid-template-columns:1fr;gap:28px}.h-sec{padding:48px 0}}
+.h-split>div:first-child p{color:var(--mu);margin:14px 0 0;max-width:30em}
+.h-list{display:grid;gap:28px}
+.h-r{display:grid;grid-template-columns:44px 1fr;gap:16px;align-items:start}
+.h-r .ic{width:44px;height:44px;border-radius:var(--rc);background:var(--acs);color:var(--ach);display:grid;place-items:center}
+.h-r h3{margin:0;font-size:1.05rem;font-weight:650;line-height:1.3}.h-r p{margin:4px 0 0;color:var(--mu)}
+.h-passi{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:32px;counter-reset:p}
+@media(max-width:820px){.h-passi{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.h-passi{grid-template-columns:1fr}}
+.h-passi div{padding-top:16px;border-top:3px solid var(--ac)}
+.h-passi b{display:block;margin-bottom:4px}.h-passi span{color:var(--mu);font-size:.95rem}
+.h-cta{background:var(--ac);color:#fff;border-radius:var(--r);padding:40px 28px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.h-cta h2{color:#fff;max-width:22ch;font-size:clamp(1.4rem,3vw,1.9rem)}
+.h-cta .btn{background:#fff;color:var(--ach);border-color:#fff}
+@media(hover:hover){.h-cta .btn:hover{background:#e2f1ed;border-color:#e2f1ed}}
+.h-g{color:var(--mu);max-width:46em;margin:0 0 0;font-size:.95rem}
+.h-foot{border-top:1px solid var(--ln);padding:28px 0 40px;margin-top:56px}
+.h-foot .piede{margin:0 auto;max-width:1120px;padding:0 16px}
+</style>
+<header class="h-nav"><span class="marchio">Agente di call</span><nav><a class="h-solo" href="#come">Come funziona</a><a class="btn sec pic" href="/admin">Accesso amministratore</a></nav></header>
+<main>
+<section class="h-w h-hero">
+<div><h1>Chi chiama trova sempre risposta.</h1>
+<p class="sub">Un assistente vocale risponde al telefono della tua attività, prende gli appuntamenti nel tuo Google Calendar e risponde alle domande dei clienti.</p>
+<div class="azioni"><a class="btn" href="mailto:stramantonio@gmail.com?subject=Vorrei%20provare%20Agente%20di%20call">Richiedi una prova</a><a class="btn sec" href="#demo">Guarda una chiamata</a></div></div>
+<div class="h-demo" id="demo" aria-label="Esempio di conversazione">
+<div class="h-tabs" id="h-tabs" role="tablist" aria-label="Tipo di attività"></div>
+<div class="h-tag">${ico('mic')}<span>Conversazione di esempio con <b id="h-nome"></b></span></div>
+<div class="h-chat" id="h-chat" aria-live="polite"></div>
+<div class="h-fine"><div class="h-ev" id="h-ev">${ico('calendar')}<div><b></b><span></span></div></div><button type="button" class="sec pic" id="h-rip">Rivedi</button></div>
+</div>
+</section>
+
+<section class="h-w h-sec" id="funzioni"><div class="h-split">
+<div><h2>Tutto quello che serve a un&#39;attività</h2><p>Lo configuri da solo da un link riservato: orari, servizi, prezzi e domande da fare. Nessun programma da installare.</p></div>
+<div class="h-list">
+<div class="h-r"><span class="ic">${ico('calendar')}</span><div><h3>Appuntamenti nel tuo Google Calendar</h3><p>Controlla i tuoi impegni, propone solo orari liberi e scrive l&#39;appuntamento senza doppie prenotazioni.</p></div></div>
+<div class="h-r"><span class="ic">${ico('help')}</span><div><h3>Fa le domande che vuoi tu</h3><p>Allergie, targa dell&#39;auto, livello di chi vuole imparare: fino a 20 domande, obbligatorie o facoltative.</p></div></div>
+<div class="h-r"><span class="ic">${ico('euro')}</span><div><h3>Dice i prezzi che hai scelto</h3><p>Comunica il prezzo solo dei servizi per cui lo hai inserito. Per gli altri non inventa nulla.</p></div></div>
+<div class="h-r"><span class="ic">${ico('book')}</span><div><h3>Può anche insegnare</h3><p>Scrivi cosa deve spiegare e lui procede a piccoli passi, con domande e correzioni adatte a chi ascolta.</p></div></div>
+<div class="h-r"><span class="ic">${ico('shield')}</span><div><h3>Trasparente con chi chiama</h3><p>Dice subito di essere un assistente virtuale, e parla in italiano in modo naturale e senza fretta.</p></div></div>
+</div></div></section>
+
+<section class="h-w h-sec" id="come" style="padding-top:0"><h2 style="max-width:20ch">Si parte in pochi minuti</h2>
+<div class="h-passi">
+<div><b>Ricevi il tuo link</b><span>Riservato alla tua attività.</span></div>
+<div><b>Inserisci i dati</b><span>Orari, servizi, prezzi e informazioni utili.</span></div>
+<div><b>Collega il calendario</b><span>Con il tuo account Google, quando vuoi.</span></div>
+<div><b>Prova la chiamata</b><span>Parli con l&#39;assistente dal browser prima di attivarlo.</span></div>
+</div></section>
+
+<section class="h-w" style="padding-bottom:8px"><div class="h-cta"><h2>Vuoi provarlo sulla tua attività?</h2><a class="btn" href="mailto:stramantonio@gmail.com?subject=Vorrei%20provare%20Agente%20di%20call">Richiedi una prova</a></div>
+<p class="h-g" style="margin-top:28px">Se colleghi il tuo Google Calendar, il servizio legge i tuoi impegni solo per proporre orari liberi e crea gli eventi degli appuntamenti. Non vende né condivide questi dati. Dettagli nell&#39;<a href="/privacy">informativa sulla privacy</a>.</p></section>
+</main>
+<footer class="h-foot">${PIEDE}</footer>
+<script>
+(function(){
+var D={
+parrucchiere:{etichetta:'Parrucchiere',nome:'Salone di esempio',r:[
+['a','Salone di esempio, buongiorno! Sono Giulia, l\\'assistente virtuale. Come posso aiutarla?'],
+['c','Vorrei tagliare i capelli giovedì.'],
+['a','Perfetto. Giovedì ho libero alle dieci e mezza o alle tre. Quale preferisce?'],
+['c','Alle dieci e mezza.'],
+['a','Ottimo. A che nome?'],
+['c','Marta.'],
+['a','Segnato, Marta: taglio giovedì alle dieci e mezza. Serve altro?']],
+ev:['Taglio - Marta','Giovedì alle 10:30']},
+medico:{etichetta:'Studio medico',nome:'Studio di esempio',r:[
+['a','Studio di esempio, buongiorno! Sono Giulia, l\\'assistente virtuale. Come posso aiutarla?'],
+['c','Devo prenotare una visita di controllo.'],
+['a','Certo. Ho posto martedì alle nove e venti o mercoledì alle undici. Cosa preferisce?'],
+['c','Martedì.'],
+['a','Va bene. A che nome la segno?'],
+['c','Luca.'],
+['a','Fatto, Luca: visita di controllo martedì alle nove e venti. Le serve altro?']],
+ev:['Visita di controllo - Luca','Martedì alle 9:20']},
+ristorante:{etichetta:'Ristorante',nome:'Locale di esempio',r:[
+['a','Locale di esempio, buonasera! Sono Giulia, l\\'assistente virtuale. Come posso aiutarla?'],
+['c','Un tavolo per quattro sabato sera.'],
+['a','Sabato ho posto alle otto o alle otto e mezza. Quale preferisce?'],
+['c','Alle otto.'],
+['a','Perfetto. Ci sono allergie o esigenze particolari?'],
+['c','Una persona non può mangiare glutine.'],
+['a','Annotato. A che nome prenoto?'],
+['c','Rossi.'],
+['a','Tavolo per quattro a nome Rossi, sabato alle otto. Vi aspettiamo!']],
+ev:['Tavolo per 4 - Rossi','Sabato alle 20:00, senza glutine']},
+officina:{etichetta:'Officina',nome:'Officina di esempio',r:[
+['a','Officina di esempio, buongiorno! Sono Giulia, l\\'assistente virtuale. Come posso aiutarla?'],
+['c','Devo fare il tagliando.'],
+['a','Va bene. Che auto ha?'],
+['c','Una Panda del 2018.'],
+['a','Giovedì mattina ho posto alle otto e mezza. Le va bene?'],
+['c','Sì, perfetto.'],
+['a','A che nome la segno?'],
+['c','Giorgio.'],
+['a','Fatto, Giorgio: tagliando della Panda giovedì alle otto e mezza.']],
+ev:['Tagliando - Panda 2018','Giovedì alle 8:30']},
+formazione:{etichetta:'Formazione',nome:'Scuola di esempio',r:[
+['a','Scuola di chitarra, buonasera! Sono Giulia, l\\'assistente virtuale. Cosa le piacerebbe imparare?'],
+['c','I primi accordi.'],
+['a','Bene. Ha già una chitarra in mano?'],
+['c','Sì, ce l\\'ho qui.'],
+['a','Iniziamo da Mi minore, è facile. Metta medio e anulare sul secondo tasto, quinta e quarta corda. Poi suoni tutte le corde.'],
+['c','Fatto, suona un po\\' strano.'],
+['a','Può darsi che una corda sia schiacciata. Alzi un po\\' le dita e riprovi: come suona adesso?']],
+ev:['Lezione a piccoli passi','Con domande e correzioni']}
+};
+var ordine=['parrucchiere','medico','ristorante','officina','formazione'];
+var tabs=document.getElementById('h-tabs'),chat=document.getElementById('h-chat'),ev=document.getElementById('h-ev'),nome=document.getElementById('h-nome'),rip=document.getElementById('h-rip');
+var corrente=ordine[0],gettone=0,ridotto=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ordine.forEach(function(k){var b=document.createElement('button');b.type='button';b.className='h-tab';b.setAttribute('role','tab');b.textContent=D[k].etichetta;b.dataset.k=k;b.onclick=function(){vai(k)};tabs.appendChild(b)});
+function bolla(t,x){var d=document.createElement('div');d.className='b '+t;var s=document.createElement('small');s.textContent=t==='a'?'Assistente':'Cliente';d.appendChild(s);d.appendChild(document.createTextNode(x));chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
+function punti(){var d=document.createElement('div');d.className='pun';d.innerHTML='<i></i><i></i><i></i>';chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
+function attendi(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function vai(k){
+ corrente=k;var mio=++gettone;
+ [].forEach.call(tabs.children,function(b){b.setAttribute('aria-selected',b.dataset.k===k?'true':'false')});
+ chat.innerHTML='';ev.classList.remove('on');nome.textContent=D[k].nome;
+ var r=D[k].r;
+ for(var i=0;i<r.length;i++){
+  if(mio!==gettone)return;
+  if(ridotto){bolla(r[i][0],r[i][1]);continue}
+  var p=null;
+  if(r[i][0]==='a'){p=punti();await attendi(700)}else{await attendi(900)}
+  if(mio!==gettone)return;
+  if(p)p.remove();
+  bolla(r[i][0],r[i][1]);
+ }
+ if(mio!==gettone)return;
+ await attendi(ridotto?0:500);
+ if(mio!==gettone)return;
+ ev.querySelector('b').textContent=D[k].ev[0];ev.querySelector('span').textContent=D[k].ev[1];ev.classList.add('on');
+}
+rip.onclick=function(){vai(corrente)};
+vai(corrente);
+})();
+</script>`, { pubblica: true });
 
 export const paginaPrivacy = () => paginaPubblica('Informativa sulla privacy', `
 <h1>Informativa sulla privacy</h1>
