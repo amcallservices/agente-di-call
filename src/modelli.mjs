@@ -7,6 +7,7 @@ const orari = (feriali, sabato = [], domenica = []) => ({ 0: domenica, 1: ferial
 export const TIPI = {
   personalizzato: {
     etichetta: 'Personalizzato (conversazione, formazione, altro)',
+    suggerimenti: ['Che livello ha?', 'Cosa vuole imparare?', 'Ha già esperienza?', 'Quanto tempo ha a disposizione?'],
     parola: 'appuntamento',
     capacita: 1,
     passo: 15,
@@ -16,6 +17,7 @@ export const TIPI = {
   },
   generico: {
     etichetta: 'Attività generica',
+    suggerimenti: ['Come ha conosciuto la nostra attività?', 'Ha richieste particolari?', 'È la prima volta che viene da noi?'],
     esempioPrezzo: '40',
     parola: 'appuntamento',
     capacita: 1,
@@ -26,6 +28,7 @@ export const TIPI = {
   },
   medico: {
     etichetta: 'Studio medico / dentistico',
+    suggerimenti: ['È la prima volta che viene nel nostro studio?', 'Preferisce la mattina o il pomeriggio?', 'Ha un recapito email per le comunicazioni?'],
     esempioPrezzo: '80',
     parola: 'visita',
     capacita: 1,
@@ -39,6 +42,7 @@ export const TIPI = {
   },
   parrucchiere: {
     etichetta: 'Parrucchiere / barbiere / estetista',
+    suggerimenti: ['Ha una preferenza per l\'operatore?', 'È la prima volta che viene da noi?', 'Desidera un trattamento particolare?'],
     esempioPrezzo: '25',
     parola: 'appuntamento',
     capacita: 2,
@@ -50,6 +54,7 @@ export const TIPI = {
   },
   ristorante: {
     etichetta: 'Ristorante / locale',
+    suggerimenti: ['Ci sono allergie o intolleranze?', 'Preferisce un tavolo interno o esterno?', 'Serve un seggiolone?', 'È una ricorrenza speciale?'],
     esempioPrezzo: '35',
     unitaPrezzo: ' a persona',
     parola: 'prenotazione',
@@ -63,6 +68,7 @@ export const TIPI = {
   },
   officina: {
     etichetta: 'Officina / carrozzeria',
+    suggerimenti: ['Che marca, modello e anno ha l\'auto?', 'Qual è la targa?', 'Cosa non funziona o cosa va fatto?', 'Serve un\'auto sostitutiva?'],
     esempioPrezzo: 'da 120',
     parola: 'appuntamento',
     capacita: 2,

@@ -109,6 +109,26 @@ details.nuova[open]>summary{margin-bottom:12px}
 .testo{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);padding:24px;max-width:720px;margin:0 auto}
 .testo h1{margin-bottom:.6em}.testo h2{margin:1.4em 0 .4em}.testo p{margin:.5em 0}
 .piede{display:flex;gap:18px;flex-wrap:wrap;margin:20px auto 0;max-width:720px;font-size:.92rem}
+.vai{position:sticky;top:0;z-index:4;display:flex;gap:6px;overflow-x:auto;margin:0 -16px 16px;padding:8px 16px;background:rgba(243,245,247,.94);scrollbar-width:none}
+.vai::-webkit-scrollbar{display:none}
+.vai a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;color:var(--mu);font-weight:600;font-size:.92rem;text-decoration:none;border:1px solid transparent;transition:background-color .18s,color .18s}
+@media(hover:hover){.vai a:hover{background:#e3e8ec;color:var(--ink)}}
+.vai a.on{background:var(--ac);color:#fff}
+.card{scroll-margin-top:64px}
+.sug{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.sug button{min-height:36px;padding:0 12px;font-size:.9rem;font-weight:500;background:#fff;color:var(--ink);border-color:#c3cad3}
+@media(hover:hover){.sug button:hover{background:var(--acs);border-color:var(--ac);color:var(--ach)}}
+.sug .aiuto{width:100%;margin:0}
+.riep{display:flex;flex-wrap:wrap;gap:8px 20px;margin:14px 0 0;color:var(--mu)}
+.riep b{color:var(--ink)}
+.cerca{margin:0 0 16px}
+.altro{position:relative;margin-left:auto}
+.altro summary{list-style:none;min-height:44px;padding:0 12px;border-radius:var(--rc);color:var(--mu);font-weight:600;cursor:pointer;display:inline-flex;align-items:center}
+.altro summary::-webkit-details-marker{display:none}
+@media(hover:hover){.altro summary:hover{background:#eceff2;color:var(--ink)}}
+.altro form{margin:6px 0 0}
+.avviso{margin-top:12px;padding:10px 12px;border-radius:var(--rc);background:var(--wrs);color:var(--wr);font-size:.92rem;font-weight:600}
+details.guida>summary{padding:0;color:var(--ink);font-size:1.1rem;font-weight:650}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
 
@@ -128,21 +148,31 @@ ${errore ? `<div class="msg er" role="alert">${esc(errore)}. Riprova.</div>` : '
 const COPIA_JS = `<script>document.addEventListener('click',function(e){var b=e.target.closest('[data-copia]');if(!b)return;var t=b.getAttribute('data-copia'),o=b.textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent='Copiato';setTimeout(function(){b.textContent=o},1600)},function(){prompt('Copia questo testo:',t)})});</script>`;
 
 export function paginaAdmin(aziende, messaggio = '') {
+  const cifre = (n) => String(n || '').replace(/\D/g, '');
+  const conta = {};
+  for (const a of aziende) if (cifre(a.numero)) conta[cifre(a.numero)] = (conta[cifre(a.numero)] || []).concat(a.nome);
+  const pronta = (a) => Boolean(a.numero) && collegato(a) && (a.tipo === 'personalizzato' ? String(a.compito || '').trim() : String(a.info || '').trim());
+  const pronte = aziende.filter(pronta).length;
   const schede = aziende.map((a) => {
     const cal = collegato(a);
+    const ok = pronta(a);
     const link = `${CONFIG.urlPubblico}/a/${a.token}`;
-    return `<article class="card att"><header style="margin:0"><h2>${esc(a.nome)}</h2><p class="sub">${esc(TIPI[a.tipo]?.etichetta || a.tipo)}</p></header>
+    const doppio = cifre(a.numero) && conta[cifre(a.numero)].length > 1 ? conta[cifre(a.numero)].filter((n) => n !== a.nome) : [];
+    const manca = [!a.numero && 'numero di telefono', !cal && 'Google Calendar', !(a.tipo === 'personalizzato' ? String(a.compito || '').trim() : String(a.info || '').trim()) && (a.tipo === 'personalizzato' ? 'compito dell\'assistente' : 'informazioni utili')].filter(Boolean);
+    return `<article class="card att" data-nome="${esc(a.nome.toLowerCase())}"><header style="margin:0;display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><h2>${esc(a.nome)}</h2><p class="sub">${esc(TIPI[a.tipo]?.etichetta || a.tipo)}</p></div><span class="chip ${ok ? 'ok' : 'wr'}">${ok ? ico('check') + 'Pronta' : 'Da completare'}</span></header>
 <div class="riga"><span class="chip ${a.numero ? 'ok' : 'wr'}">${ico('phone')}${a.numero ? esc(a.numero) : 'Numero da collegare'}</span>
 <span class="chip ${cal ? 'ok' : 'wr'}">${ico('calendar')}${cal ? 'Calendario collegato' : 'Calendario da collegare'}</span></div>
+${manca.length ? `<p class="sub" style="margin-top:10px">Manca: ${esc(manca.join(', '))}.</p>` : ''}
+${doppio.length ? `<div class="avviso" role="alert">Questo numero è usato anche da: ${esc(doppio.join(', '))}. Le chiamate possono finire all'attività sbagliata: lascia il numero a una sola.</div>` : ''}
 <div class="azioni"><a class="btn" href="/a/${esc(a.token)}">Apri scheda</a>
 <a class="btn sec" href="${esc(CONFIG.urlVoce)}/test/${esc(a.token)}" target="_blank" rel="noopener">${ico('mic')}Prova nel browser</a>
-<button type="button" class="sec" data-copia="${esc(link)}">Copia link cliente</button>
-<form method="post" action="/admin" onsubmit="return confirm('Eliminare ${esc(a.nome).replace(/'/g, '')}? Non si può annullare.')"><input type="hidden" name="elimina" value="${esc(a.id)}"><button class="peri" aria-label="Elimina ${esc(a.nome)}">${ico('trash')}Elimina</button></form></div></article>`;
+<button type="button" class="sec" data-copia="${esc(link)}">${ico('link')}Copia link cliente</button>
+<details class="altro"><summary aria-label="Altre azioni per ${esc(a.nome)}">Altro</summary><form method="post" action="/admin" onsubmit="return confirm('Eliminare ${esc(a.nome).replace(/'/g, '')}? Non si può annullare.')"><input type="hidden" name="elimina" value="${esc(a.id)}"><button class="peri">${ico('trash')}Elimina attività</button></form></details></div></article>`;
   }).join('');
   const webhook = `${CONFIG.urlVoce}/twilio/${CONFIG.segreto}/voce`;
   return pagina('Attività', `<div class="app">
-<div class="top"><span class="marchio">Agente di call</span></div>
-<div style="margin:0 0 20px"><h1>Le tue attività</h1><p class="sub">Ogni attività ha un numero di telefono, un assistente e un calendario.</p></div>
+<div class="top"><span class="marchio">Agente di call</span><a class="btn sec pic" href="/">Vai al sito</a></div>
+<div style="margin:0 0 20px"><h1>Le tue attività</h1><p class="sub">${aziende.length ? `${aziende.length} ${aziende.length === 1 ? 'attività' : 'attività'}, ${pronte} ${pronte === 1 ? 'pronta' : 'pronte'} a ricevere chiamate.` : 'Ogni attività ha un numero di telefono, un assistente e un calendario.'}</p></div>
 ${messaggioHtml(messaggio)}
 <details class="nuova"${aziende.length ? '' : ' open'}><summary>${ico('plus')}Nuova attività</summary>
 <form method="post" action="/admin" class="card" style="margin-top:12px"><header><h2>Dati di base</h2><p>Il resto lo compila il cliente dal suo link.</p></header>
@@ -150,10 +180,12 @@ ${messaggioHtml(messaggio)}
 <label for="t">Tipo di attività</label><select id="t" name="tipo">${Object.entries(TIPI).map(([k, t]) => `<option value="${k}">${esc(t.etichetta)}</option>`).join('')}</select>
 <label for="nu">Numero di telefono</label><span class="aiuto">Il numero Twilio a cui rispondono le chiamate, con prefisso (+39…). Si può aggiungere dopo.</span><input id="nu" name="numero" inputmode="tel" placeholder="+39 02 1234567">
 <div class="azioni"><button name="crea" value="1">Crea attività</button></div></form></details>
-<div class="lista">${schede || '<div class="card vuoto">Non hai ancora nessuna attività. Creane una qui sopra per iniziare.</div>'}</div>
-<section class="card guida" style="margin-top:16px"><header><h2>Collegare un numero Twilio</h2><p>Si fa una sola volta per numero.</p></header>
+${aziende.length > 3 ? '<input class="cerca" id="cerca" type="search" placeholder="Cerca un\'attività" aria-label="Cerca un\'attività">' : ''}
+<div class="lista" id="lista">${schede || '<div class="card vuoto">Non hai ancora nessuna attività. Creane una qui sopra per iniziare.</div>'}</div>
+<details class="card guida" style="margin-top:16px"><summary>Collegare un numero Twilio</summary>
 <ol><li>In Twilio apri il numero, sezione <b>Voice configuration</b>.</li><li>Alla voce <b>A call comes in</b> scegli <b>Webhook</b>, metodo <b>POST</b>.</li><li>Incolla questo indirizzo e salva.</li></ol>
-<div class="cod"><code>${esc(webhook)}</code><button type="button" class="sec" data-copia="${esc(webhook)}">Copia</button></div></section></div>${COPIA_JS}`);
+<div class="cod"><code>${esc(webhook)}</code><button type="button" class="sec" data-copia="${esc(webhook)}">Copia</button></div></details></div>${COPIA_JS}
+<script>var c=document.getElementById('cerca');if(c)c.addEventListener('input',function(){var q=c.value.trim().toLowerCase();document.querySelectorAll('#lista .att').forEach(function(e){e.style.display=e.dataset.nome.indexOf(q)>=0?'':'none'})})</script>`);
 }
 
 const NOMI_GIORNI = [['1', 'Lunedì'], ['2', 'Martedì'], ['3', 'Mercoledì'], ['4', 'Giovedì'], ['5', 'Venerdì'], ['6', 'Sabato'], ['0', 'Domenica']];
@@ -184,10 +216,11 @@ export function paginaAzienda(a, { admin = false, messaggio = '' } = {}) {
 
   return pagina(a.nome, `<div class="app">
 <div class="top"><span class="marchio">Agente di call</span>${admin ? `<a class="btn sec pic" href="/admin">${ico('back')}Tutte le attività</a>` : ''}</div>
-<div style="margin:0 0 20px"><h1>${esc(a.nome)}</h1><p class="sub">${esc(TIPI[a.tipo]?.etichetta || '')}</p></div>
+<div style="margin:0 0 12px"><h1>${esc(a.nome)}</h1><p class="sub">${esc(TIPI[a.tipo]?.etichetta || '')}</p></div>
+<nav class="vai" id="vai" aria-label="Sezioni della scheda"><a href="#sez-inizio">Inizio</a><a href="#attivita">Attività</a><a class="sez-pren" href="#sez-servizi">Servizi</a><a href="#sez-domande">Domande</a><a class="sez-pren" href="#sez-orari">Orari</a><a href="#sez-assistente">Assistente</a><a href="#calendario">Calendario</a></nav>
 ${messaggioHtml(messaggio)}
 
-<section class="card"><header><h2>${fatti === passi.length ? 'Tutto pronto' : 'Per iniziare'}</h2><p>${fatti} di ${passi.length} passaggi completati</p><div class="barra"><i style="width:${Math.round((fatti / passi.length) * 100)}%"></i></div></header><ul class="passi">${lisPassi}</ul></section>
+<section class="card" id="sez-inizio"><header><h2>${fatti === passi.length ? 'Tutto pronto' : 'Per iniziare'}</h2><p>${fatti} di ${passi.length} passaggi completati</p><div class="barra"><i style="width:${Math.round((fatti / passi.length) * 100)}%"></i></div></header><ul class="passi">${lisPassi}</ul></section>
 
 <section class="card"><header><h2>Prova l'assistente</h2><p>Parla con lui come farebbe un cliente, prima di dare il numero a tutti.</p></header>
 ${a.numero ? `<div class="sub">Numero dell'assistente</div><div class="numero">${esc(a.numero)}</div>` : ''}
@@ -200,6 +233,7 @@ ${a.numero ? `<div class="sub">Numero dell'assistente</div><div class="numero">$
 <label for="tipo">Tipo di attività</label><span class="aiuto">Cambia lo stile della conversazione e le regole (per esempio le urgenze mediche). "Personalizzato" serve per un assistente che parla o insegna ciò che scrivi tu.</span><select id="tipo" name="tipo">${lista(a.tipo)}</select>
 ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="numero" value="${esc(a.numero)}" placeholder="+39…" inputmode="tel">` : ''}
 <label for="info">Informazioni utili</label><span class="aiuto">Indirizzo, come arrivare, parcheggio, prezzi, regole, domande frequenti. L'assistente risponde solo con quello che scrivi qui.</span>
+<div class="sug" id="sugInfo" style="margin:0 0 10px"><span class="aiuto">Tocca per aggiungere una voce:</span></div>
 <textarea id="info" name="info" placeholder="Es. Siamo in via Roma 10, parcheggio gratuito dietro l'edificio. Accettiamo carte e contanti.">${esc(a.info)}</textarea></section>
 
 <section class="card sez-compito" id="compito"><header><h2>Cosa deve fare l'assistente</h2><p>Scrivi con parole tue cosa deve dire, spiegare o insegnare a chi chiama. Più sei preciso, meglio risponde.</p></header>
@@ -209,7 +243,7 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 <input type="hidden" name="prenotazioni" value="0"><label class="interr" style="margin-top:14px"><input type="checkbox" id="pren" name="prenotazioni" value="1"${a.prenotazioni === true ? ' checked' : ''}><span class="sw"></span>Può anche prendere appuntamenti</label>
 <span class="aiuto">Se lo attivi compaiono servizi, orari e domande ai clienti.</span></section>
 
-<section class="card sez-pren"><header><h2>Cosa offri</h2><p>I servizi che i clienti possono prenotare, con durata e prezzo. Il prezzo è facoltativo: se lo lasci vuoto l'assistente non lo dice.</p></header>
+<section class="card sez-pren" id="sez-servizi"><header><h2>Cosa offri</h2><p>I servizi che i clienti possono prenotare, con durata e prezzo. Il prezzo è facoltativo: se lo lasci vuoto l'assistente non lo dice.</p></header>
 <div id="servizi"></div><noscript><textarea name="servizi">${esc(servizi)}</textarea></noscript>
 <button type="button" class="sec" id="aggServizio">${ico('plus')}Aggiungi servizio</button>
 <details class="avanzate"><summary>Impostazioni avanzate</summary>
@@ -219,13 +253,14 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 <label for="fuso">Fuso orario</label><input id="fuso" name="fuso" value="${esc(a.fuso)}">
 <div class="azioni"><button class="sec" name="applicaModello" value="1" onclick="return confirm('Sostituire servizi e orari con quelli di partenza del tipo scelto?')">Ripristina servizi e orari standard</button></div></details></section>
 
-<section class="card"><header><h2>Domande ai clienti</h2><p>Cosa deve chiedere l'assistente, per esempio "Ha allergie?" o "Che targa ha l'auto?". Con le prenotazioni le risposte finiscono nell'evento del calendario. Nella formazione le fa all'inizio ("Che livello ha?", "Cosa vuole imparare?") e le usa per adattare le spiegazioni. Fino a 20. Se non ne scrivi, non fa domande aggiuntive.</p></header>
+<section class="card" id="sez-domande"><header><h2>Domande ai clienti</h2><p>Cosa deve chiedere l'assistente, per esempio "Ha allergie?" o "Che targa ha l'auto?". Con le prenotazioni le risposte finiscono nell'evento del calendario. Nella formazione le fa all'inizio ("Che livello ha?", "Cosa vuole imparare?") e le usa per adattare le spiegazioni. Fino a 20. Se non ne scrivi, non fa domande aggiuntive.</p></header>
 <div id="domande"></div><noscript><textarea name="domande">${esc(domande)}</textarea></noscript>
-<button type="button" class="sec" id="aggDomanda">${ico('plus')}Aggiungi domanda</button> <span class="aiuto" id="contaDomande" style="display:inline"></span></section>
+<button type="button" class="sec" id="aggDomanda">${ico('plus')}Aggiungi domanda</button> <span class="aiuto" id="contaDomande" style="display:inline"></span>
+<div class="sug" id="sugDomande"><span class="aiuto">Idee per questo tipo di attività, tocca per aggiungere:</span></div></section>
 
-<section class="card sez-pren"><header><h2>Quando sei aperto</h2><p>L'assistente propone appuntamenti solo in questi orari.</p></header>${giorni}</section>
+<section class="card sez-pren" id="sez-orari"><header><h2>Quando sei aperto</h2><p>L'assistente propone appuntamenti solo in questi orari.</p></header><div class="azioni" style="margin:0 0 4px"><button type="button" class="sec pic" id="copiaLun">Copia il lunedì su martedì-venerdì</button></div>${giorni}</section>
 
-<section class="card"><header><h2>L'assistente</h2><p>Come si presenta e come suona.</p></header>
+<section class="card" id="sez-assistente"><header><h2>L'assistente</h2><p>Come si presenta e come suona.</p></header>
 <div class="due"><div><label for="ass">Nome</label><input id="ass" name="assistente" value="${esc(a.assistente)}"></div>
 <div><label for="gen">Genere</label><select id="gen" name="genere"><option value="f"${a.genere === 'f' ? ' selected' : ''}>Donna</option><option value="m"${a.genere === 'm' ? ' selected' : ''}>Uomo</option></select></div></div>
 <label for="voce">Voce</label><select id="voce" name="voce">${voci}</select>
@@ -271,7 +306,7 @@ document.querySelectorAll('.giorno').forEach(function(g){
  corpo.appendChild(chiuso);corpo.appendChild(fasce);corpo.appendChild(agg);
  v.forEach(function(x){var p=x.split('-');fascia(fasce,p[0],p[1])});
  function mostra(){var o=cb.checked;chiuso.style.display=o?'none':'flex';fasce.style.display=o?'grid':'none';agg.style.display=o?'inline-flex':'none';if(o&&!fasce.children.length)fascia(fasce,'09:00','13:00')}
- cb.onchange=mostra;mostra();g.leggi=function(){h.value=cb.checked?[].map.call(fasce.children,function(e){return e.children[0].value+'-'+e.children[2].value}).join(', '):''}});
+ cb.onchange=mostra;mostra();g.cb=cb;g.fasce=fasce;g.mostra=mostra;g.leggi=function(){h.value=cb.checked?[].map.call(fasce.children,function(e){return e.children[0].value+'-'+e.children[2].value}).join(', '):''}});
 f.addEventListener('submit',function(){
  td.value=[].map.call(dom.children,function(r){var t=r.children[0].value.replace(/\\|/g,'/').trim();return t?t+' | '+r.children[1].value:''}).filter(Boolean).join('\\n');
  ts.value=[].map.call(box.children,function(r){var n=r.children[0].value.replace(/\\|/g,'/').trim(),d=r.children[1].value,pr=r.children[2].value.replace(/\\|/g,'/').trim();return n&&d?n+' | '+d+' | '+pr:''}).filter(Boolean).join('\\n');
@@ -281,6 +316,23 @@ function tipoVista(){var pers=document.getElementById('tipo').value==='personali
  document.querySelectorAll('.sez-compito').forEach(function(e){e.style.display=pers?'':'none'});
  document.querySelectorAll('.sez-pren').forEach(function(e){e.style.display=(!pers||pren)?'':'none'})}
 document.getElementById('tipo').addEventListener('change',tipoVista);document.getElementById('pren').addEventListener('change',tipoVista);tipoVista();
+// Copia gli orari del lunedì sugli altri giorni feriali
+document.getElementById('copiaLun').onclick=function(){var gs=[].slice.call(document.querySelectorAll('.giorno'));var lun=gs.filter(function(g){return g.dataset.g==='1'})[0];
+ var on=lun.cb.checked,v=[].map.call(lun.fasce.children,function(e){return [e.children[0].value,e.children[2].value]});
+ gs.forEach(function(g){if(['2','3','4','5'].indexOf(g.dataset.g)<0)return;g.cb.checked=on;g.fasce.innerHTML='';v.forEach(function(x){fascia(g.fasce,x[0],x[1])});g.mostra()});
+ f.dispatchEvent(new Event('change'))};
+// Suggerimenti
+var sd=document.getElementById('sugDomande');${JSON.stringify(TIPI[a.tipo]?.suggerimenti || [])}.forEach(function(t){var b=document.createElement('button');b.type='button';b.className='sec';b.textContent=t;b.onclick=function(){if(dom.children.length>=20)return;domanda(t,false);f.dispatchEvent(new Event('change'))};sd.appendChild(b)});
+var si=document.getElementById('sugInfo');['Indirizzo','Come arrivare','Parcheggio','Pagamenti accettati','Disdette e ritardi','Domande frequenti'].forEach(function(t){var b=document.createElement('button');b.type='button';b.className='sec';b.textContent=t;b.onclick=function(){var x=document.getElementById('info');x.value=(x.value?x.value.replace(/\\s*$/,'')+'\\n':'')+t+': ';x.focus();x.setSelectionRange(x.value.length,x.value.length);f.dispatchEvent(new Event('input'))};si.appendChild(b)});
+// Voce attiva nel menu delle sezioni
+var voci=[].slice.call(document.querySelectorAll('#vai a'));
+if('IntersectionObserver' in window){var ob=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){voci.forEach(function(v){v.classList.toggle('on',v.getAttribute('href')==='#'+e.target.id)})}})},{rootMargin:'-30% 0px -60% 0px'});
+ voci.forEach(function(v){var t=document.querySelector(v.getAttribute('href'));if(t)ob.observe(t)})}
+// Avviso se esci con modifiche non salvate, e feedback al salvataggio
+var sporco=false,invio=false;
+f.addEventListener('change',function(){sporco=true});f.addEventListener('input',function(){sporco=true});
+f.addEventListener('submit',function(){invio=true;var b=f.querySelector('.salva button');if(b){b.textContent='Salvataggio…';setTimeout(function(){b.disabled=true},0)}});
+window.addEventListener('beforeunload',function(e){if(sporco&&!invio){e.preventDefault();e.returnValue=''}});
 // Anteprima saluto
 function ant(){var s=document.getElementById('sal').value.trim(),n=document.getElementById('nome').value.trim(),a=document.getElementById('ass').value.trim();
  document.getElementById('anteprima').textContent=s||(n+', buongiorno! Sono '+a+', l\\'assistente virtuale. Come posso aiutarla?')}
