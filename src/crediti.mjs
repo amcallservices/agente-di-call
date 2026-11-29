@@ -43,6 +43,10 @@ export function bloccoUso(a, direzione, qualita) {
   return '';
 }
 export const MOTIVI = { numero: 'Per usare l\'assistente serve il numero virtuale: attivalo dalla tua scheda.', attivazione: 'Il tuo numero è in attivazione: appena è pronto potrai usare l\'assistente.', crediti: 'Crediti insufficienti: acquista un pacchetto dalla tua scheda.' };
+// La prova dal browser non usa il numero: servono solo i crediti
+export function bloccoProva(a, direzione, qualita) {
+  return aCrediti(a) && saldo(a) < tariffa(direzione, qualita) ? 'crediti' : '';
+}
 // Può partire una chiamata? Serve il numero (se a registrazione) e almeno un minuto di credito
 export const puòChiamare = (a, direzione, qualita) => !bloccoUso(a, direzione, qualita);
 // Secondi massimi di una chiamata con il saldo che c'è (Infinity se illimitata)

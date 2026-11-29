@@ -499,3 +499,13 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(u.includes('id="sez-inizio"') && u.includes('tour-utente') && u.includes('id="numero-sez"'));
   console.log('ok interfaccia');
 }
+
+// Prova dal browser: bastano i crediti, il numero serve solo per le chiamate vere
+{
+  const { bloccoUso, bloccoProva } = await import('../src/crediti.mjs');
+  const a = { proprietario: 'u1', piano: 'crediti', crediti: 100, numero: '' };
+  assert.equal(bloccoProva(a, 'entrata', 'standard'), '');
+  assert.notEqual(bloccoUso(a, 'entrata', 'standard'), '');
+  assert.equal(bloccoProva({ ...a, crediti: 0 }, 'entrata', 'standard'), 'crediti');
+  console.log('ok prova senza numero');
+}

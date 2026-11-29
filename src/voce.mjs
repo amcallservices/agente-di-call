@@ -6,7 +6,7 @@ import { WebSocketServer } from 'ws';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { ChiamataTwilio } from './twilio-stream.mjs';
 import { gestisciV1, preriscalda } from './v1-realtime.mjs';
-import { puòChiamare, qualitaDa, bloccoUso, MOTIVI } from './crediti.mjs'; // (numero virtuale e crediti)
+import { puòChiamare, qualitaDa, bloccoProva, MOTIVI } from './crediti.mjs'; // (numero virtuale e crediti)
 import { modelloDi } from './volume.mjs';
 import { elenca, perNumero, perToken, conSupabase } from './db.mjs';
 import { paginaProvaBrowser } from './prova-browser.mjs';
@@ -128,7 +128,7 @@ const server = http.createServer(async (req, res) => {
       if (!azienda) return risposta(res, 404, 'text/plain; charset=utf-8', 'Pagina non trovata');
       if (req.method === 'GET' && !mt[2]) return risposta(res, 200, 'text/html; charset=utf-8', paginaProvaBrowser(azienda, mt[1]));
       if (req.method === 'POST' && mt[2]) {
-        { const blocco = bloccoUso(azienda, 'entrata', qualitaDa(modelloDi(azienda, CONFIG.v1.modello))); if (blocco) return risposta(res, 402, 'application/json', JSON.stringify({ errore: MOTIVI[blocco] || 'Servizio non disponibile: controlla numero e crediti nella tua scheda' })); }
+        { const blocco = bloccoProva(azienda, 'entrata', qualitaDa(modelloDi(azienda, CONFIG.v1.modello))); if (blocco) return risposta(res, 402, 'application/json', JSON.stringify({ errore: MOTIVI[blocco] || 'Servizio non disponibile: controlla numero e crediti nella tua scheda' })); }
         const callSid = 'CAweb' + randomBytes(8).toString('hex');
         await preriscalda(callSid, '+390000000000', azienda);
         const g = randomBytes(12).toString('hex');
