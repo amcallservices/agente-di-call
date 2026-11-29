@@ -73,6 +73,7 @@ export function gestisciV1(chiamata, azienda) {
   let ultimoItem = null;
   let inizioRispostaMs = null;
   let primoAudio = true;
+  const inviatoMs = new Map(); // millisecondi di audio mandati per ogni risposta: non si può tagliare oltre
   let clienteHaParlato = false; // finché non parla, nessuna chiusura è valida (nemmeno quella del modello)
   let tFineParlato = null;
   let chiudereDopo = false;
@@ -116,7 +117,7 @@ export function gestisciV1(chiamata, azienda) {
         clienteHaParlato = true;
         // il cliente parla sopra: smetti subito e taglia la risposta nel punto che ha sentito
         if (ultimoItem && inizioRispostaMs !== null && chiamata.sta_parlando) {
-          const sentitoMs = Math.max(0, chiamata.msTwilio - inizioRispostaMs);
+          const sentitoMs = Math.max(0, Math.min(Math.floor(inviatoMs.get(ultimoItem) ?? Infinity), chiamata.msTwilio - inizioRispostaMs));
           invia({ type: 'conversation.item.truncate', item_id: ultimoItem, content_index: 0, audio_end_ms: sentitoMs });
           chiamata.svuota();
           chiamata.log(`✂ interrotto dopo ${sentitoMs} ms`);
@@ -138,6 +139,7 @@ export function gestisciV1(chiamata, azienda) {
           if (tFineParlato) { turni.push(Date.now() - tFineParlato); tFineParlato = null; }
           primoAudio = false;
         }
+        inviatoMs.set(e.item_id, (inviatoMs.get(e.item_id) || 0) + (e.delta.length * 3) / 4 / 8); // μ-law 8 kHz: 8 byte per ms
         chiamata.inviaAudio(amplifica(e.delta, guadagnoDi(azienda)));
         chiamata.marca();
         break;
