@@ -50,12 +50,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Chiamata di prova: Twilio chiama un cellulare e, quando risponde, parla l'assistente.
-    // Serve TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN. Vale solo tra numeri già registrati su un'attività.
+    // Serve TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN. Il numero da cui parte deve essere registrato su un'attività.
     if (req.method === 'GET' && url.pathname === `/prova/${CONFIG.segreto}`) {
       const sid = process.env.TWILIO_ACCOUNT_SID, token = process.env.TWILIO_AUTH_TOKEN;
       if (!sid || !token) return risposta(res, 503, 'text/plain; charset=utf-8', 'Mancano TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN su Railway.');
       const a = url.searchParams.get('a') || '', da = url.searchParams.get('da') || '';
-      if (!(await perNumero(a)) || !(await perNumero(da))) return risposta(res, 400, 'text/plain; charset=utf-8', 'Usa ?a=<cellulare>&da=<numero Twilio>: entrambi devono essere numeri di attività registrate nel pannello.');
+      if (!/^\+\d{8,15}$/.test(a) || !(await perNumero(da))) return risposta(res, 400, 'text/plain; charset=utf-8', 'Usa ?a=<cellulare con +prefisso>&da=<numero Twilio registrato su un\'attività nel pannello>.');
       const corpo = new URLSearchParams({ To: a, From: da, Url: `${CONFIG.urlVoce}/twilio/${CONFIG.segreto}/voce`, Method: 'POST' });
       const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(`${sid}:${token}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' }, body: corpo });
       const j = await r.json().catch(() => ({}));
