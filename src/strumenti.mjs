@@ -28,6 +28,9 @@ export async function controllaDisponibilita(a, args) {
   return { ok: true, giorno: dataParlata(args.data), servizio: s.nome, orari_liberi: scegliSlot(slot, args.ora_preferita) };
 }
 
+const righeRisposte = (r) => (Array.isArray(r) ? r : []).slice(0, 20)
+  .map((x) => (x && x.domanda ? `${String(x.domanda).slice(0, 200)}: ${String(x.risposta ?? 'non ha risposto').slice(0, 300)}` : '')).filter(Boolean);
+
 export async function prenota(a, args, chiamata) {
   if (!dataValida(args.data)) return { ok: false, errore: 'data non valida: serve il formato AAAA-MM-GG' };
   const s = trovaServizio(a, args.servizio);
@@ -39,7 +42,7 @@ export async function prenota(a, args, chiamata) {
 
   const persone = args.persone ? ` (${args.persone} pers.)` : '';
   const titolo = `${s.nome} - ${args.nome}${persone}`;
-  const descrizione = [`Cliente: ${args.nome}`, chiamata.chiamante ? `Telefono: ${chiamata.chiamante}` : '', args.persone ? `Persone: ${args.persone}` : '', args.note ? `Note: ${args.note}` : '', 'Prenotato dal receptionist AI']
+  const descrizione = [`Cliente: ${args.nome}`, chiamata.chiamante ? `Telefono: ${chiamata.chiamante}` : '', args.persone ? `Persone: ${args.persone}` : '', args.note ? `Note: ${args.note}` : '', ...righeRisposte(args.risposte), 'Prenotato dal receptionist AI']
     .filter(Boolean).join('\n');
 
   appendFileSync(join(DATI, 'appuntamenti.jsonl'), JSON.stringify({ azienda: a.id, ...args, telefono: chiamata.chiamante, quando: new Date().toISOString() }) + '\n');

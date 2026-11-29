@@ -76,6 +76,7 @@ export function nuovaAzienda({ nome, numero = '', tipo = 'generico' }) {
     passo: t.passo,
     preavvisoMin: 60,
     info: '',
+    domande: [], // vuoto = l'assistente non fa domande aggiuntive
     google: null,
     calendarioId: 'primary',
     creata: new Date().toISOString(),

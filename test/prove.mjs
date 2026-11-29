@@ -64,3 +64,21 @@ for (const tipo of ['generico', 'medico', 'parrucchiere', 'ristorante', 'officin
 assert.ok(istruzioni(nuovaAzienda({ nome: 'X', tipo: 'medico' })).includes('112'));
 assert.ok(istruzioni(nuovaAzienda({ nome: 'X', tipo: 'ristorante' })).includes('persone'));
 console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome'));
+
+// ── Domande ai clienti ──
+{
+  const { leggiDomande } = await import('../src/rotte-pannello.mjs');
+  const { istruzioni, strumenti } = await import('../src/persona.mjs');
+  const d = leggiDomande('Ha allergie? | o\nTavolo fuori? | f\n\nSenza tipo');
+  assert.deepEqual(d, [{ testo: 'Ha allergie?', obbligatoria: true }, { testo: 'Tavolo fuori?', obbligatoria: false }, { testo: 'Senza tipo', obbligatoria: true }]);
+  assert.equal(leggiDomande(Array.from({ length: 30 }, (_, i) => `d${i}`).join('\n')).length, 20);
+  assert.equal(leggiDomande('').length, 0);
+  const { nuovaAzienda } = await import('../src/modelli.mjs');
+  const a = nuovaAzienda({ nome: 'X', tipo: 'ristorante' });
+  assert.ok(!istruzioni(a).includes('Domande da fare'), 'senza domande nessuna sezione');
+  assert.ok(istruzioni({ ...a, domande: d }).includes('Ha allergie?'));
+  const t = strumenti({ ...a, domande: d }).find((x) => x.name === 'prenota');
+  assert.ok(t.parameters.properties.risposte);
+  assert.ok(!strumenti(a).find((x) => x.name === 'prenota').parameters.properties.risposte);
+  console.log('✅ domande ok');
+}

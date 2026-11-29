@@ -12,6 +12,22 @@ const orarioParlato = (a) => [1, 2, 3, 4, 5, 6, 0]
   .map((g) => `${GIORNI[g]}: ${a.orari?.[g]?.length ? a.orari[g].map(([da, fino]) => `dalle ${da} alle ${fino}`).join(' e ') : 'chiuso'}`)
   .join('\n');
 
+function domandeSezione(a) {
+  const d = a.domande || [];
+  if (!d.length) return '';
+  const ob = d.filter((x) => x.obbligatoria).map((x) => `- ${x.testo}`);
+  const fa = d.filter((x) => !x.obbligatoria).map((x) => `- ${x.testo}`);
+  return `
+# Domande da fare per ogni prenotazione
+Dopo che il cliente ha scelto giorno e ora, e prima di ripetere il riepilogo, fai queste domande, una alla volta e in modo naturale, senza sembrare un modulo. Se il cliente ha già risposto da solo, non richiederlo.${ob.length ? `
+Obbligatorie (non prenotare finché non hai una risposta; se il cliente non vuole rispondere, scrivi "non ha risposto"):
+${ob.join('\n')}` : ''}${fa.length ? `
+Facoltative (falle solo se hanno senso per quello che il cliente ha detto):
+${fa.join('\n')}` : ''}
+Passa le risposte nel parametro risposte dello strumento prenota: una voce per domanda, con il testo della domanda e la risposta come l'ha detta il cliente.
+`;
+}
+
 export function istruzioni(a, { chiamante = null, adesso = new Date() } = {}) {
   const tipo = TIPI[a.tipo] || TIPI.generico;
   const f = a.genere === 'f';
@@ -61,7 +77,7 @@ Non sai a memoria quali orari sono liberi. Per proporre un orario devi SEMPRE us
 5. Se lo strumento risponde ok, di' che è tutto segnato e chiedi se serve altro. Se risponde con un errore (orario non più libero), scusati in due parole e proponi le alternative che ti restituisce.
 6. Quando non serve altro, saluta con UNA frase breve e calorosa con il suo nome, giorno e ora, e subito dopo chiama termina_chiamata. Non dire mai che stai chiudendo e non nominare mai gli strumenti.
 Non chiudere mai la chiamata prima che il cliente abbia detto che non gli serve altro. Se vuole solo informazioni, rispondi e chiedi se vuole anche ${parola === 'prenotazione' ? 'prenotare' : 'fissare un appuntamento'}.
-${tipo.regole ? `\n# Regole specifiche per questa attività\n${tipo.regole}\n` : ''}
+${domandeSezione(a)}${tipo.regole ? `\n# Regole specifiche per questa attività\n${tipo.regole}\n` : ''}
 # Se ti chiede se sei un'intelligenza artificiale
 Rispondi sempre di sì, con sincerità, e di' che se preferisce lo fai richiamare da una persona (prendi nome e motivo). Poi riprendi da dove eravate.
 
@@ -98,6 +114,7 @@ export const strumenti = (a) => [
         nome: { type: 'string', description: 'Nome del cliente' },
         persone: { type: 'integer', description: 'Numero di persone (per le prenotazioni di tavoli)' },
         note: { type: 'string', description: 'Note utili: richieste particolari, allergie, motivo in breve, auto, ecc.' },
+        ...((a.domande || []).length ? { risposte: { type: 'array', description: 'Risposte del cliente alle domande da fare, una voce per domanda', items: { type: 'object', properties: { domanda: { type: 'string' }, risposta: { type: 'string' } }, required: ['domanda', 'risposta'] } } } : {}),
       },
       required: ['servizio', 'data', 'ora', 'nome'],
     },

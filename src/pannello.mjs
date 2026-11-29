@@ -81,6 +81,9 @@ button.peri{background:#fff;color:var(--er);border-color:#e6b9b5}
 .servizio{display:grid;grid-template-columns:1fr 110px 44px;gap:8px;margin:0 0 8px}
 @media(max-width:560px){.servizio{grid-template-columns:1fr 96px 44px}}
 .servizio button{padding:0}
+.domanda{display:grid;grid-template-columns:1fr 150px 44px;gap:8px;margin:0 0 8px}
+@media(max-width:560px){.domanda{grid-template-columns:1fr 44px}.domanda input{grid-column:1/-1}.domanda select{grid-column:1}}
+.domanda button{padding:0}
 details.avanzate{margin-top:16px;border-top:1px solid var(--ln);padding-top:12px}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;color:var(--ac)}
 .anteprima{margin-top:14px;padding:12px 14px;border-radius:var(--rc);background:#f1f3f6;color:var(--mu);font-size:.95rem}.anteprima b{display:block;color:var(--ink);font-weight:600;margin-top:2px}
@@ -155,6 +158,7 @@ export function paginaAzienda(a, { admin = false, messaggio = '' } = {}) {
   const lista = (t) => Object.entries(TIPI).map(([k, x]) => `<option value="${k}"${k === t ? ' selected' : ''}>${esc(x.etichetta)}</option>`).join('');
   const voci = VOCI.map(([k, n]) => `<option value="${k}"${k === a.voce ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const giorni = NOMI_GIORNI.map(([k, n]) => `<div class="giorno" data-g="${k}" data-v="${esc(fasceTesto(a.orari?.[k]))}" data-n="${n}"><noscript><label>${n}<input name="g${k}" value="${esc(fasceTesto(a.orari?.[k]))}" placeholder="chiuso"></label></noscript></div>`).join('');
+  const domande = (a.domande || []).map((d) => `${d.testo} | ${d.obbligatoria ? 'o' : 'f'}`).join('\n');
   const servizi = a.servizi.map((s) => `${s.nome} | ${s.durata}`).join('\n');
   const prova = `${CONFIG.urlVoce}/test/${a.token}`;
   const passi = [
@@ -202,6 +206,10 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 <label for="fuso">Fuso orario</label><input id="fuso" name="fuso" value="${esc(a.fuso)}">
 <div class="azioni"><button class="sec" name="applicaModello" value="1" onclick="return confirm('Sostituire servizi e orari con quelli di partenza del tipo scelto?')">Ripristina servizi e orari standard</button></div></details></section>
 
+<section class="card"><header><h2>Domande ai clienti</h2><p>Cosa deve chiedere l'assistente quando prende una prenotazione, per esempio "Ha allergie?" o "Che targa ha l'auto?". Fino a 20 domande. Se non ne scrivi, non fa domande oltre ai dati necessari. Le risposte finiscono nell'evento del calendario.</p></header>
+<div id="domande"></div><noscript><textarea name="domande">${esc(domande)}</textarea></noscript>
+<button type="button" class="sec" id="aggDomanda">${ico('plus')}Aggiungi domanda</button> <span class="aiuto" id="contaDomande" style="display:inline"></span></section>
+
 <section class="card"><header><h2>Quando sei aperto</h2><p>L'assistente propone appuntamenti solo in questi orari.</p></header>${giorni}</section>
 
 <section class="card"><header><h2>L'assistente</h2><p>Come si presenta e come suona.</p></header>
@@ -227,6 +235,15 @@ ${JSON.stringify(a.servizi.map((s) => [s.nome, s.durata]))}.forEach(function(s){
 if(!box.children.length)riga('',30);
 document.getElementById('aggServizio').onclick=function(){riga('',30);box.lastChild.children[0].focus()};
 var ts=document.createElement('textarea');ts.name='servizi';ts.hidden=true;f.appendChild(ts);
+// Domande ai clienti
+var dom=document.getElementById('domande'),cd=document.getElementById('contaDomande'),ad=document.getElementById('aggDomanda');
+function conta(){var n=dom.children.length;cd.textContent=n+' di 20';ad.disabled=n>=20}
+function domanda(t,ob){var r=document.createElement('div');r.className='domanda';
+ r.innerHTML='<input aria-label="Domanda" placeholder="Es. Ha allergie o intolleranze?" maxlength="200"><select aria-label="Tipo di domanda"><option value="o">Obbligatoria</option><option value="f">Facoltativa</option></select><button type="button" class="ghost" aria-label="Rimuovi domanda">${ico('x')}</button>';
+ r.children[0].value=t||'';r.children[1].value=ob===false?'f':'o';r.children[2].onclick=function(){r.remove();conta();f.dispatchEvent(new Event('change'))};dom.appendChild(r);conta()}
+${JSON.stringify((a.domande || []).map((d) => [d.testo, d.obbligatoria]))}.forEach(function(d){domanda(d[0],d[1])});
+ad.onclick=function(){if(dom.children.length<20){domanda('',true);dom.lastChild.children[0].focus()}};
+var td=document.createElement('textarea');td.name='domande';td.hidden=true;f.appendChild(td);
 // Orari
 function fascia(c,da,a){var e=document.createElement('div');e.className='fascia';
  e.innerHTML='<input type="time" aria-label="Dalle" value="'+(da||'09:00')+'"><span>alle</span><input type="time" aria-label="Alle" value="'+(a||'13:00')+'"><button type="button" class="ghost" aria-label="Rimuovi fascia">${ico('x')}</button>';
@@ -243,6 +260,7 @@ document.querySelectorAll('.giorno').forEach(function(g){
  function mostra(){var o=cb.checked;chiuso.style.display=o?'none':'flex';fasce.style.display=o?'grid':'none';agg.style.display=o?'inline-flex':'none';if(o&&!fasce.children.length)fascia(fasce,'09:00','13:00')}
  cb.onchange=mostra;mostra();g.leggi=function(){h.value=cb.checked?[].map.call(fasce.children,function(e){return e.children[0].value+'-'+e.children[2].value}).join(', '):''}});
 f.addEventListener('submit',function(){
+ td.value=[].map.call(dom.children,function(r){var t=r.children[0].value.replace(/\\|/g,'/').trim();return t?t+' | '+r.children[1].value:''}).filter(Boolean).join('\\n');
  ts.value=[].map.call(box.children,function(r){var n=r.children[0].value.trim(),d=r.children[1].value;return n&&d?n+' | '+d:''}).filter(Boolean).join('\\n');
  document.querySelectorAll('.giorno').forEach(function(g){g.leggi&&g.leggi()})});
 // Anteprima saluto

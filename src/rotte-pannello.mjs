@@ -44,6 +44,15 @@ export function leggiServizi(testo) {
   }).slice(0, 30);
 }
 
+// "testo | o" (obbligatoria) oppure "testo | f" (facoltativa), una per riga, al massimo 20
+export function leggiDomande(testo) {
+  return String(testo || '').split('\n').map((r) => r.trim()).filter(Boolean).map((r) => {
+    const i = r.lastIndexOf('|');
+    const t = (i >= 0 ? r.slice(0, i) : r).replace(/\|/g, '/').trim().slice(0, 200);
+    return { testo: t, obbligatoria: i < 0 || r.slice(i + 1).trim().toLowerCase() !== 'f' };
+  }).filter((d) => d.testo).slice(0, 20);
+}
+
 const fusoValido = (f) => { try { new Intl.DateTimeFormat('it', { timeZone: f }); return true; } catch { return false; } };
 const intero = (v, min, max, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
 const taglia = (s, n) => String(s ?? '').trim().slice(0, n);
@@ -61,6 +70,7 @@ async function salvaDalForm(a, p, admin) {
       nome: taglia(p.nome, 80) || a.nome,
       tipo: TIPI[p.tipo] ? p.tipo : a.tipo,
       info: taglia(p.info, 4000),
+      domande: 'domande' in p ? leggiDomande(p.domande) : (a.domande || []),
       servizi: servizi.length ? servizi : a.servizi,
       capacita: intero(p.capacita, 1, 100, a.capacita),
       passo: intero(p.passo, 5, 120, a.passo),
