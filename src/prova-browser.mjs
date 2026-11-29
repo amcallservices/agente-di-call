@@ -39,7 +39,7 @@ document.getElementById('avvia').onclick = async () => {
   document.getElementById('avvia').disabled = true; st('Mi collego…');
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    const r = await fetch(BASE + TOKEN + '/avvia', { method: 'POST' }); if (!r.ok) throw new Error('Impossibile avviare (' + r.status + ')');
+    const r = await fetch(BASE + TOKEN + '/avvia', { method: 'POST' }); if (!r.ok) { let m = ''; try { m = (await r.json()).errore || ''; } catch (e) {} const x = new Error(m || 'Impossibile avviare (' + r.status + ')'); x.chiaro = Boolean(m); throw x; }
     const { gettone, callSid, numero } = await r.json();
     ctx = new (window.AudioContext || window.webkitAudioContext)(); await ctx.resume(); prossimo = 0; attivo = true;
     try { if (navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); } catch {} // schermo acceso: se si spegne il telefono sospende il microfono
@@ -63,7 +63,7 @@ document.getElementById('avvia').onclick = async () => {
       else if (m.event === 'clear') { timers.forEach(clearTimeout); timers = []; riprodotti.forEach((n) => { try { n.stop(); } catch {} }); riprodotti = []; prossimo = 0; } };
     ws.onclose = () => { if (attivo) setTimeout(() => ferma('Chiamata terminata dall\\'assistente.'), Math.max(0, (prossimo - (ctx ? ctx.currentTime : 0)) * 1000) + 300); };
     ws.onerror = () => ferma('Errore di collegamento.');
-  } catch (e) { ferma('Non riesco ad avviare: ' + (e.message || e) + '. Consenti il microfono nel browser.'); }
+  } catch (e) { ferma(e.chiaro ? e.message : 'Non riesco ad avviare: ' + (e.message || e) + '. Consenti il microfono nel browser.'); }
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && attivo) { try { ctx && ctx.resume(); } catch {} try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((x) => { wl = x; }); } catch {} } });
 document.getElementById('chiudi').onclick = () => { try { ws.send(JSON.stringify({ event: 'stop' })); } catch {} ferma(); };
