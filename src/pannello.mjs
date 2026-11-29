@@ -42,7 +42,7 @@ export function paginaAdmin(aziende, messaggio = '') {
 <label>Numero Twilio dell'attività<small>formato internazionale, es. +390212345678</small><input name="numero" placeholder="+39..."></label><br>
 <button name="crea" value="1">Crea</button></form></section>
 ${righe || '<p>Nessuna attività ancora.</p>'}
-<p><small>Webhook Twilio da impostare su ogni numero (POST): <code>${esc(CONFIG.urlPubblico)}/twilio/${esc(CONFIG.segreto)}/voce</code></small></p>`);
+<p><small>Webhook Twilio da impostare su ogni numero (POST): <code>${esc(CONFIG.urlVoce)}/twilio/${esc(CONFIG.segreto)}/voce</code></small></p>`);
 }
 
 const NOMI_GIORNI = [['1', 'Lunedì'], ['2', 'Martedì'], ['3', 'Mercoledì'], ['4', 'Giovedì'], ['5', 'Venerdì'], ['6', 'Sabato'], ['0', 'Domenica']];

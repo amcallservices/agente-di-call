@@ -1,0 +1,150 @@
+// Le pagine del pannello (amministratore, scheda del cliente, collegamento Google).
+// Le usano sia Vercel (api/index.mjs) sia il server voce (server.mjs).
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { CONFIG, googleConfigurato } from './config.mjs';
+import { elenca, perToken, crea, aggiorna, elimina } from './db.mjs';
+import { nuovaAzienda, TIPI } from './modelli.mjs';
+import { paginaLogin, paginaAdmin, paginaAzienda } from './pannello.mjs';
+import { urlAutorizzazione, collega } from './google.mjs';
+
+const firma = (v) => createHmac('sha256', CONFIG.adminPassword + CONFIG.segreto).update(v).digest('hex');
+const sessioneAdmin = () => firma('admin');
+const uguali = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+function èAdmin(req) {
+  if (!CONFIG.adminPassword) return false;
+  const c = /(?:^|;\s*)sess=([a-f0-9]+)/.exec(req.headers.cookie || '');
+  return Boolean(c) && uguali(c[1], sessioneAdmin());
+}
+
+async function corpo(req) {
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body; // già letto dalla piattaforma
+  if (typeof req.body === 'string') return Object.fromEntries(new URLSearchParams(req.body));
+  let s = '';
+  for await (const c of req) { s += c; if (s.length > 200000) throw new Error('richiesta troppo grande'); }
+  return Object.fromEntries(new URLSearchParams(s));
+}
+
+// "09:00-13:00, 15:00-19:00" → [["09:00","13:00"],["15:00","19:00"]]
+export function leggiFasce(testo) {
+  const out = [];
+  for (const m of String(testo || '').matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)) {
+    const [h1, m1, h2, m2] = m.slice(1).map(Number);
+    if (h1 < 24 && h2 <= 24 && m1 < 60 && m2 < 60 && h1 * 60 + m1 < h2 * 60 + m2) {
+      const p = (n) => String(n).padStart(2, '0');
+      out.push([`${p(h1)}:${p(m1)}`, `${p(h2)}:${p(m2)}`]);
+    }
+  }
+  return out;
+}
+
+export function leggiServizi(testo) {
+  return String(testo || '').split('\n').map((r) => r.trim()).filter(Boolean).map((r) => {
+    const [nome, durata] = r.split('|').map((x) => x.trim());
+    return { nome: nome.slice(0, 80), durata: Math.min(480, Math.max(5, parseInt(durata, 10) || 30)) };
+  }).slice(0, 30);
+}
+
+const fusoValido = (f) => { try { new Intl.DateTimeFormat('it', { timeZone: f }); return true; } catch { return false; } };
+const intero = (v, min, max, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
+const taglia = (s, n) => String(s ?? '').trim().slice(0, n);
+
+async function salvaDalForm(a, p, admin) {
+  if (p.applicaModello) {
+    const base = nuovaAzienda({ nome: a.nome, tipo: p.tipo });
+    return aggiorna(a.id, { tipo: base.tipo, servizi: base.servizi, orari: base.orari, capacita: base.capacita, passo: base.passo });
+  }
+  if (p.scollega) return aggiorna(a.id, { google: null });
+  const patch = {};
+  if ('nome' in p) {
+    const servizi = leggiServizi(p.servizi);
+    Object.assign(patch, {
+      nome: taglia(p.nome, 80) || a.nome,
+      tipo: TIPI[p.tipo] ? p.tipo : a.tipo,
+      info: taglia(p.info, 4000),
+      servizi: servizi.length ? servizi : a.servizi,
+      capacita: intero(p.capacita, 1, 100, a.capacita),
+      passo: intero(p.passo, 5, 120, a.passo),
+      preavvisoMin: intero(p.preavvisoMin, 0, 10080, a.preavvisoMin),
+      fuso: fusoValido(p.fuso) ? p.fuso : a.fuso,
+      assistente: taglia(p.assistente, 30) || a.assistente,
+      genere: p.genere === 'm' ? 'm' : 'f',
+      voce: ['marin', 'cedar', 'coral', 'shimmer', 'ash', 'echo'].includes(p.voce) ? p.voce : a.voce,
+      saluto: taglia(p.saluto, 300),
+      orari: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((g) => [g, leggiFasce(p[`g${g}`])])),
+    });
+    if (admin && 'numero' in p) patch.numero = taglia(p.numero, 20);
+  }
+  if ('calendarioId' in p) patch.calendarioId = taglia(p.calendarioId, 200) || 'primary';
+  return aggiorna(a.id, patch);
+}
+
+const risposta = (res, codice, tipo, testo, extra = {}) => { res.writeHead(codice, { 'Content-Type': tipo, 'Cache-Control': 'no-store', ...extra }); res.end(testo); };
+const html = (res, testo, extra) => risposta(res, 200, 'text/html; charset=utf-8', testo, extra);
+const vai = (res, dove, extra = {}) => { res.writeHead(303, { Location: dove, 'Cache-Control': 'no-store', ...extra }); res.end(); };
+const numeroUsato = (e) => e.codice === '23505' || /già usato/.test(e.message);
+
+// true = richiesta gestita, false = non è una pagina del pannello
+export async function gestisciPannello(req, res, url) {
+  const percorso = url.pathname;
+
+  if (req.method === 'GET' && percorso === '/') return vai(res, '/admin');
+
+  // ── Amministratore ──
+  if (percorso === '/admin') {
+    if (!CONFIG.adminPassword) { risposta(res, 503, 'text/plain', 'Imposta ADMIN_PASSWORD'); return true; }
+    if (req.method === 'POST') {
+      const p = await corpo(req);
+      if (p.password !== undefined) {
+        if (uguali(firma(p.password), firma(CONFIG.adminPassword))) {
+          vai(res, '/admin', { 'Set-Cookie': `sess=${sessioneAdmin()}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${CONFIG.urlPubblico.startsWith('https') ? '; Secure' : ''}` });
+        } else html(res, paginaLogin('Password sbagliata'));
+        return true;
+      }
+      if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+      let msg = '';
+      try {
+        if (p.crea) { await crea({ nome: taglia(p.nome, 80), numero: taglia(p.numero, 20), tipo: p.tipo }); msg = 'Attività creata. Manda al cliente il suo link.'; }
+        else if (p.elimina) { await elimina(p.elimina); msg = 'Attività eliminata.'; }
+      } catch (e) { msg = numeroUsato(e) ? 'Questo numero è già assegnato a un\'altra attività.' : `Errore: ${e.message}`; }
+      html(res, paginaAdmin(await elenca(), msg));
+      return true;
+    }
+    html(res, èAdmin(req) ? paginaAdmin(await elenca()) : paginaLogin());
+    return true;
+  }
+
+  // ── Scheda del cliente: /a/<token> ──
+  const m = /^\/a\/([a-f0-9]+)$/.exec(percorso);
+  if (m) {
+    const a = await perToken(m[1]);
+    if (!a) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
+    const admin = èAdmin(req);
+    if (req.method === 'POST') {
+      let nuova = a; let msg = 'Salvato.';
+      try { nuova = (await salvaDalForm(a, await corpo(req), admin)) || a; } catch (e) { msg = numeroUsato(e) ? 'Questo numero è già assegnato a un\'altra attività.' : `Errore: ${e.message}`; }
+      html(res, paginaAzienda(nuova, { admin, messaggio: msg }));
+      return true;
+    }
+    const q = url.searchParams;
+    html(res, paginaAzienda(a, { admin, messaggio: q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Collegamento non riuscito, riprova.' : '' }));
+    return true;
+  }
+
+  // ── Google Calendar ──
+  if (req.method === 'GET' && percorso === '/google/collega') {
+    const a = await perToken(url.searchParams.get('t'));
+    if (!a || !googleConfigurato()) { risposta(res, 404, 'text/plain', 'Non disponibile'); return true; }
+    vai(res, urlAutorizzazione(a.token));
+    return true;
+  }
+  if (req.method === 'GET' && percorso === '/google/callback') {
+    const a = await perToken(url.searchParams.get('state'));
+    if (!a) { risposta(res, 400, 'text/plain', 'Richiesta non valida'); return true; }
+    if (!url.searchParams.get('code')) { vai(res, `/a/${a.token}?errore=1`); return true; }
+    try { await collega(a, url.searchParams.get('code')); } catch (e) { console.error(e.message); vai(res, `/a/${a.token}?errore=1`); return true; }
+    vai(res, `/a/${a.token}?ok=1`);
+    return true;
+  }
+
+  return false;
+}

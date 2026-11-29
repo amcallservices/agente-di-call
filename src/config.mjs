@@ -6,14 +6,16 @@ export const RADICE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const env = join(RADICE, '.env');
 if (existsSync(env)) process.loadEnvFile(env);
 
-export const DATI = process.env.CARTELLA_DATI || join(RADICE, 'dati');
-mkdirSync(DATI, { recursive: true });
+export const DATI = process.env.CARTELLA_DATI || (process.env.VERCEL ? '/tmp/dati' : join(RADICE, 'dati'));
+try { mkdirSync(DATI, { recursive: true }); } catch {}
 
 const numero = (v, d) => (v === undefined || v === '' ? d : Number(v));
 
 export const CONFIG = {
   porta: numero(process.env.PORTA, 5050),
   urlPubblico: (process.env.URL_PUBBLICO || '').replace(/\/$/, ''),
+  // dove risponde il server delle chiamate (se diverso dal pannello): serve solo a mostrare il webhook Twilio
+  urlVoce: (process.env.URL_SERVER_VOCE || process.env.URL_PUBBLICO || '').replace(/\/$/, ''),
   segreto: process.env.SEGRETO || 'locale',
   adminPassword: process.env.ADMIN_PASSWORD || '',
   openaiKey: process.env.OPENAI_API_KEY,

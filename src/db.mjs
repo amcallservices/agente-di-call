@@ -1,47 +1,95 @@
-// Archivio delle attività (un file JSON). Per molte attività si può passare a un database
-// mantenendo le stesse funzioni.
+// Archivio delle attività. Con SUPABASE_URL e SUPABASE_SECRET_KEY usa la tabella "aziende" di Supabase
+// (è quello che serve online: pannello su Vercel e server voce leggono gli stessi dati).
+// Senza, usa un file JSON locale, comodo per provare in locale.
 import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { DATI } from './config.mjs';
 import { nuovaAzienda } from './modelli.mjs';
 
-const file = join(DATI, 'aziende.json');
-let aziende = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+const sbUrl = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+const sbKey = process.env.SUPABASE_SECRET_KEY || '';
+export const conSupabase = Boolean(sbUrl && sbKey);
 
-function salva() {
+export const normalizza = (n) => String(n || '').replace(/[^\d+]/g, '');
+const nuoviId = () => ({ id: randomBytes(6).toString('hex'), token: randomBytes(18).toString('hex') });
+
+// ── Supabase ────────────────────────────────────────────────────────────
+const daRiga = (r) => ({ ...r.dati, id: r.id, token: r.token, numero: r.numero });
+const inRiga = (a) => { const { id, token, numero, ...dati } = a; return { id, token, numero: numero || '', dati, aggiornata: new Date().toISOString() }; };
+
+async function sb(query = '', { metodo = 'GET', corpo } = {}) {
+  const headers = { apikey: sbKey, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+  if (sbKey.startsWith('eyJ')) headers.Authorization = `Bearer ${sbKey}`; // vecchie chiavi JWT; le nuove sb_secret_ vanno solo in apikey
+  const r = await fetch(`${sbUrl}/rest/v1/aziende${query}`, { method: metodo, headers, body: corpo ? JSON.stringify(corpo) : undefined });
+  const t = await r.text();
+  if (!r.ok) {
+    let j = {}; try { j = JSON.parse(t); } catch {}
+    const e = new Error(`Supabase ${metodo} ${r.status}: ${j.message || t.slice(0, 200)}`);
+    e.codice = j.code; e.status = r.status;
+    throw e;
+  }
+  return t ? JSON.parse(t) : [];
+}
+const un = async (query) => { const r = await sb(`?select=*&${query}&limit=1`); return r[0] ? daRiga(r[0]) : undefined; };
+
+// ── File locale ─────────────────────────────────────────────────────────
+const file = join(DATI, 'aziende.json');
+let locali = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+function salvaFile() {
   const tmp = file + '.tmp';
-  writeFileSync(tmp, JSON.stringify(aziende, null, 2), { mode: 0o600 });
+  writeFileSync(tmp, JSON.stringify(locali, null, 2), { mode: 0o600 });
   renameSync(tmp, file);
 }
 
-export const normalizza = (n) => String(n || '').replace(/[^\d+]/g, '');
-export const elenca = () => aziende;
-export const perId = (id) => aziende.find((a) => a.id === id);
-export const perToken = (t) => (t ? aziende.find((a) => a.token === t) : undefined);
-export const perNumero = (n) => {
+// ── Interfaccia comune (tutta asincrona) ────────────────────────────────
+export async function elenca() {
+  if (!conSupabase) return locali;
+  return (await sb('?select=*&order=creata.asc')).map(daRiga);
+}
+export async function perId(id) {
+  if (!conSupabase) return locali.find((a) => a.id === id);
+  return un(`id=eq.${encodeURIComponent(id)}`);
+}
+export async function perToken(t) {
+  if (!t) return undefined;
+  if (!conSupabase) return locali.find((a) => a.token === t);
+  return un(`token=eq.${encodeURIComponent(t)}`);
+}
+export async function perNumero(n) {
   const x = normalizza(n);
-  return x ? aziende.find((a) => a.numero && normalizza(a.numero) === x) : undefined;
-};
-
-export function crea({ nome, numero, tipo }) {
-  const a = nuovaAzienda({ nome, numero, tipo });
-  a.id = randomBytes(6).toString('hex');
-  a.token = randomBytes(18).toString('hex');
-  aziende.push(a);
-  salva();
-  return a;
+  if (!x) return undefined;
+  if (!conSupabase) return locali.find((a) => a.numero && normalizza(a.numero) === x);
+  return un(`numero=eq.${encodeURIComponent(x)}`);
 }
 
-export function aggiorna(id, patch) {
-  const a = perId(id);
-  if (!a) return null;
-  Object.assign(a, patch);
-  salva();
-  return a;
+export async function crea({ nome, numero, tipo }) {
+  const a = { ...nuovaAzienda({ nome, tipo }), ...nuoviId(), numero: normalizza(numero) };
+  if (!conSupabase) {
+    if (a.numero && locali.some((x) => x.numero === a.numero)) { const e = new Error('numero già usato'); e.codice = '23505'; throw e; }
+    locali.push(a); salvaFile(); return a;
+  }
+  return daRiga((await sb('', { metodo: 'POST', corpo: inRiga(a) }))[0]);
 }
 
-export function elimina(id) {
-  aziende = aziende.filter((a) => a.id !== id);
-  salva();
+// patch = campi di primo livello da cambiare (nome, servizi, google, numero…)
+export async function aggiorna(id, patch) {
+  if ('numero' in patch) patch = { ...patch, numero: normalizza(patch.numero) };
+  if (!conSupabase) {
+    const a = locali.find((x) => x.id === id);
+    if (!a) return null;
+    if (patch.numero && locali.some((x) => x.id !== id && x.numero === patch.numero)) { const e = new Error('numero già usato'); e.codice = '23505'; throw e; }
+    Object.assign(a, patch); salvaFile(); return a;
+  }
+  const attuale = await perId(id);
+  if (!attuale) return null;
+  const nuova = { ...attuale, ...patch };
+  const riga = inRiga(nuova);
+  const r = await sb(`?id=eq.${encodeURIComponent(id)}`, { metodo: 'PATCH', corpo: { numero: riga.numero, dati: riga.dati, aggiornata: riga.aggiornata } });
+  return r[0] ? daRiga(r[0]) : null;
+}
+
+export async function elimina(id) {
+  if (!conSupabase) { locali = locali.filter((a) => a.id !== id); return salvaFile(); }
+  await sb(`?id=eq.${encodeURIComponent(id)}`, { metodo: 'DELETE' });
 }

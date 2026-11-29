@@ -37,9 +37,9 @@ export async function collega(azienda, codice) {
     const u = await (await fetch('https://www.googleapis.com/oauth2/v2/userinfo', { headers: { Authorization: `Bearer ${t.access_token}` } })).json();
     email = u.email || '';
   } catch {}
-  aggiorna(azienda.id, {
-    google: { refreshToken: t.refresh_token || azienda.google?.refreshToken, accessToken: t.access_token, scade: Date.now() + (t.expires_in - 60) * 1000, email },
-  });
+  const google = { refreshToken: t.refresh_token || azienda.google?.refreshToken, accessToken: t.access_token, scade: Date.now() + (t.expires_in - 60) * 1000, email };
+  await aggiorna(azienda.id, { google });
+  azienda.google = google;
 }
 
 async function accessToken(azienda) {
@@ -47,7 +47,9 @@ async function accessToken(azienda) {
   if (!g?.refreshToken) throw new Error('Google Calendar non collegato');
   if (g.accessToken && g.scade > Date.now()) return g.accessToken;
   const t = await richiestaToken({ grant_type: 'refresh_token', refresh_token: g.refreshToken });
-  aggiorna(azienda.id, { google: { ...g, accessToken: t.access_token, scade: Date.now() + (t.expires_in - 60) * 1000 } });
+  const google = { ...g, accessToken: t.access_token, scade: Date.now() + (t.expires_in - 60) * 1000 };
+  azienda.google = google; // l'oggetto resta valido per tutta la chiamata
+  await aggiorna(azienda.id, { google }).catch((e) => console.error('salvataggio token Google:', e.message));
   return t.access_token;
 }
 
