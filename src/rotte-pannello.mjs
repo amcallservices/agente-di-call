@@ -439,9 +439,9 @@ export async function gestisciPannello(req, res, url) {
       try {
         nuova = (await salvaDalForm(a, p, admin)) || a;
         // numero appena assegnato a un utente registrato: gli scrivo che è pronto
-        if (admin && utente?.email && nuova.numero && nuova.numero !== a.numero && emailAttiva()) {
-          inviaEmail(utente.email, 'Il tuo numero è attivo', `Ciao,\n\nil tuo numero di telefono è pronto: ${nuova.numero}\n\nOra puoi usare il tuo assistente. Prima prova a parlargli dal browser e controlla le informazioni sulla tua attività, poi comunica il numero ai tuoi clienti.\n\nLa tua area: ${CONFIG.urlPubblico}/a/${nuova.token}`).catch((e) => console.error('email numero attivo:', e.message));
-          msg = 'Salvato. Invio all\'utente un\'email per dirgli che il numero è attivo.';
+        if (admin && utente?.email && nuova.numero && nuova.numero !== a.numero && !emailAttiva()) msg = 'Salvato. La posta non è configurata: avvisa l\'utente a mano.';
+        else if (admin && utente?.email && nuova.numero && nuova.numero !== a.numero) {
+          await inviaEmail(utente.email, 'Il tuo numero è attivo', `Ciao,\n\nil tuo numero di telefono è pronto: ${nuova.numero}\n\nOra puoi usare il tuo assistente. Prima prova a parlargli dal browser e controlla le informazioni sulla tua attività, poi comunica il numero ai tuoi clienti.\n\nLa tua area: ${CONFIG.urlPubblico}/a/${nuova.token}`).then(() => { msg = 'Salvato. Ho inviato all\'utente l\'email: il numero è attivo.'; }).catch((e) => { console.error('email numero attivo:', e.message); msg = `Salvato, ma l'email all'utente non è partita: ${e.message}`; });
         }
       } catch (e) { msg = numeroUsato(e) ? 'Questo numero è già assegnato a un\'altra attività.' : `Errore: ${e.message}`; }
       html(res, paginaAzienda(nuova, { admin, messaggio: msg, utente }));
