@@ -413,8 +413,9 @@ export async function gestisciPannello(req, res, url) {
     // chi è entrato con il proprio account vede la scheda da utente anche se nello stesso browser c'è l'accesso da amministratore
     const sessioneUtente = a.proprietario ? await utenteDa(req) : null;
     const èProprietario = Boolean(sessioneUtente && sessioneUtente.id === a.proprietario);
-    const admin = èAdmin(req) && !èProprietario;
-    if (a.proprietario && !admin && !èProprietario) { vai(res, '/accedi'); return true; }
+    const vistaUtente = url.searchParams.get('vista') === 'utente';
+    const admin = èAdmin(req) && !èProprietario && !vistaUtente;
+    if (a.proprietario && !admin && !èProprietario && !(vistaUtente && èAdmin(req))) { vai(res, '/accedi'); return true; }
     const utente = a.proprietario ? await utentePerId(a.proprietario) : null;
     if (req.method === 'POST') {
       let nuova = a; let msg = 'Salvato.';
