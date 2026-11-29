@@ -8,7 +8,7 @@ import { leggiContatti, leggiNumero, metti, calendarioUscita, orariDa } from './
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
 import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, sincronizzaAbbonamento, sincronizzaSessioneNumero, cambiaDisdetta } from './pagamenti.mjs';
-import { utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, ipDa, limite } from './account.mjs';
+import { utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, inviaEmail, ipDa, limite } from './account.mjs';
 import { regola, impostaPiano, bloccoUso, MOTIVI, aCrediti, saldo, tariffa } from './crediti.mjs';
 import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaUscitaUtente, paginaAccesso } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
@@ -436,7 +436,14 @@ export async function gestisciPannello(req, res, url) {
         html(res, paginaAzienda(a, { admin, utente, linkReset: await creaLinkReset(utente), messaggio: 'Link creato.' }));
         return true;
       }
-      try { nuova = (await salvaDalForm(a, p, admin)) || a; } catch (e) { msg = numeroUsato(e) ? 'Questo numero è già assegnato a un\'altra attività.' : `Errore: ${e.message}`; }
+      try {
+        nuova = (await salvaDalForm(a, p, admin)) || a;
+        // numero appena assegnato a un utente registrato: gli scrivo che è pronto
+        if (admin && utente?.email && nuova.numero && nuova.numero !== a.numero && emailAttiva()) {
+          inviaEmail(utente.email, 'Il tuo numero è attivo', `Ciao,\n\nil tuo numero di telefono è pronto: ${nuova.numero}\n\nOra puoi usare il tuo assistente. Prima prova a parlargli dal browser e controlla le informazioni sulla tua attività, poi comunica il numero ai tuoi clienti.\n\nLa tua area: ${CONFIG.urlPubblico}/a/${nuova.token}`).catch((e) => console.error('email numero attivo:', e.message));
+          msg = 'Salvato. Invio all\'utente un\'email per dirgli che il numero è attivo.';
+        }
+      } catch (e) { msg = numeroUsato(e) ? 'Questo numero è già assegnato a un\'altra attività.' : `Errore: ${e.message}`; }
       html(res, paginaAzienda(nuova, { admin, messaggio: msg, utente }));
       return true;
     }
