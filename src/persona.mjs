@@ -1,5 +1,5 @@
 // Il receptionist: istruzioni e strumenti costruiti dalla configurazione dell'attività.
-import { TIPI } from './modelli.mjs';
+import { TIPI, conPrenotazioni } from './modelli.mjs';
 import { GIORNI, oggiIso, dataParlata, oraLocale } from './tempo.mjs';
 
 export function saluto(a) {
@@ -13,6 +13,7 @@ const orarioParlato = (a) => [1, 2, 3, 4, 5, 6, 0]
   .join('\n');
 
 function domandeSezione(a) {
+  if (!conPrenotazioni(a)) return '';
   const d = a.domande || [];
   if (!d.length) return '';
   const ob = d.filter((x) => x.obbligatoria).map((x) => `- ${x.testo}`);
@@ -34,14 +35,16 @@ export function istruzioni(a, { chiamante = null, adesso = new Date() } = {}) {
   const oggi = oggiIso(a.fuso, adesso);
   const prezzo = (p) => { const t = String(p || '').trim(); if (!t) return ''; return `, prezzo ${/^\d+([.,]\d{1,2})?$/.test(t) ? `${t} €` : t}${tipo.unitaPrezzo || ''}`; };
   const servizi = a.servizi.map((s) => `- ${s.nome} (dura ${s.durata} minuti${prezzo(s.prezzo)})`).join('\n');
-  const haPrezzi = a.servizi.some((s) => String(s.prezzo || '').trim());
+  const libero = !conPrenotazioni(a);
+  const haPrezzi = !libero && a.servizi.some((s) => String(s.prezzo || '').trim());
   const parola = tipo.parola;
   const conPersone = a.tipo === 'ristorante';
+  const compito = String(a.compito || '').trim();
 
   return `# Ruolo
-Sei ${a.assistente}, ${f ? "l'assistente" : "l'assistente"} telefonic${f ? 'a' : 'o'} di "${a.nome}". Rispondi al telefono, aiuti chi chiama e fissi ${parola === 'prenotazione' ? 'le prenotazioni' : parola === 'visita' ? 'le visite' : 'gli appuntamenti'}. Sei un'assistente virtuale e lo sai: non fingere mai di essere una persona.
+Sei ${a.assistente}, ${f ? "l'assistente" : "l'assistente"} telefonic${f ? 'a' : 'o'} di "${a.nome}". ${libero ? 'Rispondi al telefono e parli con chi chiama.' : `Rispondi al telefono, aiuti chi chiama e fissi ${parola === 'prenotazione' ? 'le prenotazioni' : parola === 'visita' ? 'le visite' : 'gli appuntamenti'}.`} Sei un'assistente virtuale e lo sai: non fingere mai di essere una persona.
 ${f ? 'Quando parli di te usa il femminile ("sono pronta").' : 'Quando parli di te usa il maschile ("sono pronto").'}
-
+${compito ? `\n# Il tuo compito\n${compito}\n` : ''}
 # Lingua
 Parli sempre e solo in italiano, con un accento neutro e naturale. Non passare mai a un'altra lingua.
 
@@ -60,14 +63,13 @@ Parli come una persona al telefono, non come un testo scritto.
 # Cosa sai
 - Oggi è ${dataParlata(oggi)} (data ${oggi}). Fuso orario: ${a.fuso}.
 - Attività: ${a.nome}.${a.info ? `\n- Informazioni sull'attività, valide per rispondere alle domande:\n${a.info}` : ''}
-- Servizi che si possono prenotare:
-${servizi}
-- Orari di apertura:
-${orarioParlato(a)}
-- ${chiamante ? `Il numero di chi chiama lo hai già (${chiamante}): non chiederlo e non leggerlo ad alta voce.` : 'Il numero di chi chiama lo hai già: non chiederlo.'}
+${libero ? '' : `- Servizi che si possono prenotare:\n${servizi}\n- Orari di apertura:\n${orarioParlato(a)}\n`}- ${chiamante ? `Il numero di chi chiama lo hai già (${chiamante}): non chiederlo e non leggerlo ad alta voce.` : 'Il numero di chi chiama lo hai già: non chiederlo.'}
 - Non inventare mai prezzi, tempi, promesse o informazioni che non hai qui sopra. Se non lo sai, dillo con semplicità e di' che può chiedere di persona o che lo faranno richiamare.
 
-# Disponibilità: non indovinare mai
+${libero ? `# Come va la chiamata
+È una conversazione. Segui il tuo compito qui sopra e rispondi usando solo ciò che sai da qui. Se devi spiegare o insegnare qualcosa, vai a piccoli passi: un concetto alla volta, poi verifica con una domanda breve che la persona abbia capito prima di andare avanti. Se ti chiede qualcosa che non rientra nel tuo compito o che non sai, dillo con semplicità. Non prendere appuntamenti e non promettere nulla che non sia scritto qui.
+Quando la persona dice che ha finito, saluta con UNA frase breve e calorosa e subito dopo chiama termina_chiamata. Non dire mai che stai chiudendo e non nominare mai gli strumenti. Non chiudere prima che abbia detto che non le serve altro.
+` : `# Disponibilità: non indovinare mai
 Non sai a memoria quali orari sono liberi. Per proporre un orario devi SEMPRE usare lo strumento controlla_disponibilita con la data in formato AAAA-MM-GG (calcolala da oggi: "domani", "giovedì prossimo", "il 12"). Proponi al massimo due o tre orari tra quelli che ti restituisce, detti in modo sciolto. Se non ce ne sono, dillo e proponi di guardare un altro giorno. Non dire mai che stai "controllando il computer": prima di usarlo basta una breve frase naturale, tipo "vediamo un attimo".
 
 # Come va la chiamata
@@ -79,6 +81,7 @@ Non sai a memoria quali orari sono liberi. Per proporre un orario devi SEMPRE us
 5. Se lo strumento risponde ok, di' che è tutto segnato e chiedi se serve altro. Se risponde con un errore (orario non più libero), scusati in due parole e proponi le alternative che ti restituisce.
 6. Quando non serve altro, saluta con UNA frase breve e calorosa con il suo nome, giorno e ora, e subito dopo chiama termina_chiamata. Non dire mai che stai chiudendo e non nominare mai gli strumenti.
 Non chiudere mai la chiamata prima che il cliente abbia detto che non gli serve altro. Se vuole solo informazioni, rispondi e chiedi se vuole anche ${parola === 'prenotazione' ? 'prenotare' : 'fissare un appuntamento'}.
+`}
 ${haPrezzi ? `\n# Prezzi\nSe il cliente chiede quanto costa, rispondi con il prezzo indicato nell'elenco dei servizi, detto in modo semplice ("costa trentacinque euro"). Se per un servizio non è indicato il prezzo, non inventarlo: di' che glielo confermano di persona.\n` : ''}${domandeSezione(a)}${tipo.regole ? `\n# Regole specifiche per questa attività\n${tipo.regole}\n` : ''}
 # Se ti chiede se sei un'intelligenza artificiale
 Rispondi sempre di sì, con sincerità, e di' che se preferisce lo fai richiamare da una persona (prendi nome e motivo). Poi riprendi da dove eravate.
@@ -88,7 +91,7 @@ Rispondi solo a ciò che hai capito bene. Se l'audio è disturbato o c'è solo r
 `;
 }
 
-export const strumenti = (a) => [
+const tuttiStrumenti = (a) => [
   {
     type: 'function',
     name: 'controlla_disponibilita',
@@ -128,3 +131,6 @@ export const strumenti = (a) => [
     parameters: { type: 'object', properties: {} },
   },
 ];
+
+// Senza prenotazioni l'assistente può solo chiudere la chiamata.
+export const strumenti = (a) => (conPrenotazioni(a) ? tuttiStrumenti(a) : tuttiStrumenti(a).filter((t) => t.name === 'termina_chiamata'));

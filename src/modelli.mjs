@@ -5,6 +5,15 @@ const FERIALE_PIENO = [['09:00', '13:00'], ['15:00', '19:00']];
 const orari = (feriali, sabato = [], domenica = []) => ({ 0: domenica, 1: feriali, 2: feriali, 3: feriali, 4: feriali, 5: feriali, 6: sabato });
 
 export const TIPI = {
+  personalizzato: {
+    etichetta: 'Personalizzato (conversazione, formazione, altro)',
+    parola: 'appuntamento',
+    capacita: 1,
+    passo: 15,
+    servizi: [{ nome: 'Appuntamento', durata: 30 }],
+    orari: orari(FERIALE_PIENO),
+    regole: '',
+  },
   generico: {
     etichetta: 'Attività generica',
     esempioPrezzo: '40',
@@ -65,6 +74,9 @@ export const TIPI = {
   },
 };
 
+// Gli altri tipi prendono sempre appuntamenti; "personalizzato" solo se il gestore lo attiva.
+export const conPrenotazioni = (a) => a.tipo !== 'personalizzato' || a.prenotazioni === true;
+
 export function nuovaAzienda({ nome, numero = '', tipo = 'generico' }) {
   const t = TIPI[tipo] || TIPI.generico;
   return {
@@ -82,6 +94,8 @@ export function nuovaAzienda({ nome, numero = '', tipo = 'generico' }) {
     passo: t.passo,
     preavvisoMin: 60,
     info: '',
+    compito: '', // solo per il tipo personalizzato: cosa deve dire, spiegare o insegnare
+    prenotazioni: false, // solo per il tipo personalizzato
     domande: [], // vuoto = l'assistente non fa domande aggiuntive
     google: null,
     calendarioId: 'primary',

@@ -191,12 +191,19 @@ ${a.numero ? `<div class="sub">Numero dell'assistente</div><div class="numero">$
 <form method="post" id="modulo">
 <section class="card" id="attivita"><header><h2>L'attività</h2><p>Queste informazioni servono all'assistente per rispondere bene.</p></header>
 <label for="nome">Nome dell'attività</label><input id="nome" name="nome" value="${esc(a.nome)}" required>
-<label for="tipo">Tipo di attività</label><span class="aiuto">Cambia lo stile della conversazione e le regole (per esempio le urgenze mediche).</span><select id="tipo" name="tipo">${lista(a.tipo)}</select>
+<label for="tipo">Tipo di attività</label><span class="aiuto">Cambia lo stile della conversazione e le regole (per esempio le urgenze mediche). "Personalizzato" serve per un assistente che parla o insegna ciò che scrivi tu.</span><select id="tipo" name="tipo">${lista(a.tipo)}</select>
 ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="numero" value="${esc(a.numero)}" placeholder="+39…" inputmode="tel">` : ''}
 <label for="info">Informazioni utili</label><span class="aiuto">Indirizzo, come arrivare, parcheggio, prezzi, regole, domande frequenti. L'assistente risponde solo con quello che scrivi qui.</span>
 <textarea id="info" name="info" placeholder="Es. Siamo in via Roma 10, parcheggio gratuito dietro l'edificio. Accettiamo carte e contanti.">${esc(a.info)}</textarea></section>
 
-<section class="card"><header><h2>Cosa offri</h2><p>I servizi che i clienti possono prenotare, con durata e prezzo. Il prezzo è facoltativo: se lo lasci vuoto l'assistente non lo dice.</p></header>
+<section class="card sez-compito" id="compito"><header><h2>Cosa deve fare l'assistente</h2><p>Scrivi con parole tue cosa deve dire, spiegare o insegnare a chi chiama. Più sei preciso, meglio risponde.</p></header>
+<label for="comp">Il suo compito</label><span class="aiuto">Per esempio: "Sei un insegnante di chitarra. Insegna i primi tre accordi, uno alla volta, e chiedi a chi chiama di ripeterli." Oppure: "Presenta il nostro corso e rispondi alle domande."</span>
+<textarea id="comp" name="compito" style="min-height:220px" maxlength="8000" placeholder="Cosa deve dire o insegnare, in che modo, a chi si rivolge, cosa non deve fare…">${esc(a.compito || '')}</textarea>
+<span class="aiuto">Per i contenuti lunghi (lezioni, schede, domande e risposte) usa anche "Informazioni utili" qui sopra: l'assistente usa solo quello che scrivi.</span>
+<input type="hidden" name="prenotazioni" value="0"><label class="interr" style="margin-top:14px"><input type="checkbox" id="pren" name="prenotazioni" value="1"${a.prenotazioni === true ? ' checked' : ''}><span class="sw"></span>Può anche prendere appuntamenti</label>
+<span class="aiuto">Se lo attivi compaiono servizi, orari e domande ai clienti.</span></section>
+
+<section class="card sez-pren"><header><h2>Cosa offri</h2><p>I servizi che i clienti possono prenotare, con durata e prezzo. Il prezzo è facoltativo: se lo lasci vuoto l'assistente non lo dice.</p></header>
 <div id="servizi"></div><noscript><textarea name="servizi">${esc(servizi)}</textarea></noscript>
 <button type="button" class="sec" id="aggServizio">${ico('plus')}Aggiungi servizio</button>
 <details class="avanzate"><summary>Impostazioni avanzate</summary>
@@ -206,11 +213,11 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 <label for="fuso">Fuso orario</label><input id="fuso" name="fuso" value="${esc(a.fuso)}">
 <div class="azioni"><button class="sec" name="applicaModello" value="1" onclick="return confirm('Sostituire servizi e orari con quelli di partenza del tipo scelto?')">Ripristina servizi e orari standard</button></div></details></section>
 
-<section class="card"><header><h2>Domande ai clienti</h2><p>Cosa deve chiedere l'assistente quando prende una prenotazione, per esempio "Ha allergie?" o "Che targa ha l'auto?". Fino a 20 domande. Se non ne scrivi, non fa domande oltre ai dati necessari. Le risposte finiscono nell'evento del calendario.</p></header>
+<section class="card sez-pren"><header><h2>Domande ai clienti</h2><p>Cosa deve chiedere l'assistente quando prende una prenotazione, per esempio "Ha allergie?" o "Che targa ha l'auto?". Fino a 20 domande. Se non ne scrivi, non fa domande oltre ai dati necessari. Le risposte finiscono nell'evento del calendario.</p></header>
 <div id="domande"></div><noscript><textarea name="domande">${esc(domande)}</textarea></noscript>
 <button type="button" class="sec" id="aggDomanda">${ico('plus')}Aggiungi domanda</button> <span class="aiuto" id="contaDomande" style="display:inline"></span></section>
 
-<section class="card"><header><h2>Quando sei aperto</h2><p>L'assistente propone appuntamenti solo in questi orari.</p></header>${giorni}</section>
+<section class="card sez-pren"><header><h2>Quando sei aperto</h2><p>L'assistente propone appuntamenti solo in questi orari.</p></header>${giorni}</section>
 
 <section class="card"><header><h2>L'assistente</h2><p>Come si presenta e come suona.</p></header>
 <div class="due"><div><label for="ass">Nome</label><input id="ass" name="assistente" value="${esc(a.assistente)}"></div>
@@ -263,6 +270,11 @@ f.addEventListener('submit',function(){
  td.value=[].map.call(dom.children,function(r){var t=r.children[0].value.replace(/\\|/g,'/').trim();return t?t+' | '+r.children[1].value:''}).filter(Boolean).join('\\n');
  ts.value=[].map.call(box.children,function(r){var n=r.children[0].value.replace(/\\|/g,'/').trim(),d=r.children[1].value,pr=r.children[2].value.replace(/\\|/g,'/').trim();return n&&d?n+' | '+d+' | '+pr:''}).filter(Boolean).join('\\n');
  document.querySelectorAll('.giorno').forEach(function(g){g.leggi&&g.leggi()})});
+// Tipo personalizzato: mostra il compito, nasconde le sezioni per gli appuntamenti
+function tipoVista(){var pers=document.getElementById('tipo').value==='personalizzato',pren=document.getElementById('pren').checked;
+ document.querySelectorAll('.sez-compito').forEach(function(e){e.style.display=pers?'':'none'});
+ document.querySelectorAll('.sez-pren').forEach(function(e){e.style.display=(!pers||pren)?'':'none'})}
+document.getElementById('tipo').addEventListener('change',tipoVista);document.getElementById('pren').addEventListener('change',tipoVista);tipoVista();
 // Anteprima saluto
 function ant(){var s=document.getElementById('sal').value.trim(),n=document.getElementById('nome').value.trim(),a=document.getElementById('ass').value.trim();
  document.getElementById('anteprima').textContent=s||(n+', buongiorno! Sono '+a+', l\\'assistente virtuale. Come posso aiutarla?')}

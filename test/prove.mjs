@@ -96,3 +96,19 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(!istruzioni(r).includes('# Prezzi'));
   console.log('✅ prezzi ok');
 }
+
+// ── Tipo personalizzato ──
+{
+  const { nuovaAzienda, conPrenotazioni } = await import('../src/modelli.mjs');
+  const { istruzioni, strumenti } = await import('../src/persona.mjs');
+  const a = { ...nuovaAzienda({ nome: 'Scuola di chitarra', tipo: 'personalizzato' }), compito: 'Insegna i primi tre accordi di chitarra.' };
+  assert.equal(conPrenotazioni(a), false);
+  const p = istruzioni(a);
+  assert.ok(p.includes('Insegna i primi tre accordi') && p.includes('termina_chiamata'));
+  assert.ok(!p.includes('controlla_disponibilita') && !p.includes('Orari di apertura') && !p.includes('Disponibilità'));
+  assert.deepEqual(strumenti(a).map((t) => t.name), ['termina_chiamata']);
+  const b = { ...a, prenotazioni: true };
+  assert.equal(strumenti(b).length, 3);
+  assert.ok(istruzioni(b).includes('controlla_disponibilita') && istruzioni(b).includes('Insegna i primi tre'));
+  console.log('✅ personalizzato ok');
+}

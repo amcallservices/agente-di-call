@@ -69,7 +69,9 @@ async function salvaDalForm(a, p, admin) {
     Object.assign(patch, {
       nome: taglia(p.nome, 80) || a.nome,
       tipo: TIPI[p.tipo] ? p.tipo : a.tipo,
-      info: taglia(p.info, 4000),
+      info: taglia(p.info, 8000),
+      compito: 'compito' in p ? taglia(p.compito, 8000) : (a.compito || ''),
+      prenotazioni: 'prenotazioni' in p ? p.prenotazioni === '1' : a.prenotazioni === true,
       domande: 'domande' in p ? leggiDomande(p.domande) : (a.domande || []),
       servizi: servizi.length ? servizi : a.servizi,
       capacita: intero(p.capacita, 1, 100, a.capacita),
