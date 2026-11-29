@@ -61,9 +61,7 @@ async function chiama(r) {
   const base = `${CONFIG.urlVoce}/twilio/${CONFIG.segreto}`;
   const corpo = new URLSearchParams({
     To: r.destinatario, From: r.da,
-    Url: `${base}/uscita?id=${r.id}`, Method: 'POST',
-    StatusCallback: `${base}/stato?id=${r.id}`, StatusCallbackMethod: 'POST', StatusCallbackEvent: 'completed',
-    Timeout: '30',
+    Url: `${base}/uscita?id=${r.id}`, Method: 'POST', // solo i parametri base: l'account di prova Twilio rifiuta gli altri
   });
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls.json`, { method: 'POST', headers: { Authorization: auth(), 'Content-Type': 'application/x-www-form-urlencoded' }, body: corpo });
   const j = await res.json().catch(() => ({}));
@@ -89,10 +87,18 @@ export async function avviaCoda() {
         try {
           const sid = await chiama(r);
           console.log(`📤 uscita ${r.id}: ${r.da} → ${r.destinatario} (${sid})`);
-          await new Promise((ok) => { const t = setTimeout(() => ok('timeout'), 8 * 60000); aspettaFine.set(r.id, (s) => { clearTimeout(t); ok(s); }); });
-          aspettaFine.delete(r.id);
+          // si guarda lo stato della chiamata ogni 4 secondi finché non finisce
+          let fine = null;
+          for (let i = 0; i < 120 && !fine; i++) {
+            await new Promise((ok) => setTimeout(ok, 4000));
+            const s = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls/${sid}.json`, { headers: { Authorization: auth() } }).then((x) => x.json()).catch(() => ({}));
+            if (['completed', 'busy', 'no-answer', 'failed', 'canceled'].includes(s.status)) fine = s;
+          }
           const dopo = await perId(r.id);
-          if (dopo?.stato === 'in_corso') await aggiorna(r.id, { stato: 'finita' });
+          if (dopo?.stato === 'in_corso') {
+            const mappa = { 'no-answer': 'senza_risposta', busy: 'senza_risposta', failed: 'fallita', canceled: 'fallita' };
+            await aggiorna(r.id, { stato: mappa[fine?.status] || 'finita', durataS: Number(fine?.duration) || 0 });
+          }
         } catch (e) {
           console.error('uscita fallita', e.message);
           await aggiorna(r.id, { stato: 'fallita', esito: { riepilogo: String(e.message).slice(0, 200) } });
