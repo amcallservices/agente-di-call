@@ -123,3 +123,13 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(!istruzioni({ ...a, domande: [] }).includes('# Domande iniziali'));
   console.log('✅ formazione ok');
 }
+
+// ── Campo ripetuto dal form (casella "prenotazioni") ──
+{
+  const { corpo } = await import('../src/rotte-pannello.mjs');
+  const b = await corpo({ body: { prenotazioni: ['0', '1'], nome: 'X' } });
+  assert.equal(b.prenotazioni, '1');
+  assert.equal(b.nome, 'X');
+  assert.equal((await corpo({ body: 'prenotazioni=0&prenotazioni=1' })).prenotazioni, '1');
+  console.log('✅ campi ripetuti ok');
+}

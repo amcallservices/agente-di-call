@@ -16,8 +16,9 @@ function èAdmin(req) {
   return Boolean(c) && uguali(c[1], sessioneAdmin());
 }
 
-async function corpo(req) {
-  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body; // già letto dalla piattaforma
+export async function corpo(req) {
+  // già letto dalla piattaforma: con campi ripetuti (il campo nascosto + la casella) arriva una lista, vale l'ultimo
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return Object.fromEntries(Object.entries(req.body).map(([k, v]) => [k, Array.isArray(v) ? v[v.length - 1] : v]));
   if (typeof req.body === 'string') return Object.fromEntries(new URLSearchParams(req.body));
   let s = '';
   for await (const c of req) { s += c; if (s.length > 200000) throw new Error('richiesta troppo grande'); }
