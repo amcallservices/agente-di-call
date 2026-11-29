@@ -30,6 +30,8 @@ const server = http.createServer(async (req, res) => {
     // Twilio: chiamata in arrivo
     if (req.method === 'POST' && url.pathname === `/twilio/${CONFIG.segreto}/voce`) {
       const p = await corpoForm(req);
+      // Chiamata di prova (Twilio chiama il cellulare): si comporta come se il cellulare avesse chiamato il numero Twilio
+      if (/^outbound/.test(p.Direction || '')) { const da = p.From; p.From = p.To; p.To = da; }
       let azienda = await perNumero(p.To);
       if (!azienda) { const tutte = await elenca(); if (tutte.length === 1) azienda = tutte[0]; } // con una sola attività non serve il numero
       if (!azienda) {
@@ -45,6 +47,20 @@ const server = http.createServer(async (req, res) => {
 <Response><Connect><Stream url="wss://${xml(host)}/media/${g}">
 <Parameter name="from" value="${xml(p.From)}"/><Parameter name="to" value="${xml(p.To)}"/>
 </Stream></Connect></Response>`);
+    }
+
+    // Chiamata di prova: Twilio chiama un cellulare e, quando risponde, parla l'assistente.
+    // Serve TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN. Vale solo tra numeri già registrati su un'attività.
+    if (req.method === 'GET' && url.pathname === `/prova/${CONFIG.segreto}`) {
+      const sid = process.env.TWILIO_ACCOUNT_SID, token = process.env.TWILIO_AUTH_TOKEN;
+      if (!sid || !token) return risposta(res, 503, 'text/plain; charset=utf-8', 'Mancano TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN su Railway.');
+      const a = url.searchParams.get('a') || '', da = url.searchParams.get('da') || '';
+      if (!(await perNumero(a)) || !(await perNumero(da))) return risposta(res, 400, 'text/plain; charset=utf-8', 'Usa ?a=<cellulare>&da=<numero Twilio>: entrambi devono essere numeri di attività registrate nel pannello.');
+      const corpo = new URLSearchParams({ To: a, From: da, Url: `${CONFIG.urlVoce}/twilio/${CONFIG.segreto}/voce`, Method: 'POST' });
+      const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Calls.json`, { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(`${sid}:${token}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' }, body: corpo });
+      const j = await r.json().catch(() => ({}));
+      console.log(`📞 prova: ${da} → ${a}: ${r.status} ${j.status || j.message || ''}`);
+      return risposta(res, r.ok ? 200 : 502, 'text/plain; charset=utf-8', r.ok ? 'Sto chiamando il tuo cellulare: rispondi tra pochi secondi.' : `Twilio ha rifiutato: ${j.message || r.status}`);
     }
 
     if (req.method === 'GET' && url.pathname === '/salute') {
