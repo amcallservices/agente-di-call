@@ -469,8 +469,14 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const post = await chiedi(scheda, { method: 'POST', headers: { cookie: `${cookieAdmin}; ${cookieUtente}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'azione=crediti&op=aggiungi&crediti=500' });
   assert.equal(post.status, 403);
   // il solo amministratore vede tutto
-  h = await (await chiedi(scheda, { headers: { cookie: cookieAdmin } })).text();
+  h = await (await chiedi(scheda + '?admin=1', { headers: { cookie: cookieAdmin } })).text();
   assert.ok(/Gestione crediti/.test(h));
+  // il link diretto senza ?admin=1, anche con il cookie admin, non è mai la vista admin
+  const rd = await chiedi(scheda, { headers: { cookie: cookieAdmin } });
+  assert.equal(rd.status, 303);
+  // con i due cookie e ?admin=1 vale comunque l'utente
+  h = await (await chiedi(scheda + '?admin=1', { headers: { cookie: `${cookieAdmin}; ${cookieUtente}` } })).text();
+  assert.ok(!/Gestione crediti/.test(h));
   // l'accesso dell'utente toglie il cookie dell'amministratore
   const rl = await chiedi('/accedi', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'email=cliente.browser%40esempio.it&password=password1' });
   assert.ok(rl.headers.getSetCookie().some((c) => c.startsWith('sess=;')));

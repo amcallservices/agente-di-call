@@ -414,8 +414,9 @@ export async function gestisciPannello(req, res, url) {
     const sessioneUtente = a.proprietario ? await utenteDa(req) : null;
     const èProprietario = Boolean(sessioneUtente && sessioneUtente.id === a.proprietario);
     const vistaUtente = url.searchParams.get('vista') === 'utente';
-    const admin = èAdmin(req) && !èProprietario && !vistaUtente;
-    if (a.proprietario && !admin && !èProprietario && !(vistaUtente && èAdmin(req))) { vai(res, '/accedi'); return true; }
+    // la scheda di un utente registrato si apre da amministratore solo dall'elenco admin (?admin=1): un link diretto è sempre la vista utente
+    const admin = èAdmin(req) && !èProprietario && !vistaUtente && (!a.proprietario || url.searchParams.get('admin') === '1');
+    if (a.proprietario && !admin && !èProprietario && !(vistaUtente && èAdmin(req) && url.searchParams.get('admin') === '1')) { vai(res, '/accedi'); return true; }
     const utente = a.proprietario ? await utentePerId(a.proprietario) : null;
     if (req.method === 'POST') {
       let nuova = a; let msg = 'Salvato.';
