@@ -267,7 +267,7 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 <label for="sal">Frase di saluto</label><span class="aiuto">Facoltativa. Se la lasci vuota usa quella standard. Deve dire che è un assistente virtuale (obbligo nell'UE).</span><input id="sal" name="saluto" value="${esc(a.saluto)}">
 <div class="anteprima">Chi chiama sentirà<b id="anteprima"></b></div></section>
 
-<div class="salva"><div><span id="stato">Le modifiche non sono ancora salvate.</span><button>Salva modifiche</button></div></div>
+<div class="salva"><div><span id="stato">Nessuna modifica da salvare.</span><button>Salva modifiche</button></div></div>
 </form>
 
 <section class="card" id="calendario"><header><h2>Google Calendar</h2><p>Dove finiscono gli appuntamenti.</p></header><form method="post">${blocco}</form></section></div>
