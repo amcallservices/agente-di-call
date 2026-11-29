@@ -12,7 +12,7 @@ try { mkdirSync(DATI, { recursive: true }); } catch {}
 const numero = (v, d) => (v === undefined || v === '' ? d : Number(v));
 
 export const CONFIG = {
-  porta: numero(process.env.PORTA, 5050),
+  porta: numero(process.env.PORTA || process.env.PORT, 5050),
   urlPubblico: (process.env.URL_PUBBLICO || '').replace(/\/$/, ''),
   // dove risponde il server delle chiamate (se diverso dal pannello): serve solo a mostrare il webhook Twilio
   urlVoce: (process.env.URL_SERVER_VOCE || process.env.URL_PUBBLICO || '').replace(/\/$/, ''),
