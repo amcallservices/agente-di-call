@@ -73,9 +73,10 @@ const server = http.createServer(async (req, res) => {
       return risposta(res, 200, 'text/plain; charset=utf-8', await avviaCoda());
     }
     // Twilio: la persona ha risposto
-    if (req.method === 'POST' && url.pathname === `/twilio/${CONFIG.segreto}/uscita`) {
+    const mpu = url.pathname.match(new RegExp(`^/twilio/${CONFIG.segreto}/uscita/([a-f0-9]+)$`));
+    if (req.method === 'POST' && mpu) {
       const p = await corpoForm(req);
-      const riga = await perId(url.searchParams.get('id') || '');
+      const riga = await perId(mpu[1]);
       if (!riga || riga.riga !== 'uscita') return risposta(res, 200, 'text/xml', dillo('Ci scusi, abbiamo sbagliato numero.'));
       const azienda = aziendaUscita(riga);
       console.log(`📞 uscita ${p.CallSid} → ${riga.contatto || riga.destinatario}`);

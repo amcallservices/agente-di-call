@@ -61,7 +61,7 @@ async function chiama(r) {
   const base = `${CONFIG.urlVoce}/twilio/${CONFIG.segreto}`;
   const corpo = new URLSearchParams({
     To: r.destinatario, From: r.da,
-    Url: `${base}/uscita?id=${r.id}`, Method: 'POST', // solo i parametri base: l'account di prova Twilio rifiuta gli altri
+    Url: `${base}/uscita/${r.id}`, Method: 'POST', // solo i parametri base: l'account di prova Twilio rifiuta gli altri
   });
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls.json`, { method: 'POST', headers: { Authorization: auth(), 'Content-Type': 'application/x-www-form-urlencoded' }, body: corpo });
   const j = await res.json().catch(() => ({}));
