@@ -71,6 +71,6 @@ ${FAQ.map(([q, a]) => `### ${q}\n${a}`).join('\n\n')}
 
 export const manifestJson = () => JSON.stringify({
   name: NOME_SITO, short_name: NOME_SITO, description: DESCRIZIONE, lang: 'it', start_url: '/', display: 'browser',
-  background_color: '#f4f6f8', theme_color: '#0a6c5a',
+  background_color: '#f4f7fc', theme_color: '#1d4ed8',
   icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }],
 });

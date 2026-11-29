@@ -35,7 +35,7 @@ const IC = {
 const ico = (n) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 
 const STILE = `
-:root{--bg:#f3f5f7;--sf:#fff;--ink:#121a22;--mu:#566170;--ln:#dfe4ea;--ac:#0a6c5a;--ach:#085748;--acs:#e2f1ed;--wr:#8a5200;--wrs:#fff3d9;--er:#a32018;--ers:#fdeceb;--r:12px;--rc:8px}
+:root{--bg:#f4f7fc;--sf:#fff;--ink:#0f1f3d;--mu:#4f5d78;--ln:#dbe3f0;--ac:#1d4ed8;--ach:#1e40af;--acs:#e8effd;--wr:#8a5200;--wrs:#fff3d9;--er:#a32018;--ers:#fdeceb;--r:12px;--rc:8px}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif}
 a{color:var(--ac)}
@@ -50,9 +50,9 @@ h2{font-size:1.1rem;line-height:1.3;margin:0;font-weight:650;letter-spacing:-.01
 label{display:block;font-weight:600;margin:16px 0 6px;font-size:.95rem}
 .card label:first-of-type{margin-top:0}
 .aiuto{display:block;color:var(--mu);font-weight:400;font-size:.88rem;margin:2px 0 6px;text-wrap:pretty}
-input,select,textarea{width:100%;font:inherit;color:var(--ink);padding:11px 12px;min-height:44px;border:1px solid #c3cad3;border-radius:var(--rc);background:#fff;transition:border-color .18s,box-shadow .18s}
-input:hover,select:hover,textarea:hover{border-color:#8f99a6}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #7fc4b6;outline-offset:2px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);padding:11px 12px;min-height:44px;border:1px solid #c2cce0;border-radius:var(--rc);background:#fff;transition:border-color .18s,box-shadow .18s}
+input:hover,select:hover,textarea:hover{border-color:#8a96b0}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #93b4f5;outline-offset:2px}
 textarea{min-height:120px;resize:vertical}
 .due{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tre{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 @media(max-width:560px){.due,.tre{grid-template-columns:1fr}.card{padding:16px}}
@@ -63,23 +63,23 @@ textarea{min-height:120px;resize:vertical}
 @media(hover:hover){.btn.sec:hover,button.sec:hover{background:var(--acs);border-color:var(--ac)}}
 .btn.pic,button.pic{min-height:36px;padding:0 12px;font-size:.92rem}
 button.ghost{background:transparent;border-color:transparent;color:var(--mu)}
-@media(hover:hover){button.ghost:hover{background:#eceff2;color:var(--ink);border-color:transparent}}
+@media(hover:hover){button.ghost:hover{background:#e9eef7;color:var(--ink);border-color:transparent}}
 button.peri{background:#fff;color:var(--er);border-color:#e6b9b5}
 @media(hover:hover){button.peri:hover{background:var(--ers);border-color:var(--er)}}
 .ico{width:18px;height:18px;flex:none}
-.chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 10px;border-radius:999px;font-size:.85rem;font-weight:600;background:#eceff2;color:var(--mu)}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 10px;border-radius:999px;font-size:.85rem;font-weight:600;background:#e9eef7;color:var(--mu)}
 .chip.ok{background:var(--acs);color:var(--ach)}.chip.wr{background:var(--wrs);color:var(--wr)}.chip .ico{width:14px;height:14px}
-.msg{border-radius:var(--rc);padding:12px 14px;margin:0 0 16px;background:var(--acs);color:#083f34;font-weight:600}
+.msg{border-radius:var(--rc);padding:12px 14px;margin:0 0 16px;background:var(--acs);color:#1e3a8a;font-weight:600}
 .msg.er{background:var(--ers);color:var(--er)}
 .passi{list-style:none;margin:0;padding:0}
 .passi li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--ln)}
 .passi li:first-child{border-top:0;padding-top:0}.passi li:last-child{padding-bottom:0}
-.tondo{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #b4bcc6;display:grid;place-items:center;color:#fff;margin-top:1px}
+.tondo{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #b3bfd6;display:grid;place-items:center;color:#fff;margin-top:1px}
 .tondo .ico{width:15px;height:15px;stroke-width:3}
 .fatto .tondo{background:var(--ac);border-color:var(--ac)}
 .passi strong{display:block;line-height:1.3}.passi small{color:var(--mu);font-size:.9rem}
 .passi .btn{margin-top:8px}
-.barra{height:6px;background:#e7ebef;border-radius:99px;overflow:hidden;margin:12px 0 0}.barra i{display:block;height:100%;background:var(--ac);border-radius:99px}
+.barra{height:6px;background:#e4eaf5;border-radius:99px;overflow:hidden;margin:12px 0 0}.barra i{display:block;height:100%;background:var(--ac);border-radius:99px}
 .numero{font-size:1.35rem;font-weight:700;letter-spacing:.01em;font-variant-numeric:tabular-nums}
 .azioni{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .giorno{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;align-items:start;padding:12px 0;border-top:1px solid var(--ln)}
@@ -87,10 +87,10 @@ button.peri{background:#fff;color:var(--er);border-color:#e6b9b5}
 @media(max-width:560px){.giorno{grid-template-columns:1fr}}
 .interr{display:flex;align-items:center;gap:10px;font-weight:600;margin:0;min-height:44px;cursor:pointer}
 .interr input{position:absolute;opacity:0;width:1px;height:1px}
-.interr .sw{flex:none;width:44px;height:26px;border-radius:99px;background:#b4bcc6;position:relative;transition:background-color .18s}
+.interr .sw{flex:none;width:44px;height:26px;border-radius:99px;background:#b3bfd6;position:relative;transition:background-color .18s}
 .interr .sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s}
 .interr input:checked+.sw{background:var(--ac)}.interr input:checked+.sw:after{transform:translateX(18px)}
-.interr input:focus-visible+.sw{outline:3px solid #7fc4b6;outline-offset:2px}
+.interr input:focus-visible+.sw{outline:3px solid #93b4f5;outline-offset:2px}
 .fasce{display:grid;gap:8px}.fascia{display:flex;align-items:center;gap:8px}.fascia input{min-width:0}.fascia span{color:var(--mu)}
 .chiuso{color:var(--mu);margin:0;min-height:44px;display:flex;align-items:center}
 .servizio{display:grid;grid-template-columns:1fr 96px 120px 44px;gap:8px;margin:0 0 8px}
@@ -101,7 +101,7 @@ button.peri{background:#fff;color:var(--er);border-color:#e6b9b5}
 .domanda button{padding:0}
 details.avanzate{margin-top:16px;border-top:1px solid var(--ln);padding-top:12px}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;color:var(--ac)}
-.anteprima{margin-top:14px;padding:12px 14px;border-radius:var(--rc);background:#f1f3f6;color:var(--mu);font-size:.95rem}.anteprima b{display:block;color:var(--ink);font-weight:600;margin-top:2px}
+.anteprima{margin-top:14px;padding:12px 14px;border-radius:var(--rc);background:#eef2f9;color:var(--mu);font-size:.95rem}.anteprima b{display:block;color:var(--ink);font-weight:600;margin-top:2px}
 .salva{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid var(--ln);padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:5}
 .salva div{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between}
 .salva span{color:var(--mu);font-size:.92rem}
@@ -110,7 +110,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 .att .azioni{align-items:center}.att .azioni form{margin:0 0 0 auto}
 .vuoto{text-align:center;padding:28px 16px;color:var(--mu)}
 .guida ol{margin:10px 0 0;padding-left:1.2em}.guida li{margin:4px 0}
-code{background:#eceff2;padding:2px 6px;border-radius:6px;word-break:break-all;font-size:.88rem}
+code{background:#e9eef7;padding:2px 6px;border-radius:6px;word-break:break-all;font-size:.88rem}
 .cod input{flex:1;margin:0;min-width:0}.cod{display:flex;gap:8px;align-items:stretch;margin-top:10px}.cod code{flex:1;padding:10px 12px;border-radius:var(--rc);display:block}
 details.nuova{margin:0 0 16px}details.nuova>summary{list-style:none;background:var(--ac);color:#fff;border-radius:var(--rc);padding:0 18px;display:inline-flex;gap:8px;width:auto}
 details.nuova[open]>summary{margin-bottom:12px}
@@ -118,14 +118,14 @@ details.nuova[open]>summary{margin-bottom:12px}
 .testo{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);padding:24px;max-width:720px;margin:0 auto}
 .testo h1{margin-bottom:.6em}.testo h2{margin:1.4em 0 .4em}.testo p{margin:.5em 0}
 .piede{display:flex;gap:18px;flex-wrap:wrap;margin:20px auto 0;max-width:720px;font-size:.92rem}
-.vai{position:sticky;top:0;z-index:4;display:flex;gap:6px;overflow-x:auto;margin:0 -16px 16px;padding:8px 16px;background:rgba(243,245,247,.94);scrollbar-width:none}
+.vai{position:sticky;top:0;z-index:4;display:flex;gap:6px;overflow-x:auto;margin:0 -16px 16px;padding:8px 16px;background:rgba(244,247,252,.94);scrollbar-width:none}
 .vai::-webkit-scrollbar{display:none}
 .vai a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;color:var(--mu);font-weight:600;font-size:.92rem;text-decoration:none;border:1px solid transparent;transition:background-color .18s,color .18s}
-@media(hover:hover){.vai a:hover{background:#e3e8ec;color:var(--ink)}}
+@media(hover:hover){.vai a:hover{background:#e1e8f5;color:var(--ink)}}
 .vai a.on{background:var(--ac);color:#fff}
 .card{scroll-margin-top:64px}
 .sug{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
-.sug button{min-height:36px;padding:0 12px;font-size:.9rem;font-weight:500;background:#fff;color:var(--ink);border-color:#c3cad3}
+.sug button{min-height:36px;padding:0 12px;font-size:.9rem;font-weight:500;background:#fff;color:var(--ink);border-color:#c2cce0}
 @media(hover:hover){.sug button:hover{background:var(--acs);border-color:var(--ac);color:var(--ach)}}
 .sug .aiuto{width:100%;margin:0}
 .riep{display:flex;flex-wrap:wrap;gap:8px 20px;margin:14px 0 0;color:var(--mu)}
@@ -134,7 +134,7 @@ details.nuova[open]>summary{margin-bottom:12px}
 .altro{position:relative;margin-left:auto}
 .altro summary{list-style:none;min-height:44px;padding:0 12px;border-radius:var(--rc);color:var(--mu);font-weight:600;cursor:pointer;display:inline-flex;align-items:center}
 .altro summary::-webkit-details-marker{display:none}
-@media(hover:hover){.altro summary:hover{background:#eceff2;color:var(--ink)}}
+@media(hover:hover){.altro summary:hover{background:#e9eef7;color:var(--ink)}}
 .altro form{margin:6px 0 0}
 .avviso{margin-top:12px;padding:10px 12px;border-radius:var(--rc);background:var(--wrs);color:var(--wr);font-size:.92rem;font-weight:600}
 details.guida>summary{padding:0;color:var(--ink);font-size:1.1rem;font-weight:650}
@@ -150,21 +150,21 @@ html{scroll-behavior:smooth}
 .shell .vai a.on{background:var(--acs);color:var(--ach)}}
 @media(min-width:1200px){.shell{grid-template-columns:210px minmax(0,1fr) 320px}}
 .vai a{gap:8px}
-.pt{width:10px;height:10px;border-radius:50%;border:2px solid #b4bcc6;flex:none}.pt.ok{background:var(--ac);border-color:var(--ac)}
+.pt{width:10px;height:10px;border-radius:50%;border:2px solid #b3bfd6;flex:none}.pt.ok{background:var(--ac);border-color:var(--ac)}
 .anteprima-col{display:none}
 @media(min-width:1200px){.anteprima-col{display:block;position:sticky;top:24px}}
 .tel{background:var(--sf);border:1px solid var(--ln);border-radius:24px;padding:18px;display:grid;gap:16px}
 .tel .pv-t{font-size:.76rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mu)}
 .tel ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:.93rem}
 .tel li{display:flex;justify-content:space-between;gap:12px}.tel li span:last-child{color:var(--mu);text-align:right}
-.pv-b{margin-top:8px;padding:10px 14px;border-radius:16px;border-bottom-left-radius:4px;background:var(--acs);color:#06382e;line-height:1.45}
+.pv-b{margin-top:8px;padding:10px 14px;border-radius:16px;border-bottom-left-radius:4px;background:var(--acs);color:#172e6e;line-height:1.45}
 .anteprima-col .aiuto{margin:10px 4px 0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;z-index:30;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;max-width:calc(100% - 32px);transition:opacity .25s,transform .25s;pointer-events:none}
 .toast.alto{bottom:92px}.toast.on{opacity:1;transform:translate(-50%,0)}.toast.er{background:var(--er)}
 .filtri{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:0 0 16px}
 .sch{display:flex;gap:6px;flex-wrap:wrap}
 .sch button{min-height:40px;padding:0 14px;border-radius:999px;background:transparent;color:var(--mu);border:1px solid transparent;font-weight:600}
-@media(hover:hover){.sch button:hover{background:#e3e8ec;color:var(--ink);border-color:transparent}}
+@media(hover:hover){.sch button:hover{background:#e1e8f5;color:var(--ink);border-color:transparent}}
 .sch button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .sch b{font-weight:600;opacity:.7;margin-left:6px}
 .cerca{max-width:280px;margin:0}
@@ -178,8 +178,8 @@ html{scroll-behavior:smooth}
 .ver .ok{color:var(--ach)}.ver .no{color:var(--wr)}
 .ver .v{color:var(--mu);margin-left:auto;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%}
 .att .azioni{margin-top:auto;padding-top:2px}
-dialog{border:1px solid var(--ln);border-radius:16px;padding:24px;width:calc(100% - 32px);max-width:480px;color:var(--ink);background:var(--sf);box-shadow:0 24px 60px rgba(18,26,34,.2)}
-dialog::backdrop{background:rgba(18,26,34,.45)}
+dialog{border:1px solid var(--ln);border-radius:16px;padding:24px;width:calc(100% - 32px);max-width:480px;color:var(--ink);background:var(--sf);box-shadow:0 24px 60px rgba(15,31,61,.2)}
+dialog::backdrop{background:rgba(15,31,61,.45)}
 dialog[open]{animation:entra .22s cubic-bezier(.22,1,.36,1)}
 dialog h2{margin:0 0 4px}dialog .azioni{justify-content:flex-end}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -189,18 +189,18 @@ const STILE_EXTRA = `
 .schede{display:flex;gap:4px;margin:0 0 20px;border-bottom:1px solid var(--ln);overflow-x:auto;scrollbar-width:none}.schede::-webkit-scrollbar{display:none}
 .schede .scheda{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 16px;margin:0 0 -1px;background:none;color:var(--mu);border:0;border-bottom:3px solid transparent;border-radius:var(--rc) var(--rc) 0 0;font-weight:600;cursor:pointer;transition:color .18s,background-color .18s}
 .schede .scheda svg{width:18px;height:18px}
-@media(hover:hover){.schede .scheda:hover{background:#e9eef1;color:var(--ink)}}
+@media(hover:hover){.schede .scheda:hover{background:#e6ecf7;color:var(--ink)}}
 .schede .scheda[aria-selected=true]{color:var(--ac);border-bottom-color:var(--ac)}
 .schede a.scheda{text-decoration:none}.schede .scheda[aria-current=page]{color:var(--ac);border-bottom-color:var(--ac)}
 .schede .scheda:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
 .pannello[hidden]{display:none!important}.pannello{animation:entra .25s cubic-bezier(.22,1,.36,1) both}
-.modo{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:12px 14px;margin:0 0 16px;border-radius:var(--rc);background:var(--acs);color:#083f34}
+.modo{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:12px 14px;margin:0 0 16px;border-radius:var(--rc);background:var(--acs);color:#1e3a8a}
 .modo b{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--ac);color:#fff;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase}
 .modo span{flex:1 1 260px}.modo a{font-weight:600;white-space:nowrap}
 
 .skip{position:absolute;left:-999px;top:8px;z-index:60;background:#fff;color:var(--ink);padding:10px 14px;border-radius:var(--rc);font-weight:600}.skip:focus{left:8px}
 .card{transition:box-shadow .2s,border-color .2s}
-@media(hover:hover){.card:hover{border-color:#c6cdd5;box-shadow:0 8px 24px rgba(18,26,34,.06)}}
+@media(hover:hover){.card:hover{border-color:#c4cde0;box-shadow:0 8px 24px rgba(15,31,61,.06)}}
 main>*,.colmain>.card,.colmain>form>.card,.app>.card,.duecol>.card,.perc{animation:entra .4s cubic-bezier(.22,1,.36,1) both}
 .top .btn,.titolo .btn{white-space:nowrap}
 .perc{margin:0 0 20px}
@@ -208,27 +208,27 @@ main>*,.colmain>.card,.colmain>form>.card,.app>.card,.duecol>.card,.perc{animati
 .perc-t h2{font-size:1.25rem}.perc-t .sub{margin-top:4px}
 .perc ol{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;counter-reset:ps}
 .perc li a{display:flex;flex-direction:column;gap:6px;height:100%;padding:14px;border:1px solid var(--ln);border-radius:var(--rc);text-decoration:none;color:var(--ink);background:#fff;transition:border-color .18s,background-color .18s,transform .15s,box-shadow .18s}
-@media(hover:hover){.perc li a:hover{border-color:var(--ac);transform:translateY(-2px);box-shadow:0 8px 20px rgba(10,108,90,.1)}}
-.perc li.ok a{background:var(--acs);border-color:#b9ddd4}
-.perc li.ora a{border-color:var(--ac);box-shadow:0 0 0 3px #cfe8e2}
-.perc .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#eceff2;color:var(--mu);font-weight:700;font-size:.92rem}
+@media(hover:hover){.perc li a:hover{border-color:var(--ac);transform:translateY(-2px);box-shadow:0 8px 20px rgba(29,78,216,.1)}}
+.perc li.ok a{background:var(--acs);border-color:#b7cdf5}
+.perc li.ora a{border-color:var(--ac);box-shadow:0 0 0 3px #cddcf8}
+.perc .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#e9eef7;color:var(--mu);font-weight:700;font-size:.92rem}
 .perc li.ok .n{background:var(--ac);color:#fff}.perc li.ora .n{background:var(--ink);color:#fff}
 .perc .n .ico{width:16px;height:16px;stroke-width:3}
 .perc strong{line-height:1.25}.perc small{color:var(--mu);font-size:.88rem;line-height:1.35}
-.perc li.ok small{color:#2d5d52}
+.perc li.ok small{color:#2c4a8a}
 .duecol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start;margin:0 0 20px}
 .duecol>.card{margin:0!important}
-.tour-fab{position:fixed;right:16px;bottom:16px;z-index:7;min-height:44px;padding:0 16px;border-radius:999px;background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:0 8px 24px rgba(18,26,34,.25)}
-@media(hover:hover){.tour-fab:hover{background:#27323d;border-color:#27323d}}
+.tour-fab{position:fixed;right:16px;bottom:16px;z-index:7;min-height:44px;padding:0 16px;border-radius:999px;background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:0 8px 24px rgba(15,31,61,.25)}
+@media(hover:hover){.tour-fab:hover{background:#1a2d52;border-color:#1a2d52}}
 .tour-fab.su{bottom:88px}
 @media(max-width:560px){.tour-fab .et{display:none}.tour-fab{width:48px;padding:0}}
 .tv-blocco{position:fixed;inset:0;z-index:40;background:transparent}
-.tv-ev{position:fixed;z-index:41;border-radius:14px;box-shadow:0 0 0 9999px rgba(18,26,34,.58);outline:3px solid #fff;pointer-events:none;transition:top .3s cubic-bezier(.22,1,.36,1),left .3s cubic-bezier(.22,1,.36,1),width .3s cubic-bezier(.22,1,.36,1),height .3s cubic-bezier(.22,1,.36,1)}
+.tv-ev{position:fixed;z-index:41;border-radius:14px;box-shadow:0 0 0 9999px rgba(15,31,61,.58);outline:3px solid #fff;pointer-events:none;transition:top .3s cubic-bezier(.22,1,.36,1),left .3s cubic-bezier(.22,1,.36,1),width .3s cubic-bezier(.22,1,.36,1),height .3s cubic-bezier(.22,1,.36,1)}
 .tv-ev.pieno{top:50%!important;left:50%!important;width:0!important;height:0!important;outline:0}
-.tv-box{position:fixed;z-index:42;width:min(360px,calc(100% - 24px));background:var(--sf);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(18,26,34,.35);animation:entra .25s cubic-bezier(.22,1,.36,1) both}
+.tv-box{position:fixed;z-index:42;width:min(360px,calc(100% - 24px));background:var(--sf);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(15,31,61,.35);animation:entra .25s cubic-bezier(.22,1,.36,1) both}
 .tv-box h3{margin:0 0 6px;font-size:1.1rem;line-height:1.3}.tv-box p{margin:0;color:var(--mu)}
 .tv-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
-.tv-pt{display:flex;gap:5px;align-items:center}.tv-pt i{width:7px;height:7px;border-radius:99px;background:#c3cad3;transition:width .2s,background-color .2s}.tv-pt i.on{width:20px;background:var(--ac)}
+.tv-pt{display:flex;gap:5px;align-items:center}.tv-pt i{width:7px;height:7px;border-radius:99px;background:#c2cce0;transition:width .2s,background-color .2s}.tv-pt i.on{width:20px;background:var(--ac)}
 .tv-az{display:flex;gap:8px}.tv-az button{min-height:40px;padding:0 14px}
 .tv-x{position:absolute;top:8px;right:8px;min-height:36px;width:36px;padding:0}
 @media(prefers-reduced-motion:reduce){main>*,.colmain>.card,.colmain>form>.card,.app>.card,.duecol>.card,.perc,.tv-box{animation:none!important}.tv-ev{transition:none!important}html{scroll-behavior:auto}}
@@ -290,6 +290,50 @@ window.preparaTour=function(chiave,passi,auto){
 })();
 </script>`;
 const tour = (chiave, passi, auto) => `<script>preparaTour(${JSON.stringify(chiave)},${JSON.stringify(passi).replace(/</g, '\\u003c')},${auto ? 'true' : 'false'})</script>`;
+// Visite guidate delle pagine dell'area amministratore e delle chiamate in uscita (si riaprono dal pulsante "Visita guidata")
+const PASSI_ADMIN = [
+  { t: 'Il pannello amministratore', d: 'Da qui gestisci tutti i clienti: crei le attività, controlli lo stato, assegni i numeri e vedi i costi. Questa guida si riapre quando vuoi.' },
+  { s: '.schede', t: 'Il menu', d: 'Tre aree: Attività (i tuoi clienti), Chiamate in uscita (le chiamate che fa l\'assistente) e Registro e costi (ogni chiamata con il suo costo).' },
+  { s: '[data-apri="dlgNuova"]', t: 'Nuova attività', d: 'Crei un cliente a mano. Chi si registra da solo compare qui senza che tu faccia nulla.' },
+  { s: '.filtri', t: 'Filtra e cerca', d: 'Vedi tutte le attività, solo quelle pronte a ricevere chiamate o quelle da completare. La ricerca trova un cliente dal nome.' },
+  { s: '.att', t: 'Una attività', d: 'Il segno di spunta dice cosa è a posto: numero, calendario, crediti e contenuti. "Pronta" vuol dire che può ricevere chiamate.' },
+  { s: '.att .azioni', t: 'Cosa puoi fare', d: 'Apri la scheda (qui assegni il numero e gestisci i crediti), prova l\'assistente, copia il link del cliente o elimini l\'attività.' },
+  { s: '[data-apri="dlgGuida"]', t: 'Collegare Twilio', d: 'La guida per collegare un numero Twilio al server delle chiamate: lo stesso indirizzo vale per tutti i numeri.' },
+];
+const PASSI_USCITA = (admin) => [
+  { t: 'Le chiamate in uscita', d: 'Qui dici all\'assistente chi chiamare e cosa chiedere. Puoi provare tutto dal browser prima di far partire chiamate vere.' },
+  { s: '.modo', t: 'Entrata o uscita', d: 'Questa fascia ti ricorda sempre cosa stai impostando: qui le chiamate che fa l\'assistente. Quelle che ricevi si impostano nella scheda.' },
+  { s: '#is', t: 'Le istruzioni', d: 'Scrivi perché chiama e cosa deve dire, come lo spiegheresti a una persona. Più sei preciso, meglio fa la telefonata.' },
+  { s: '#dq', t: 'Le domande', d: 'Una per riga, al massimo 20. Se lasci vuoto sceglie lui le domande più adatte. Le risposte finiscono nel registro.' },
+  { s: '#as', t: 'Nome e voce', d: 'Scegli come si chiama l\'assistente, la voce e il modello: quello economico costa meno al minuto, quello preciso capisce meglio.' },
+  { s: '#numeri', t: 'Chi chiamare', d: admin ? 'Scrivi i numeri, uno per riga, con il prefisso (+39). Puoi aggiungere il nome dopo il numero.' : 'Scrivi i numeri, uno per riga, con il prefisso (+39). Servono il numero attivo e i crediti.' },
+  { s: 'button[value="browser"]', t: 'Prova nel browser', d: 'Fai tu la parte della persona che riceve la chiamata. Costa crediti come una chiamata vera, ma non serve il numero.' },
+];
+const PASSI_REGISTRO = [
+  { t: 'Registro e costi', d: 'Ogni chiamata con durata, operazioni e costo. I costi sono stime in dollari: la fattura vera è quella di OpenAI e Twilio.' },
+  { s: '.schede', t: 'Il menu', d: 'Da qui torni alle attività o alle chiamate in uscita.' },
+  { s: '#r-riepilogo', t: 'Oggi, mese, totale', d: 'Quanto è costato il servizio in questi periodi, diviso tra OpenAI e Twilio.' },
+  { s: '#r-csv', t: 'Scarica i dati', d: 'Un file CSV con tutto, per analizzarlo in un foglio di calcolo: costi, esiti, risposte e trascrizioni.' },
+  { s: '#r-elenco', t: 'Le chiamate', d: 'Per ognuna vedi chi, quando, quanto è durata, l\'esito e il riepilogo. Apri i dettagli per consumi e trascrizione.' },
+];
+
+const PASSI_SCHEDA_ADMIN = [
+  { t: 'La scheda di un cliente', d: 'Stai guardando la scheda come amministratore. Qui vedi tutto di questa attività e puoi assegnare il numero e gestire i crediti. Il cliente vede solo la sua.' },
+  { s: '#schede', t: 'Le schede', d: 'Inizio (percorso del cliente), Numero e crediti, Il tuo assistente e Account.' },
+  { s: '#crediti', tab: 'numero', t: 'Gestione crediti', d: 'Sotto il saldo trovi i comandi per aggiungere o togliere crediti e per rendere illimitata l\'attività. L\'utente non vede questi comandi.' },
+  { s: '#numero-sez', tab: 'numero', t: 'Stato del numero', d: 'Se il cliente ha pagato il numero virtuale, qui vedi che è da attivare. Dopo averlo acquistato su Twilio scrivilo nella scheda "Il tuo assistente".' },
+  { s: '#numero', tab: 'assistente', t: 'Il numero Twilio', d: 'Scrivi qui il numero con il prefisso (+39…) e salva: al cliente arriva un\'email che il numero è attivo.' },
+  { s: '#attivita', tab: 'assistente', t: 'Le informazioni', d: 'Le informazioni che usa l\'assistente: le scrive di solito il cliente, ma puoi modificarle anche tu.' },
+  { s: '.salva', tab: 'assistente', t: 'Salva', d: 'Ogni modifica diventa attiva solo dopo "Salva modifiche".' },
+  { s: '#vai-uscita', tab: 'inizio', t: 'Chiamate in uscita', d: 'Le chiamate in uscita di questa attività si impostano da qui.' },
+];
+const PASSI_REGISTRATI = [
+  { t: 'Crea il tuo account', d: 'Bastano pochi dati. Dopo la registrazione compri i crediti, descrivi la tua attività e provi l\'assistente.' },
+  { s: '#na', t: 'Il nome della tua attività', d: 'Lo userà l\'assistente per presentarsi a chi chiama.' },
+  { s: '#em', t: 'La tua email', d: 'Ti serve per accedere e per ricevere le comunicazioni importanti, come l\'attivazione del numero.' },
+  { s: '#pw', t: 'La password', d: 'Almeno 8 caratteri. Ti consigliamo una password che non usi altrove.' },
+];
+
 const BTN_TOUR = (extra = '') => `<button type="button" class="sec pic" data-tour${extra}>${ico('help')}Visita guidata</button>`;
 
 const ICONE_HEAD = '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">';
@@ -306,7 +350,7 @@ function metaPagina(titolo, { pubblica, descrizione = DESCRIZIONE, percorso = ''
 const pagina = (titolo, corpo, { pubblica = false, larga = false, descrizione, percorso, schema } = {}) => `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${metaPagina(titolo, { pubblica, descrizione, percorso, schema })}<title>${esc(titolo)}</title>
 ${ICONE_HEAD}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;650;700&display=swap" rel="stylesheet">
-<meta name="theme-color" content="#0a6c5a"><style>${STILE}${STILE_EXTRA}</style></head><body>${TOUR_JS}<a class="skip" href="#contenuto">Vai al contenuto</a><div id="contenuto">${corpo}</div></body></html>`;
+<meta name="theme-color" content="#1d4ed8"><style>${STILE}${STILE_EXTRA}</style></head><body>${TOUR_JS}<a class="skip" href="#contenuto">Vai al contenuto</a><div id="contenuto">${corpo}</div></body></html>`;
 
 // Menu unico dell'area amministratore: stesse voci su tutte le pagine, quella aperta è evidenziata
 const navAdmin = (k) => `<nav class="schede" aria-label="Area amministratore">${[['attivita', '/admin', 'Attività', 'home'], ['uscita', '/admin/uscita', 'Chiamate in uscita', 'phone'], ['registro', '/admin/registro', 'Registro e costi', 'euro']].map(([id, href, t, ic]) => `<a class="scheda" href="${href}"${id === k ? ' aria-current="page"' : ''}>${ico(ic)}<span>${t}</span></a>`).join('')}</nav>`;
@@ -352,8 +396,10 @@ ${doppio.length ? `<div class="avviso" role="alert">Questo numero è usato anche
   }).join('');
   const webhook = `${CONFIG.urlVoce}/twilio/${CONFIG.segreto}/voce`;
   return pagina('Attività', `<div class="app med">
-<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><span style="display:flex;gap:8px"><button type="button" class="ghost pic" data-apri="dlgGuida">Collegare Twilio</button><a class="btn sec pic" href="/">Vai al sito</a></span></div>
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><span style="display:flex;gap:8px">${BTN_TOUR()}<button type="button" class="ghost pic" data-apri="dlgGuida">Collegare Twilio</button><a class="btn sec pic" href="/">Vai al sito</a></span></div>
 ${navAdmin('attivita')}
+<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
+${tour('tour-admin', PASSI_ADMIN, false)}
 <div class="titolo"><div><h1>Le tue attività</h1><p class="sub">${aziende.length ? `${aziende.length} ${aziende.length === 1 ? 'attività' : 'attività'}, ${pronte} ${pronte === 1 ? 'pronta' : 'pronte'} a ricevere chiamate.` : 'Ogni attività ha un numero di telefono, un assistente e un calendario.'}</p></div><button type="button" data-apri="dlgNuova">${ico('plus')}Nuova attività</button></div>
 ${(() => { const da = aziende.filter((a) => statoNumero(a).codice === 'da_attivare'), ri = aziende.filter((a) => statoNumero(a).codice === 'da_rilasciare'); return da.length || ri.length ? `<div class="avviso" role="alert">${da.length ? `<b>Numeri da attivare su Twilio:</b> ${esc(da.map((a) => a.nome).join(', '))}. ` : ''}${ri.length ? `<b>Numeri da rilasciare:</b> ${esc(ri.map((a) => a.nome).join(', '))}.` : ''}</div>` : ''; })()}
 ${aziende.length ? `<div class="filtri"><div class="sch" role="group" aria-label="Filtra le attività"><button type="button" data-f="tutte" aria-pressed="true">Tutte<b>${aziende.length}</b></button><button type="button" data-f="pronte" aria-pressed="false">Pronte<b>${pronte}</b></button><button type="button" data-f="da" aria-pressed="false">Da completare<b>${aziende.length - pronte}</b></button></div>
@@ -408,8 +454,10 @@ export function paginaUscita(righe, { messaggio = '', link = '', valori = {}, tw
 ${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.richiamare_quando ? `<p class="sub" style="margin:4px 0 0">Richiamare: ${esc(e.richiamare_quando)}</p>` : ''}${dettaglio}</article>`;
   }).join('');
   return pagina('Chiamate in uscita', `<div class="app med">
-<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><a class=\"btn sec pic\" href=\"/\">Vai al sito</a></div>
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><span style="display:flex;gap:8px">${BTN_TOUR()}<a class="btn sec pic" href="/">Vai al sito</a></span></div>
 ${navAdmin('uscita')}
+<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
+${tour('tour-uscita-admin', PASSI_USCITA(true), false)}
 <div class="titolo"><div><h1>Chiamate in uscita</h1><p class="sub">Solo per l'amministratore. L'assistente chiama i numeri che inserisci e fa le domande che scrivi.</p></div></div>
 ${modo('uscita', '/admin')}
 ${twilio ? '' : '<div class="avviso" role="alert">Sul server delle chiamate (Railway) mancano TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN: le prove nel browser funzionano, le chiamate vere no.</div>'}
@@ -476,12 +524,14 @@ export function paginaRegistro(righe, messaggio = '') {
 <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Operazioni e consumi</summary>${ops ? `<ul style="list-style:none;padding:0;margin:8px 0">${ops}</ul>` : '<p class="sub">Nessuna operazione.</p>'}<p class="sub" style="margin:4px 0 0">Token audio: ${(u.aIn || 0) + (u.aInC || 0)} in, ${u.aOut || 0} out. Token testo: ${(u.tIn || 0) + (u.tInC || 0)} in, ${u.tOut || 0} out.</p></details></article>`;
   }).join('');
   return pagina('Registro', `<div class="app med">
-<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><a class=\"btn sec pic\" href=\"/\">Vai al sito</a></div>
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><span style="display:flex;gap:8px">${BTN_TOUR()}<a class="btn sec pic" href="/">Vai al sito</a></span></div>
 ${navAdmin('registro')}
+<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
+${tour('tour-registro', PASSI_REGISTRO, false)}
 <div class="titolo"><div><h1>Registro e costi</h1><p class="sub">Ogni chiamata con durata, operazioni e costo. I costi sono stime in dollari: OpenAI dai token realmente usati, Twilio dai minuti (listino Italia). La fattura vera è quella dei fornitori.</p></div></div>
-<div class="griglia" style="margin-bottom:20px">${blocco('Oggi', oggi)}${blocco('Ultimi 30 giorni', mese)}${blocco('Tutto il registro', tutto)}</div>
-${`<h2>Scarica per analisi</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px"><a class="btn pic" href="/admin/registro/tutto.csv">${ico('download')}Tutto in un file (CSV)</a><a class="btn sec pic" href="/admin/registro/chiamate.csv">${ico('download')}Chiamate (CSV)</a><a class="btn sec pic" href="/admin/registro/operazioni.csv">${ico('download')}Operazioni (CSV)</a><a class="btn sec pic" href="/admin/registro/riepilogo.csv">${ico('download')}Riepilogo per giorno (CSV)</a></div>${righe.some((r) => r.stimato) ? '<p class="sub">Le chiamate in uscita già fatte prima del registro sono state aggiunte con il costo OpenAI stimato dai minuti (colonna costo_stimato = si). Le chiamate in entrata e le prove nel browser precedenti non erano state salvate e non si possono recuperare.</p>' : ''}`}${tabella ? `<h2>Per attività</h2><div class="card" style="overflow-x:auto;margin-bottom:24px"><table style="width:100%;border-collapse:collapse;font-size:.95rem"><thead><tr style="text-align:left"><th>Attività</th><th>Chiamate</th><th>Minuti</th><th>OpenAI</th><th>Twilio</th><th>Totale</th></tr></thead><tbody>${tabella}</tbody></table></div>` : ''}
-<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Chiamate</h2>${righe.length ? `<form method="post" action="/admin/registro" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutto il registro? I file CSV scaricati restano, i dati qui no.')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutto</button></form>` : ''}</div>${elenco || '<div class="card vuoto">Ancora nessuna chiamata registrata. Compaiono qui al termine di ogni chiamata, anche di prova.</div>'}
+<div class="griglia" id="r-riepilogo" style="margin-bottom:20px">${blocco('Oggi', oggi)}${blocco('Ultimi 30 giorni', mese)}${blocco('Tutto il registro', tutto)}</div>
+${`<h2>Scarica per analisi</h2><div id="r-csv" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px"><a class="btn pic" href="/admin/registro/tutto.csv">${ico('download')}Tutto in un file (CSV)</a><a class="btn sec pic" href="/admin/registro/chiamate.csv">${ico('download')}Chiamate (CSV)</a><a class="btn sec pic" href="/admin/registro/operazioni.csv">${ico('download')}Operazioni (CSV)</a><a class="btn sec pic" href="/admin/registro/riepilogo.csv">${ico('download')}Riepilogo per giorno (CSV)</a></div>${righe.some((r) => r.stimato) ? '<p class="sub">Le chiamate in uscita già fatte prima del registro sono state aggiunte con il costo OpenAI stimato dai minuti (colonna costo_stimato = si). Le chiamate in entrata e le prove nel browser precedenti non erano state salvate e non si possono recuperare.</p>' : ''}`}${tabella ? `<h2>Per attività</h2><div class="card" style="overflow-x:auto;margin-bottom:24px"><table style="width:100%;border-collapse:collapse;font-size:.95rem"><thead><tr style="text-align:left"><th>Attività</th><th>Chiamate</th><th>Minuti</th><th>OpenAI</th><th>Twilio</th><th>Totale</th></tr></thead><tbody>${tabella}</tbody></table></div>` : ''}
+<div id="r-elenco" style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Chiamate</h2>${righe.length ? `<form method="post" action="/admin/registro" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutto il registro? I file CSV scaricati restano, i dati qui no.')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutto</button></form>` : ''}</div>${elenco || '<div class="card vuoto">Ancora nessuna chiamata registrata. Compaiono qui al termine di ogni chiamata, anche di prova.</div>'}
 </div>${COPIA_JS}${messaggioHtml(messaggio)}`);
 }
 
@@ -504,7 +554,7 @@ export function paginaAccesso(tipo, { errore = '', ok = '', valori = {}, token =
     avviso: { h: titolo, s: testo, corpo: `${msg}<div class="azioni"><a class="btn" style="width:100%;text-align:center" href="/accedi">Vai all'accesso</a></div>` },
   };
   const f = forme[tipo] || forme.accedi;
-  return pagina(f.h, `<div class="accesso"><div class="card"><header><div class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</div><h1 style="margin-top:12px">${esc(f.h)}</h1><p class="sub">${esc(f.s)}</p></header>${f.corpo}</div></div>`, tipo === 'registrati' ? { pubblica: true, percorso: '/registrati', descrizione: 'Crea il tuo account su Agente di call: compri i crediti, descrivi la tua attività e provi subito l\'assistente telefonico dal browser.' } : {});
+  return pagina(f.h, `<div class="accesso"><div class="card"><header><div class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</div><h1 style="margin-top:12px">${esc(f.h)}</h1><p class="sub">${esc(f.s)}</p></header>${f.corpo}</div></div>${tipo === 'registrati' ? `<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>${tour('tour-registrati', PASSI_REGISTRATI, false)}` : ''}`, tipo === 'registrati' ? { pubblica: true, percorso: '/registrati', descrizione: 'Crea il tuo account su Agente di call: compri i crediti, descrivi la tua attività e provi subito l\'assistente telefonico dal browser.' } : {});
 }
 
 // Percorso dell'utente: cosa fare, in ordine, con il prossimo passo evidenziato
@@ -608,7 +658,9 @@ ${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.ric
   }).join('');
   const costo = `Costa ${TARIFFE.uscita.standard} crediti al minuto con il modello economico e ${TARIFFE.uscita.alta} con il più preciso.${cr ? ` Hai ${s} crediti: bastano per ${Math.floor(s / TARIFFE.uscita.standard)} minuti di chiamata.` : ''}`;
   return pagina('Chiamate in uscita', `<div class="app med">
-<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><a class="btn sec pic" href="/a/${esc(a.token)}">${ico('back')}${esc(a.nome)}</a></div>
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><span style="display:flex;gap:8px">${BTN_TOUR()}<a class="btn sec pic" href="/a/${esc(a.token)}">${ico('back')}${esc(a.nome)}</a></span></div>
+<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
+${tour('tour-uscita-utente', PASSI_USCITA(false), false)}
 <div class="titolo"><div><h1>Chiamate in uscita</h1><p class="sub">L'assistente chiama i numeri che gli dai e fa le domande che vuoi, a nome di ${esc(a.nome)}. ${esc(costo)}</p></div></div>
 ${modo('uscita', `/a/${esc(a.token)}`)}
 ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 8px"><b>Prova pronta.</b> Apri il link e fai la parte della persona chiamata.</p><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${ico('mic')}Apri la prova</a></div>` : ''}
@@ -761,7 +813,7 @@ if(!daHash()){var m=mem(),k=m&&m.getItem('scheda');vai(T.some(function(b){return
 </script>
 ${COPIA_JS}${messaggioHtml(messaggio, true)}
 <button type="button" class="tour-fab su" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
-${tour('tour-utente', PASSI_UTENTE(admin), !admin && Boolean(a.proprietario))}
+${tour(admin ? 'tour-scheda-admin' : 'tour-utente', admin ? PASSI_SCHEDA_ADMIN : PASSI_UTENTE(admin), !admin && Boolean(a.proprietario))}
 <script>
 (function(){
 var f=document.getElementById('modulo');
@@ -852,8 +904,8 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 .h-nav{display:flex;align-items:center;justify-content:space-between;height:64px;max-width:1120px;margin:0 auto;padding:0 16px}
 .h-nav .marchio{font-size:1.1rem}.h-nav nav{display:flex;align-items:center;gap:8px}
 .h-nav nav a:not(.btn){color:var(--ink);text-decoration:none;font-weight:600;padding:10px 12px;border-radius:var(--rc);transition:background-color .18s}
-@media(hover:hover){.h-nav nav a:not(.btn):hover{background:#e8ecf0}}
-@media(max-width:560px){.h-nav nav a.h-solo{display:none}}
+@media(hover:hover){.h-nav nav a:not(.btn):hover{background:#e6ecf6}}
+@media(max-width:560px){.h-nav nav a.h-solo,.h-nav nav button.h-solo{display:none}.h-nav{padding:0 12px}.h-nav .marchio{font-size:1rem;gap:6px}.h-nav nav{gap:6px}.h-nav .btn{padding-left:12px;padding-right:12px}}
 .h-w{max-width:1120px;margin:0 auto;padding:0 16px}
 .h-hero{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;min-height:calc(100dvh - 64px);padding:16px 16px 56px}
 @media(max-width:920px){.h-hero{grid-template-columns:1fr;gap:32px;min-height:auto;padding:8px 16px 48px}}
@@ -861,17 +913,17 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 .h-hero .sub{font-size:1.1rem;max-width:34em;margin-top:16px}
 .h-hero .azioni{margin-top:28px}
 .h-demo{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);overflow:hidden}
-.h-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px;background:#f7f9fa}
+.h-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px;background:#f6f8fc}
 .h-tab{min-height:40px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--mu);font-weight:600;font-size:.92rem}
-@media(hover:hover){.h-tab:hover{background:#e8ecf0;color:var(--ink);border-color:transparent}}
+@media(hover:hover){.h-tab:hover{background:#e6ecf6;color:var(--ink);border-color:transparent}}
 .h-tab[aria-selected=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
 .h-tag{display:flex;align-items:center;gap:8px;padding:12px 16px 0;color:var(--mu);font-size:.88rem}
 .h-tag .ico{width:16px;height:16px}
 .h-chat{height:340px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
 @media(max-width:560px){.h-chat{height:320px}}
 .b{max-width:86%;padding:10px 14px;border-radius:16px;line-height:1.45;animation:entra .28s cubic-bezier(.22,1,.36,1)}
-.b.a{align-self:flex-start;background:var(--acs);color:#06382e;border-bottom-left-radius:4px}
-.b.c{align-self:flex-end;background:#eceff2;border-bottom-right-radius:4px}
+.b.a{align-self:flex-start;background:var(--acs);color:#172e6e;border-bottom-left-radius:4px}
+.b.c{align-self:flex-end;background:#e9eef7;border-bottom-right-radius:4px}
 .b small{display:block;font-size:.76rem;font-weight:600;opacity:.75;margin-bottom:2px;letter-spacing:.04em;text-transform:uppercase}
 .pun{align-self:flex-start;display:flex;gap:4px;padding:12px 14px;background:var(--acs);border-radius:16px;border-bottom-left-radius:4px}
 .pun i{width:7px;height:7px;border-radius:50%;background:var(--ac);animation:pul 1s infinite ease-in-out}
@@ -879,6 +931,38 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 @keyframes pul{0%,80%,100%{opacity:.25}40%{opacity:1}}
 @keyframes entra{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 .h-fine{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;min-height:76px;border-top:1px solid var(--ln)}
+
+.h-sl{position:relative}
+.h-sl-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.h-sl-ctl{display:flex;gap:8px;align-items:center}
+.h-sl-ctl button{width:44px;height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.h-sl-ctl svg{width:20px;height:20px}
+.h-sl-pista{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;gap:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-radius:var(--r)}
+.h-sl-pista::-webkit-scrollbar{display:none}
+.h-sl-s{flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center;background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);padding:32px;min-height:300px}
+.h-sl-s h3{font-size:1.5rem;line-height:1.2;margin:0 0 10px;letter-spacing:-.01em;text-wrap:balance}
+.h-sl-s p{margin:0;color:var(--mu);max-width:44ch}
+.h-sl-n{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--acs);color:var(--ach);font-weight:700;margin-bottom:14px}
+.h-sl-v{display:grid;gap:10px}
+.h-sl-v .b{max-width:92%;padding:10px 14px;border-radius:14px;background:var(--acs);color:var(--ach);font-size:.95rem}
+.h-sl-v .b.c{justify-self:end;background:#eef2f9;color:var(--ink)}
+.h-sl-v .ev{display:flex;gap:12px;align-items:center;padding:14px;border:1px solid var(--ln);border-left:4px solid var(--ac);border-radius:var(--rc);background:#fff}
+.h-sl-v .ev b{display:block}.h-sl-v .ev span{color:var(--mu);font-size:.92rem}
+.h-sl-v .ev svg{width:22px;height:22px;color:var(--ac);flex:none}
+.h-sl-v .pr{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:var(--rc);background:#f6f8fc;border:1px solid var(--ln)}
+.h-sl-v .pr b{font-variant-numeric:tabular-nums}
+.h-sl-pt{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.h-sl-pt button{width:28px;height:28px;padding:0;background:none;border:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%}
+.h-sl-pt button i{display:block;width:10px;height:10px;border-radius:99px;background:#b3bfd6;transition:width .25s,background-color .25s}
+.h-sl-pt button[aria-selected=true] i{width:28px;background:var(--ac)}
+.h-sl-pt button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.h-bar{height:3px;background:#e1e8f5;border-radius:99px;margin-top:16px;overflow:hidden}.h-bar i{display:block;height:100%;width:0;background:var(--ac)}
+.h-sl.gira .h-bar i{animation:hbar var(--t,5s) linear forwards}
+@keyframes hbar{from{width:0}to{width:100%}}
+@media(max-width:760px){.h-sl-s{grid-template-columns:1fr;padding:22px;min-height:0;gap:18px}}
+.js .rev{opacity:0;transform:translateY(12px);transition:opacity .5s ease,transform .5s cubic-bezier(.22,1,.36,1)}
+.js .rev.vis{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.js .rev{opacity:1;transform:none;transition:none}.h-sl-pista{scroll-behavior:auto}.h-sl.gira .h-bar i{animation:none}}
 .h-ev{display:flex;align-items:center;gap:10px;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s}
 .h-ev.on{opacity:1;transform:none}
 .h-ev .ico{width:22px;height:22px;color:var(--ac);flex:none}
@@ -900,7 +984,7 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 .h-cta{background:var(--ac);color:#fff;border-radius:var(--r);padding:40px 28px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
 .h-cta h2{color:#fff;max-width:22ch;font-size:clamp(1.4rem,3vw,1.9rem)}
 .h-cta .btn{background:#fff;color:var(--ach);border-color:#fff}
-@media(hover:hover){.h-cta .btn:hover{background:#e2f1ed;border-color:#e2f1ed}}
+@media(hover:hover){.h-cta .btn:hover{background:#e8effd;border-color:#e8effd}}
 .h-g{color:var(--mu);max-width:46em;margin:0 0 0;font-size:.95rem}
 .h-prezzi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:28px}
 .h-p{margin:0}.h-p-i{width:44px;height:44px;border-radius:var(--rc);background:var(--acs);color:var(--ach);display:grid;place-items:center;margin-bottom:14px}
@@ -925,7 +1009,21 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 </div>
 </section>
 
-<section class="h-w h-sec" id="funzioni"><div class="h-split">
+<section class="h-w h-sec h-sl" id="slide" aria-roledescription="carosello" aria-label="Cosa fa l'assistente">
+<div class="h-sl-top"><h2 style="max-width:18ch;margin:0">Guarda cosa fa, un passo alla volta</h2>
+<div class="h-sl-ctl"><button type="button" class="sec" id="sl-ind" aria-label="Slide precedente">${ico('back')}</button><button type="button" class="sec" id="sl-av" aria-label="Slide successiva" style="transform:none">${ico('arrow')}</button><button type="button" class="ghost" id="sl-pausa" aria-pressed="false" aria-label="Metti in pausa le slide">Pausa</button></div></div>
+<div class="h-sl-pista" id="sl-pista" tabindex="0" aria-live="off">
+<article class="h-sl-s" aria-roledescription="slide" aria-label="1 di 5"><div><span class="h-sl-n">1</span><h3>Risponde a ogni chiamata</h3><p>Anche quando sei occupato o chiuso. Si presenta subito come assistente virtuale e parla in italiano, senza fretta.</p></div><div class="h-sl-v"><div class="b">Studio Rossi, buongiorno! Sono Giulia, l&#39;assistente virtuale. Come posso aiutarla?</div><div class="b c">Vorrei sapere gli orari di domani.</div><div class="b">Domani siamo aperti dalle 9 alle 18.</div></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="2 di 5"><div><span class="h-sl-n">2</span><h3>Prende gli appuntamenti nel tuo calendario</h3><p>Controlla i tuoi impegni su Google Calendar, propone solo orari liberi e scrive l&#39;appuntamento: niente doppie prenotazioni.</p></div><div class="h-sl-v"><div class="ev">${ico('calendar')}<div><b>Taglio e piega, Maria B.</b><span>Martedì 1 dicembre, 17:30</span></div></div><div class="ev">${ico('calendar')}<div><b>Controllo annuale, Luca V.</b><span>Mercoledì 2 dicembre, 10:00</span></div></div></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="3 di 5"><div><span class="h-sl-n">3</span><h3>Dice solo quello che hai scritto tu</h3><p>Indirizzo, prezzi, regole e risposte alle domande frequenti. Per quello che non sa, non inventa: te lo segna da richiamare.</p></div><div class="h-sl-v"><div class="pr"><span>Taglio uomo</span><b>20 €</b></div><div class="pr"><span>Colore</span><b>da 45 €</b></div><div class="b">Per i trattamenti speciali la richiama il titolare.</div></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="4 di 5"><div><span class="h-sl-n">4</span><h3>Può chiamare lui i tuoi clienti</h3><p>Per ricordare un appuntamento o fare un sondaggio: scegli le istruzioni e le domande, e l&#39;assistente ti riassume le risposte.</p></div><div class="h-sl-v"><div class="b">Buonasera, la chiamo per confermare l&#39;appuntamento di domani alle 17:30. Va ancora bene?</div><div class="b c">Sì, confermo.</div><div class="ev">${ico('check')}<div><b>Confermato</b><span>Riepilogo salvato nel registro</span></div></div></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="5 di 5"><div><span class="h-sl-n">5</span><h3>Lo provi prima, dal browser</h3><p>Dopo la registrazione parli con il tuo assistente come farebbe un cliente, anche prima di attivare il numero. Paghi solo i minuti usati.</p></div><div class="h-sl-v"><div class="pr"><span>Numero dedicato</span><b>${NUMERO.euro} € al mese</b></div><div class="pr"><span>Crediti</span><b>da ${PACCHETTI[0].euro} €</b></div><a class="btn" href="/registrati" style="justify-self:start">Registrati</a></div></article>
+</div>
+<div class="h-bar" aria-hidden="true"><i id="sl-bar"></i></div>
+<div class="h-sl-pt" role="tablist" aria-label="Scegli la slide" id="sl-pt">${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="tab" aria-selected="${n === 1}" aria-label="Slide ${n}" data-n="${n - 1}"><i></i></button>`).join('')}</div>
+</section>
+
+<section class="h-w h-sec rev" id="funzioni"><div class="h-split">
 <div><h2>Tutto quello che serve a un&#39;attività</h2><p>Lo configuri da solo da un link riservato: orari, servizi, prezzi e domande da fare. Nessun programma da installare.</p></div>
 <div class="h-list">
 <div class="h-r"><span class="ic">${ico('calendar')}</span><div><h3>Appuntamenti nel tuo Google Calendar</h3><p>Controlla i tuoi impegni, propone solo orari liberi e scrive l&#39;appuntamento senza doppie prenotazioni.</p></div></div>
@@ -935,7 +1033,7 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 <div class="h-r"><span class="ic">${ico('shield')}</span><div><h3>Trasparente con chi chiama</h3><p>Dice subito di essere un assistente virtuale, e parla in italiano in modo naturale e senza fretta.</p></div></div>
 </div></div></section>
 
-<section class="h-w h-sec" id="come" style="padding-top:0"><h2 style="max-width:20ch">Si parte in pochi minuti</h2>
+<section class="h-w h-sec rev" id="come" style="padding-top:0"><h2 style="max-width:20ch">Si parte in pochi minuti</h2>
 <div class="h-passi">
 <div><b>Registrati</b><span>Con email e password, in un minuto.</span></div>
 <div><b>Descrivi la tua attività</b><span>Orari, servizi, prezzi e informazioni utili.</span></div>
@@ -943,13 +1041,13 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 <div><b>Attiva il numero</b><span>Da quel momento risponde alle chiamate dei tuoi clienti.</span></div>
 </div></section>
 
-<section class="h-w h-sec" id="prezzi" style="padding-top:0"><h2 style="max-width:20ch">Prezzi semplici</h2>
+<section class="h-w h-sec rev" id="prezzi" style="padding-top:0"><h2 style="max-width:20ch">Prezzi semplici</h2>
 <div class="h-prezzi">
 <article class="card h-p"><div class="h-p-i">${ico('phone')}</div><h3>Numero di telefono dedicato</h3><p class="h-p-v"><b>${NUMERO.euro} €</b> al mese</p><p class="sub">Un numero tutto tuo per l'assistente. Lo attivi dopo la registrazione e puoi disdire quando vuoi: resta valido fino alla fine del mese già pagato.</p></article>
 <article class="card h-p"><div class="h-p-i">${ico('euro')}</div><h3>Crediti, solo quello che usi</h3><p class="h-p-v"><b>da ${PACCHETTI[0].euro} €</b> a pacchetto</p><p class="sub">Si paga al minuto di chiamata. Con ${PACCHETTI[0].euro} € hai ${PACCHETTI[0].crediti} crediti: circa ${Math.floor(PACCHETTI[0].crediti / TARIFFE.entrata.standard)} minuti di chiamate in entrata. Più ricarichi, meno spendi per credito.</p>
 <ul class="h-pk">${PACCHETTI.map((x) => `<li><span>${x.euro} €</span><b>${x.crediti} crediti</b></li>`).join('')}</ul></article></div></section>
 
-<section class="h-w h-sec" id="domande" style="padding-top:0"><h2 style="max-width:20ch">Domande frequenti</h2>
+<section class="h-w h-sec rev" id="domande" style="padding-top:0"><h2 style="max-width:20ch">Domande frequenti</h2>
 <div class="h-faq">${FAQ.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</div></section>
 
 <section class="h-w" style="padding-bottom:8px"><div class="h-cta"><h2>Vuoi provarlo sulla tua attività?</h2><a class="btn" href="/registrati">Registrati</a></div>
@@ -960,11 +1058,42 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 ${tour('tour-home', [
   { t: 'Benvenuto', d: 'Ti mostriamo in pochi passaggi cosa fa Agente di call e come si parte. Puoi usare le frecce della tastiera e chiudere quando vuoi.' },
   { s: '#demo', t: 'Una chiamata di esempio', d: 'Scegli un tipo di attività e guarda come risponde l\'assistente. Con "Rivedi" la conversazione riparte da capo.' },
+  { s: '#slide', t: 'Le slide', d: 'Cinque schermate scorrono da sole: risponde, prende appuntamenti, dice i tuoi prezzi, chiama i clienti e si prova dal browser. Con le frecce o i puntini scegli tu, con Pausa le fermi.' },
   { s: '#funzioni', t: 'Cosa sa fare', d: 'Prende gli appuntamenti nel tuo Google Calendar, fa le domande che scegli tu, dice i prezzi e può anche insegnare.' },
   { s: '#come', t: 'Si parte in pochi minuti', d: 'Ti registri, descrivi la tua attività, provi l\'assistente dal browser e poi attivi il numero per ricevere le chiamate.' },
   { s: '#prezzi', t: 'Quanto costa', d: `Il numero di telefono dedicato costa ${NUMERO.euro} € al mese, disdicibile quando vuoi. Le chiamate si pagano a minuti con pacchetti di crediti, da ${PACCHETTI[0].euro} €.` },
   { s: '#h-reg', t: 'Crea il tuo account', d: 'Registrati con email e password. Dalla tua area compri il numero e i crediti e configuri il tuo assistente. Se hai già un account, usa Accedi.' },
 ], true)}
+<script>
+(function(){
+var d=document.documentElement;d.classList.add('js');
+var ridotto=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+// comparsa delle sezioni allo scorrimento (se manca IntersectionObserver restano visibili)
+var rv=[].slice.call(document.querySelectorAll('.rev'));
+if('IntersectionObserver' in window&&!ridotto){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('vis');io.unobserve(e.target)}})},{threshold:.12});rv.forEach(function(e){io.observe(e)})}else rv.forEach(function(e){e.classList.add('vis')});
+// slide in movimento
+var pista=document.getElementById('sl-pista');if(!pista)return;
+var box=document.getElementById('slide'),sl=[].slice.call(pista.children),pt=[].slice.call(document.querySelectorAll('#sl-pt button')),bar=document.getElementById('sl-bar'),bp=document.getElementById('sl-pausa');
+var cur=0,pausa=ridotto,sopra=false,t=null,DUR=6000;
+box.style.setProperty('--t',DUR/1000+'s');
+function vai(n,manuale){cur=(n+sl.length)%sl.length;pista.scrollTo({left:sl[cur].offsetLeft-pista.offsetLeft,behavior:ridotto?'auto':'smooth'});segna();if(manuale)riavvia()}
+function segna(){pt.forEach(function(b,i){b.setAttribute('aria-selected',i===cur?'true':'false')})}
+function riavvia(){clearTimeout(t);box.classList.remove('gira');if(pausa||sopra||document.hidden)return;void bar.offsetWidth;box.classList.add('gira');t=setTimeout(function(){vai(cur+1)},DUR)}
+document.getElementById('sl-av').onclick=function(){vai(cur+1,true)};
+document.getElementById('sl-ind').onclick=function(){vai(cur-1,true)};
+pt.forEach(function(b){b.onclick=function(){vai(+b.dataset.n,true)}});
+bp.onclick=function(){pausa=!pausa;bp.setAttribute('aria-pressed',pausa?'true':'false');bp.textContent=pausa?'Riprendi':'Pausa';bp.setAttribute('aria-label',pausa?'Riprendi le slide':'Metti in pausa le slide');riavvia()};
+if(pausa){bp.setAttribute('aria-pressed','true');bp.textContent='Riprendi'}
+box.addEventListener('mouseenter',function(){sopra=true;riavvia()});box.addEventListener('mouseleave',function(){sopra=false;riavvia()});
+box.addEventListener('focusin',function(){sopra=true;riavvia()});box.addEventListener('focusout',function(){sopra=false;riavvia()});
+document.addEventListener('visibilitychange',riavvia);
+pista.addEventListener('keydown',function(e){if(e.key==='ArrowRight'){e.preventDefault();vai(cur+1,true)}else if(e.key==='ArrowLeft'){e.preventDefault();vai(cur-1,true)}});
+// scorrimento a mano (swipe): aggiorna il punto attivo
+var st=null;pista.addEventListener('scroll',function(){clearTimeout(st);st=setTimeout(function(){var w=sl[0].getBoundingClientRect().width+16,n=Math.round(pista.scrollLeft/w);if(n!==cur&&n>=0&&n<sl.length){cur=n;segna();riavvia()}},90)},{passive:true});
+// parte solo quando la sezione si vede
+if('IntersectionObserver' in window){new IntersectionObserver(function(es){sopra=!es[0].isIntersecting;riavvia()},{threshold:.35}).observe(box)}else riavvia();
+})();
+</script>
 <script>
 (function(){
 var D={
