@@ -1,0 +1,17 @@
+{
+  "name": "receptionist-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Receptionist AI telefonico generico: configurabile da pannello per studi medici, parrucchieri, ristoranti ecc. Appuntamenti su Google Calendar.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node test/prove.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "engines": {
+    "node": ">=20.12"
+  }
+}

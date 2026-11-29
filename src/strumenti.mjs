@@ -1,0 +1,58 @@
+// Cosa fanno gli strumenti che il receptionist usa durante la chiamata.
+import { appendFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DATI } from './config.mjs';
+import { dataValida, dataParlata } from './tempo.mjs';
+import { calcolaSlot, scegliSlot } from './slot.mjs';
+import { collegato, eventiDelGiorno, creaEvento } from './google.mjs';
+
+function trovaServizio(a, nome) {
+  const n = String(nome || '').toLowerCase().trim();
+  return a.servizi.find((s) => s.nome.toLowerCase() === n)
+    || a.servizi.find((s) => n && (s.nome.toLowerCase().includes(n) || n.includes(s.nome.toLowerCase())))
+    || (a.servizi.length === 1 ? a.servizi[0] : null);
+}
+
+async function slotDelGiorno(a, servizio, data) {
+  // senza calendario collegato si va solo sugli orari di apertura (il pannello lo segnala)
+  const eventi = collegato(a) ? await eventiDelGiorno(a, data) : [];
+  return calcolaSlot({ azienda: a, data, durata: servizio.durata, eventi });
+}
+
+export async function controllaDisponibilita(a, args) {
+  if (!dataValida(args.data)) return { ok: false, errore: 'data non valida: serve il formato AAAA-MM-GG' };
+  const s = trovaServizio(a, args.servizio);
+  if (!s) return { ok: false, errore: 'servizio non trovato', servizi: a.servizi.map((x) => x.nome) };
+  const slot = await slotDelGiorno(a, s, args.data);
+  if (!slot.length) return { ok: true, giorno: dataParlata(args.data), orari_liberi: [], nota: 'nessun orario libero quel giorno (chiuso o pieno)' };
+  return { ok: true, giorno: dataParlata(args.data), servizio: s.nome, orari_liberi: scegliSlot(slot, args.ora_preferita) };
+}
+
+export async function prenota(a, args, chiamata) {
+  if (!dataValida(args.data)) return { ok: false, errore: 'data non valida: serve il formato AAAA-MM-GG' };
+  const s = trovaServizio(a, args.servizio);
+  if (!s) return { ok: false, errore: 'servizio non trovato', servizi: a.servizi.map((x) => x.nome) };
+  const ora = String(args.ora || '').padStart(5, '0');
+  const slot = await slotDelGiorno(a, s, args.data); // ricontrollo: nel frattempo potrebbe essersi occupato
+  const scelto = slot.find((x) => x.ora === ora);
+  if (!scelto) return { ok: false, errore: 'orario non più disponibile', orari_liberi: scegliSlot(slot, ora) };
+
+  const persone = args.persone ? ` (${args.persone} pers.)` : '';
+  const titolo = `${s.nome} - ${args.nome}${persone}`;
+  const descrizione = [`Cliente: ${args.nome}`, chiamata.chiamante ? `Telefono: ${chiamata.chiamante}` : '', args.persone ? `Persone: ${args.persone}` : '', args.note ? `Note: ${args.note}` : '', 'Prenotato dal receptionist AI']
+    .filter(Boolean).join('\n');
+
+  appendFileSync(join(DATI, 'appuntamenti.jsonl'), JSON.stringify({ azienda: a.id, ...args, telefono: chiamata.chiamante, quando: new Date().toISOString() }) + '\n');
+  if (!collegato(a)) {
+    chiamata.log('⚠️ calendario non collegato: appuntamento salvato solo nel file locale');
+    return { ok: true, riepilogo: `${titolo}, ${dataParlata(args.data)} alle ${ora}` };
+  }
+  try {
+    await creaEvento(a, { titolo, descrizione, inizio: scelto.inizio, fine: scelto.fine });
+  } catch (e) {
+    chiamata.log('❌ errore Google Calendar', e.message);
+    return { ok: false, errore: 'non sono riuscito a registrarlo: di\' al cliente che lo faranno richiamare per confermare' };
+  }
+  chiamata.log('📅 prenotato', titolo, args.data, ora);
+  return { ok: true, riepilogo: `${titolo}, ${dataParlata(args.data)} alle ${ora}` };
+}

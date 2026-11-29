@@ -1,0 +1,66 @@
+// Prove senza telefono né chiavi: fusi orari, calcolo degli orari liberi, prompt.
+import assert from 'node:assert/strict';
+process.env.CARTELLA_DATI = process.env.CARTELLA_DATI || '/tmp/prove-receptionist';
+const { localeAUtc, giornoSettimana, dataParlata, oggiIso } = await import('../src/tempo.mjs');
+const { calcolaSlot, scegliSlot } = await import('../src/slot.mjs');
+const { nuovaAzienda } = await import('../src/modelli.mjs');
+const { istruzioni, strumenti, saluto } = await import('../src/persona.mjs');
+
+// fuso: dicembre = UTC+1, luglio = UTC+2 (e il cambio ora legale non rompe nulla)
+assert.equal(localeAUtc(2026, 12, 4, 9, 0, 'Europe/Rome').toISOString(), '2026-12-04T08:00:00.000Z');
+assert.equal(localeAUtc(2026, 7, 4, 9, 0, 'Europe/Rome').toISOString(), '2026-07-04T07:00:00.000Z');
+assert.equal(localeAUtc(2026, 3, 29, 10, 0, 'Europe/Rome').toISOString(), '2026-03-29T08:00:00.000Z');
+assert.equal(giornoSettimana('2026-12-04'), 5);
+assert.equal(dataParlata('2026-12-04'), 'venerdì 4 dicembre');
+
+// parrucchiere: capacità 2, 30 minuti, dalle 9 alle 13
+const a = nuovaAzienda({ nome: 'Salone Prova', tipo: 'parrucchiere' });
+const adesso = new Date('2026-12-03T10:00:00Z');
+const giorno = '2026-12-04';
+const ev = (h, m, durMin) => { const i = localeAUtc(2026, 12, 4, h, m, a.fuso); return { inizio: i, fine: new Date(i.getTime() + durMin * 60000) }; };
+
+let slot = calcolaSlot({ azienda: a, data: giorno, durata: 30, adesso });
+assert.equal(slot[0].ora, '09:00');
+assert.ok(slot.some((s) => s.ora === '12:30'), 'ultimo slot del mattino 12:30');
+assert.ok(!slot.some((s) => s.ora === '13:00'), 'non si sfora la chiusura');
+assert.ok(!slot.some((s) => s.ora === '13:30'), 'pausa pranzo');
+assert.ok(slot.some((s) => s.ora === '14:30'));
+
+// un evento a 09:00: capacità 2 → ancora libero; due eventi → occupato
+slot = calcolaSlot({ azienda: a, data: giorno, durata: 30, eventi: [ev(9, 0, 30)], adesso });
+assert.equal(slot[0].ora, '09:00');
+slot = calcolaSlot({ azienda: a, data: giorno, durata: 30, eventi: [ev(9, 0, 30), ev(9, 0, 60)], adesso });
+assert.equal(slot[0].ora, '09:30', 'alle 09:00 e 09:15 si sovrappongono due eventi, alle 09:30 solo uno');
+
+// evento che si sovrappone parzialmente (09:15-09:45) con capacità 1
+const b = { ...a, capacita: 1 };
+slot = calcolaSlot({ azienda: b, data: giorno, durata: 30, eventi: [ev(9, 15, 30)], adesso });
+assert.ok(!slot.some((s) => ['09:00', '09:15', '09:30'].includes(s.ora)));
+assert.ok(slot.some((s) => s.ora === '09:45'));
+
+// giorno chiuso (domenica) e tutto il giorno occupato
+assert.equal(calcolaSlot({ azienda: a, data: '2026-12-06', durata: 30, adesso }).length, 0);
+assert.equal(calcolaSlot({ azienda: a, data: giorno, durata: 30, eventi: [{ tuttoIlGiorno: true, inizio: new Date(), fine: new Date() }], adesso }).length, 0);
+
+// preavviso: adesso = 08:30 locale di quel giorno, preavviso 60 → niente prima delle 09:30
+const quasi = localeAUtc(2026, 12, 4, 8, 30, a.fuso);
+slot = calcolaSlot({ azienda: a, data: giorno, durata: 30, adesso: quasi });
+assert.equal(slot[0].ora, '09:30');
+
+// scelta degli orari da proporre
+const tutti = calcolaSlot({ azienda: a, data: giorno, durata: 30, adesso });
+assert.ok(scegliSlot(tutti).length <= 5);
+const vicini = scegliSlot(tutti, '15:00');
+assert.ok(vicini.includes('15:00') && vicini.length === 4);
+
+// prompt e strumenti per ogni tipo
+for (const tipo of ['generico', 'medico', 'parrucchiere', 'ristorante', 'officina']) {
+  const x = nuovaAzienda({ nome: 'Prova', tipo });
+  const p = istruzioni(x, { chiamante: '+393331234567' });
+  assert.ok(p.includes('controlla_disponibilita') && p.includes('Prova'));
+  assert.equal(strumenti(x).length, 3);
+  assert.ok(saluto(x).includes('assistente virtuale'));
+}
+assert.ok(istruzioni(nuovaAzienda({ nome: 'X', tipo: 'medico' })).includes('112'));
+assert.ok(istruzioni(nuovaAzienda({ nome: 'X', tipo: 'ristorante' })).includes('persone'));
+console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome'));
