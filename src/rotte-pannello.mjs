@@ -2,7 +2,7 @@
 // Le usano sia Vercel (api/index.mjs) sia il server voce (voce.mjs).
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
-import { elenca, perToken, crea, aggiorna, elimina, elencaUscite, creaUscita } from './db.mjs';
+import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita } from './db.mjs';
 import { leggiContatti, leggiNumero, metti } from './uscita.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
 import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita } from './pannello.mjs';
@@ -142,8 +142,18 @@ export async function gestisciPannello(req, res, url) {
     };
     if (req.method !== 'POST') { await mostra(); return true; }
     const p = await corpo(req);
-    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
-    const comune = { mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(valori.da) };
+    // Cancellare chiamate dallo storico: solo righe di chiamata, mai attività; quelle in coda o in corso restano
+    if (p.azione === 'elimina' || p.azione === 'pulisci') {
+      let n = 0;
+      try {
+        const righe = p.azione === 'elimina' ? [await perId(taglia(p.id, 30))] : await elencaUscite(200);
+        for (const r of righe) if (r && r.riga === 'uscita' && !['in_coda', 'in_corso'].includes(r.stato)) { await elimina(r.id); n++; }
+      } catch (e) { await mostra({ messaggio: `Errore: ${e.message}` }); return true; }
+      await mostra({ messaggio: n ? (n === 1 ? 'Chiamata eliminata.' : `${n} chiamate eliminate.`) : 'Niente da eliminare: le chiamate in coda o in corso non si cancellano.' });
+      return true;
+    }
+    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', agenda: taglia(p.agenda, 30), da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
+    const comune = { mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, agenda: valori.agenda || '', da: leggiNumero(valori.da) };
     if (!valori.mittente || !valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi a nome di chi chiami e le istruzioni.' }); return true; }
     const avvisa = () => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/avvia`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'errore');
     try {

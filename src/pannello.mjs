@@ -252,20 +252,20 @@ if(cerca)cerca.addEventListener('input',function(){q=cerca.value.trim().toLowerC
 }
 
 
-const ETICHETTE_ESITO = { completata: 'Completata', rifiuta: 'Ha rifiutato', da_richiamare: 'Da richiamare', persona_assente: 'Persona assente', segreteria: 'Segreteria', non_chiamare: 'Non chiamare più' };
+const ETICHETTE_ESITO = { appuntamento_fissato: 'Appuntamento fissato', completata: 'Completata', rifiuta: 'Ha rifiutato', da_richiamare: 'Da richiamare', persona_assente: 'Persona assente', segreteria: 'Segreteria', non_chiamare: 'Non chiamare più' };
 const CHIP_STATO = { in_coda: 'wr', in_corso: 'wr', finita: 'ok', senza_risposta: '', fallita: '', annullata: '' };
 const NOMI_STATO = { in_coda: 'In coda', in_corso: 'In corso', finita: 'Finita', senza_risposta: 'Senza risposta', fallita: 'Non riuscita', annullata: 'Annullata', prova_browser: 'Prova nel browser' };
 
 export function paginaUscita(aziende, righe, { messaggio = '', link = '', valori = {}, twilio = true } = {}) {
   const numeri = [...new Set(aziende.map((a) => String(a.numero || '').trim()).filter(Boolean))];
-  const v = { mittente: '', assistente: 'Giulia', genere: 'f', voce: 'marin', qualita: 'alta', volume: 'normale', ambiente: 'normale', da: numeri[0] || '', istruzioni: '', contatti: '', mio: '', ...valori };
+  const v = { mittente: '', assistente: 'Giulia', genere: 'f', voce: 'marin', qualita: 'alta', volume: 'normale', ambiente: 'normale', agenda: '', da: numeri[0] || '', istruzioni: '', contatti: '', mio: '', ...valori };
   const voci = VOCI.map(([k, n]) => `<option value="${k}"${k === v.voce ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const quando = (r) => { const d = new Date(r.chiamataIl || r.creataIl || 0); return Number.isNaN(+d) || !+d ? '' : d.toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
   const storico = righe.map((r) => {
     const e = r.esito || {};
     const risp = (e.risposte || []).map((x) => `<li><b>${esc(x.domanda)}</b><br>${esc(x.risposta)}</li>`).join('');
     const dettaglio = (risp || r.trascrizione) ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Risposte e trascrizione</summary>${risp ? `<ul style="padding-left:1.1em;margin:8px 0">${risp}</ul>` : ''}${r.trascrizione ? `<pre style="white-space:pre-wrap;font:inherit;margin:8px 0;color:var(--mu)">${esc(r.trascrizione)}</pre>` : ''}</details>` : '';
-    return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(r.contatto || r.destinatario || 'Prova nel browser')}</b>${r.destinatario ? `<span class="sub" style="margin:0">${esc(r.destinatario)}</span>` : ''}<span class="chip ${CHIP_STATO[r.stato] || ''}" style="margin-left:auto">${esc(NOMI_STATO[r.stato] || r.stato)}</span></div>
+    return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(r.contatto || r.destinatario || 'Prova nel browser')}</b>${r.destinatario ? `<span class="sub" style="margin:0">${esc(r.destinatario)}</span>` : ''}<span class="chip ${CHIP_STATO[r.stato] || ''}" style="margin-left:auto">${esc(NOMI_STATO[r.stato] || r.stato)}</span>${['in_coda', 'in_corso'].includes(r.stato) ? '' : `<form method="post" action="/admin/uscita" style="margin:0"><input type="hidden" name="id" value="${esc(r.id)}"><button name="azione" value="elimina" class="ghost" aria-label="Elimina questa chiamata" title="Elimina">${ico('trash')}</button></form>`}</div>
 <p class="sub" style="margin:6px 0 0">${esc(quando(r))}${e.esito ? ` · ` : ''}${e.esito ? esc(ETICHETTE_ESITO[e.esito] || e.esito) : ''}${r.durataS ? ` · ${Math.round(r.durataS / 6) / 10} min` : ''}</p>
 ${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.richiamare_quando ? `<p class="sub" style="margin:4px 0 0">Richiamare: ${esc(e.richiamare_quando)}</p>` : ''}${dettaglio}</article>`;
   }).join('');
@@ -284,6 +284,7 @@ ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px
 <div><label for="qu">Comprensione</label><select id="qu" name="qualita"><option value="alta"${v.qualita !== 'standard' ? ' selected' : ''}>Alta (capisce meglio i nomi)</option><option value="standard"${v.qualita === 'standard' ? ' selected' : ''}>Standard (più economica)</option></select></div></div>
 <div class="due"><div><label for="vl">Volume della voce</label><select id="vl" name="volume"><option value="normale"${v.volume === 'normale' ? ' selected' : ''}>Normale</option><option value="alto"${v.volume === 'alto' ? ' selected' : ''}>Alto</option><option value="massimo"${v.volume === 'massimo' ? ' selected' : ''}>Massimo</option></select></div>
 <div><label for="am">Rumore intorno</label><select id="am" name="ambiente"><option value="normale"${v.ambiente === 'normale' ? ' selected' : ''}>Ambiente tranquillo</option><option value="rumoroso"${v.ambiente === 'rumoroso' ? ' selected' : ''}>Rumoroso</option><option value="molto"${v.ambiente === 'molto' ? ' selected' : ''}>Molto rumoroso (non si interrompe)</option></select></div></div>
+<label for="ag">Può fissare appuntamenti nel calendario di</label><span class="aiuto">Se scegli un'attività, durante la chiamata l'assistente può proporre orari liberi e prenotare nel suo Google Calendar. Servono servizi, orari e calendario già impostati nella scheda di quell'attività.</span><select id="ag" name="agenda"><option value="">Nessuno, non fissa appuntamenti</option>${aziende.map((x) => `<option value="${esc(x.id)}"${v.agenda === x.id ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
 <label for="da">Numero da cui chiama</label><span class="aiuto">Un numero Twilio del tuo account, con prefisso.</span><input id="da" name="da" inputmode="tel" list="numeri" value="${esc(v.da)}" placeholder="+39 …"><datalist id="numeri">${numeri.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
 
 <h2 style="margin-top:28px">Provalo prima</h2>
@@ -296,7 +297,7 @@ ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px
 <label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" name="consenso" value="1" style="width:auto;margin-top:4px"><span>Confermo che queste persone possono essere chiamate (consenso o rapporto con loro) e che non sono iscritte al Registro delle opposizioni.</span></label>
 <div class="azioni" style="margin-top:18px"><button name="azione" value="avvia">${ico('phone')}Avvia le chiamate</button></div>
 </form>
-<h2>Ultime chiamate</h2>
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Ultime chiamate</h2>${righe.some((r) => !['in_coda', 'in_corso'].includes(r.stato)) ? `<form method="post" action="/admin/uscita" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutte le chiamate dall\\'elenco?')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutte</button></form>` : ''}</div>
 ${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
 </div>${COPIA_JS}${messaggioHtml(messaggio)}`);
 }

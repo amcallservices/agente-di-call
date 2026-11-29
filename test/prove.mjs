@@ -191,3 +191,19 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
   console.log('✅ uscita ok');
 }
+
+// ── Uscita con appuntamenti ──
+{
+  const u = await import('../src/uscita.mjs');
+  const { istruzioni, strumenti } = await import('../src/persona.mjs');
+  const ag = { id: 'ag1', fuso: 'Europe/Rome', servizi: [{ nome: 'Visita', durata: 30, prezzo: '50' }], orari: { 1: [['09:00', '12:00']] } };
+  const a = u.aziendaUscita({ id: 'x', mittente: 'Studio', istruzioni: 'Richiama i pazienti.' }, ag);
+  assert.equal(a.id, 'ag1');
+  assert.deepEqual(strumenti(a).map((t) => t.name), ['controlla_disponibilita', 'prenota', 'salva_esito', 'termina_chiamata']);
+  const t = istruzioni(a);
+  assert.ok(t.includes('Fissare appuntamenti') && t.includes('Visita') && t.includes('lunedì: dalle 09:00 alle 12:00'));
+  const b = u.aziendaUscita({ id: 'y', mittente: 'Studio', istruzioni: 'x' });
+  assert.deepEqual(strumenti(b).map((x) => x.name), ['salva_esito', 'termina_chiamata']);
+  assert.ok(!istruzioni(b).includes('Fissare appuntamenti'));
+  console.log('✅ uscita con appuntamenti ok');
+}

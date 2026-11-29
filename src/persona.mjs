@@ -38,6 +38,27 @@ Passa le risposte nel parametro risposte dello strumento prenota: una voce per d
 `;
 }
 
+function sezioneAgenda(a) {
+  const oggi = oggiIso(a.fuso);
+  const prezzo = (p) => { const t = String(p || '').trim(); return t ? `, prezzo ${/^\d+([.,]\d{1,2})?$/.test(t) ? `${t} €` : t}` : ''; };
+  return `
+# Fissare appuntamenti
+Se la persona vuole fissare un appuntamento, puoi farlo tu ora, nel calendario.
+Oggi è ${dataParlata(oggi)} (${oggi}). Per i giorni relativi ("domani", "giovedì") calcola sempre la data esatta.
+Servizi:
+${a.servizi.map((s) => `- ${s.nome} (dura ${s.durata} minuti${prezzo(s.prezzo)})`).join('\n')}
+Orari di apertura:
+${orarioParlato(a)}
+Come si fa:
+1. Capisci quale servizio e quale giorno preferisce.
+2. Usa SEMPRE controlla_disponibilita prima di proporre un orario: proponi al massimo due o tre orari, mai l'elenco intero. Non inventare orari.
+3. Quando ha scelto, chiedi a che nome (con la cura descritta più sotto), ripeti giorno, ora e nome e fatti confermare.
+4. Solo dopo la conferma usa prenota, una sola volta. Se risponde che l'orario non è più libero, proponi un'alternativa.
+5. Dopo aver prenotato, usa salva_esito con esito "appuntamento_fissato".
+Non fissare nulla se la persona non lo chiede o non conferma.
+`;
+}
+
 function istruzioniUscita(a) {
   const f = a.genere === 'f';
   const u = a.uscita;
@@ -57,8 +78,9 @@ ${u.istruzioni.trim() || 'Presentati e chiedi se la persona ha un minuto.'}
 5. Se dice di non volere più essere chiamata, scusati, conferma che non verrà più disturbata e usa l'esito "non_chiamare".
 6. Se senti una segreteria telefonica o un messaggio registrato, lascia un messaggio brevissimo (chi sei, per conto di chi, che richiamerai) e chiudi con l'esito "segreteria".
 7. Se ti chiede se sei una persona vera, rispondi con sincerità che sei un assistente virtuale.
-8. Quando hai finito, riassumi in una frase quello che hai capito per essere sicura, saluta, poi chiama salva_esito e infine termina_chiamata.
+8. Se hai finito di parlare e (se previsto) hai fissato l'appuntamento, riassumi in una frase quello che hai capito per essere sicura, saluta, poi chiama salva_esito e infine termina_chiamata.
 
+${u.agenda ? sezioneAgenda(a) : ''}
 # Nomi e numeri
 Se non sei sicura di un nome, un numero o un indirizzo, fai ripetere o chiedi di dirlo lettera per lettera, poi ripetilo a voce e fatti confermare. Non indovinare mai.
 
@@ -195,7 +217,7 @@ const strumentiUscita = [
     parameters: {
       type: 'object',
       properties: {
-        esito: { type: 'string', enum: ['completata', 'rifiuta', 'da_richiamare', 'persona_assente', 'segreteria', 'non_chiamare'], description: 'completata = hai ottenuto le risposte; rifiuta = non interessata; da_richiamare = chiede di essere richiamata; persona_assente = non c\'era la persona cercata; segreteria = segreteria telefonica; non_chiamare = non vuole più essere chiamata' },
+        esito: { type: 'string', enum: ['appuntamento_fissato', 'completata', 'rifiuta', 'da_richiamare', 'persona_assente', 'segreteria', 'non_chiamare'], description: 'appuntamento_fissato = hai prenotato nel calendario; completata = hai ottenuto le risposte; rifiuta = non interessata; da_richiamare = chiede di essere richiamata; persona_assente = non c\'era la persona cercata; segreteria = segreteria telefonica; non_chiamare = non vuole più essere chiamata' },
         riepilogo: { type: 'string', description: 'Riassunto in 1-3 frasi di come è andata' },
         risposte: { type: 'array', description: 'Le risposte date alle domande, una voce per domanda', items: { type: 'object', properties: { domanda: { type: 'string' }, risposta: { type: 'string' } }, required: ['domanda', 'risposta'] } },
         richiamare_quando: { type: 'string', description: 'Facoltativo: quando vuole essere richiamata' },
@@ -206,4 +228,4 @@ const strumentiUscita = [
   tuttiStrumenti({ servizi: [] }).find((t) => t.name === 'termina_chiamata'),
 ];
 
-export const strumenti = (a) => (a.uscita ? strumentiUscita : conPrenotazioni(a) ? tuttiStrumenti(a) : tuttiStrumenti(a).filter((t) => t.name === 'termina_chiamata'));
+export const strumenti = (a) => (a.uscita ? (a.uscita.agenda ? [...tuttiStrumenti({ ...a, domande: [] }).filter((t) => t.name !== 'termina_chiamata'), ...strumentiUscita] : strumentiUscita) : conPrenotazioni(a) ? tuttiStrumenti(a) : tuttiStrumenti(a).filter((t) => t.name === 'termina_chiamata'));

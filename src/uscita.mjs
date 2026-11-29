@@ -29,11 +29,13 @@ export function leggiContatti(testo) {
 }
 
 // L'attività "finta" con cui parte la sessione: la persona.mjs la riconosce da .uscita
-export const aziendaUscita = (r) => ({
+export const aziendaUscita = (r, agenda = null) => ({
+  servizi: [], orari: {},
+  ...(agenda ? { id: agenda.id, servizi: agenda.servizi || [], orari: agenda.orari || {}, capacita: agenda.capacita, passo: agenda.passo, preavvisoMin: agenda.preavvisoMin, google: agenda.google, calendarioId: agenda.calendarioId } : {}),
   nome: r.mittente || 'la nostra azienda', assistente: r.assistente || 'Giulia', genere: r.genere || 'f', voce: r.voce || 'marin',
-  fuso: FUSO, volume: r.volume || 'normale', ambiente: r.ambiente || 'normale', qualita: r.qualita || 'standard', servizi: [], domande: [], orari: {},
+  fuso: agenda?.fuso || FUSO, volume: r.volume || 'normale', ambiente: r.ambiente || 'normale', qualita: r.qualita || 'standard', domande: [],
   tipo: 'personalizzato', prenotazioni: false,
-  uscita: { id: r.id, contatto: r.contatto || '', istruzioni: r.istruzioni || '' },
+  uscita: { id: r.id, contatto: r.contatto || '', istruzioni: r.istruzioni || '', agenda: Boolean(agenda) },
 });
 
 export async function metti(richieste, comune) {

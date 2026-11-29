@@ -78,7 +78,7 @@ const server = http.createServer(async (req, res) => {
       const p = await corpoForm(req);
       const riga = await perId(mpu[1]);
       if (!riga || riga.riga !== 'uscita') return risposta(res, 200, 'text/xml', dillo('Ci scusi, abbiamo sbagliato numero.'));
-      const azienda = aziendaUscita(riga);
+      const azienda = aziendaUscita(riga, riga.agenda ? await perId(riga.agenda) : null);
       console.log(`📞 uscita ${p.CallSid} → ${riga.contatto || riga.destinatario}`);
       await preriscalda(p.CallSid, p.To, azienda, 2500);
       const g = randomBytes(12).toString('hex');
@@ -104,7 +104,7 @@ const server = http.createServer(async (req, res) => {
     if (mu) {
       const riga = await perToken(mu[1]);
       if (!riga || riga.riga !== 'uscita') return risposta(res, 404, 'text/plain; charset=utf-8', 'Pagina non trovata');
-      const azienda = aziendaUscita(riga);
+      const azienda = aziendaUscita(riga, riga.agenda ? await perId(riga.agenda) : null);
       if (req.method === 'GET' && !mu[2]) return risposta(res, 200, 'text/html; charset=utf-8', paginaProvaBrowser({ ...azienda, nome: 'Prova chiamata in uscita' }, mu[1], { base: '/provauscita/', intro: `Qui fai la parte della persona che riceve la chiamata${riga.contatto ? ` (${esc(riga.contatto)})` : ''}: l'assistente parlerà per primo, come in una vera telefonata.` }));
       if (req.method === 'POST' && mu[2]) {
         const callSid = 'CAweb' + randomBytes(8).toString('hex');
