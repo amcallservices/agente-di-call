@@ -262,7 +262,8 @@ const PIEDE = '<nav class="piede"><a href="/">Home</a><a href="/privacy">Privacy
 export const paginaHome = () => paginaPubblica('Agente di call', `
 <h1>Agente di call</h1>
 <section><p>Agente di call è un assistente telefonico virtuale per attività come studi medici, parrucchieri, ristoranti e officine. Risponde alle chiamate, comunica gli orari disponibili e registra gli appuntamenti direttamente nel Google Calendar dell'attività.</p>
-<p>Per usare il servizio, il titolare dell'attività riceve un link riservato dal quale configura orari, servizi e, se vuole, collega il proprio Google Calendar.</p></section>${PIEDE}`);
+<p>Per usare il servizio, il titolare dell'attività riceve un link riservato dal quale configura orari, servizi e, se vuole, collega il proprio Google Calendar.</p>
+<p style="margin-top:20px"><a class="btn" href="/admin">Accesso amministratore</a></p></section>${PIEDE}`);
 
 export const paginaPrivacy = () => paginaPubblica('Informativa sulla privacy', `
 <h1>Informativa sulla privacy</h1>
