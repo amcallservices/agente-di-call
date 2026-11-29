@@ -96,3 +96,30 @@ ${admin ? `<label>Numero Twilio<input name="numero" value="${esc(a.numero)}" pla
 
 <section><h2>Google Calendar</h2><form method="post">${cal}</form></section>`);
 }
+
+// ── Pagine pubbliche (richieste anche da Google per la schermata di consenso) ──
+const paginaPubblica = (titolo, corpo) => pagina(titolo, corpo).replace('<meta name="robots" content="noindex">', '');
+const PIEDE = '<p><a href="/">Home</a> · <a href="/privacy">Privacy</a> · <a href="/termini">Termini di servizio</a></p>';
+
+export const paginaHome = () => paginaPubblica('Agente di call', `
+<h1>Agente di call</h1>
+<section><p>Agente di call è un assistente telefonico virtuale per attività come studi medici, parrucchieri, ristoranti e officine. Risponde alle chiamate, comunica gli orari disponibili e registra gli appuntamenti direttamente nel Google Calendar dell'attività.</p>
+<p>Per usare il servizio, il titolare dell'attività riceve un link riservato dal quale configura orari, servizi e, se vuole, collega il proprio Google Calendar.</p></section>${PIEDE}`);
+
+export const paginaPrivacy = () => paginaPubblica('Informativa sulla privacy', `
+<h1>Informativa sulla privacy</h1>
+<section><h2>Chi siamo</h2><p>Agente di call (agente-di-call.vercel.app) è un servizio che offre un assistente telefonico virtuale alle attività. Contatto del titolare del trattamento: stramantonio@gmail.com.</p>
+<h2>Dati che trattiamo</h2>
+<p>Dati dell'attività inseriti nel pannello (nome, orari, servizi, numero di telefono). Dati degli appuntamenti presi per telefono (nome del chiamante, numero di telefono, data e ora, servizio richiesto). Se il titolare collega Google Calendar, il suo indirizzo email e un token di accesso al calendario.</p>
+<h2>Uso dei dati di Google</h2>
+<p>Con il consenso del titolare, il servizio accede al suo Google Calendar solo per leggere gli impegni del giorno, così da proporre orari liberi, e per creare gli eventi degli appuntamenti. I dati di Google non sono venduti, non sono usati per pubblicità né per addestrare modelli di intelligenza artificiale e non sono condivisi con terzi, salvo i fornitori tecnici necessari al servizio. L'uso dei dati ricevuti dalle API di Google rispetta la <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, inclusi i requisiti di Uso limitato.</p>
+<h2>Fornitori tecnici</h2><p>Vercel (hosting), Supabase (database), Twilio (telefonia), OpenAI (elaborazione della conversazione vocale) e Google (calendario).</p>
+<h2>Registrazioni e assistente virtuale</h2><p>Chi chiama viene informato che parla con un assistente virtuale.</p>
+<h2>Conservazione e cancellazione</h2><p>I dati sono conservati finché il servizio è attivo. Il titolare può scollegare Google Calendar in qualsiasi momento dal proprio account Google (myaccount.google.com/permissions) e chiedere la cancellazione dei dati scrivendo a stramantonio@gmail.com.</p>
+<h2>Diritti</h2><p>Puoi chiedere accesso, rettifica o cancellazione dei tuoi dati scrivendo a stramantonio@gmail.com.</p></section>${PIEDE}`);
+
+export const paginaTermini = () => paginaPubblica('Termini di servizio', `
+<h1>Termini di servizio</h1>
+<section><p>Agente di call fornisce un assistente telefonico virtuale che risponde alle chiamate di un'attività e registra gli appuntamenti. Usando il servizio il titolare dell'attività accetta quanto segue.</p>
+<p>Il titolare è responsabile dei contenuti inseriti (orari, servizi, messaggi) e di informare i chiamanti, come previsto dalla legge, che parlano con un assistente virtuale. Il servizio è fornito "così com'è": può contenere errori o interruzioni, e il titolare deve verificare gli appuntamenti nel proprio calendario. Non è adatto a gestire emergenze: per le urgenze mediche i chiamanti sono invitati a contattare il 112.</p>
+<p>Il titolare può smettere di usare il servizio e scollegare Google Calendar in qualsiasi momento. Possiamo sospendere il servizio in caso di uso scorretto. Per domande: stramantonio@gmail.com. Il trattamento dei dati è descritto nell'<a href="/privacy">informativa sulla privacy</a>.</p></section>${PIEDE}`);

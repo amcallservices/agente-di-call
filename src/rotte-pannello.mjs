@@ -4,7 +4,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { elenca, perToken, crea, aggiorna, elimina } from './db.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
-import { paginaLogin, paginaAdmin, paginaAzienda } from './pannello.mjs';
+import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
 const firma = (v) => createHmac('sha256', CONFIG.adminPassword + CONFIG.segreto).update(v).digest('hex');
@@ -87,7 +87,9 @@ const numeroUsato = (e) => e.codice === '23505' || /già usato/.test(e.message);
 export async function gestisciPannello(req, res, url) {
   const percorso = url.pathname;
 
-  if (req.method === 'GET' && percorso === '/') return vai(res, '/admin');
+  if (req.method === 'GET' && percorso === '/') { risposta(res, 200, 'text/html; charset=utf-8', paginaHome()); return true; }
+  if (req.method === 'GET' && percorso === '/privacy') { risposta(res, 200, 'text/html; charset=utf-8', paginaPrivacy()); return true; }
+  if (req.method === 'GET' && percorso === '/termini') { risposta(res, 200, 'text/html; charset=utf-8', paginaTermini()); return true; }
 
   // ── Amministratore ──
   if (percorso === '/admin') {
