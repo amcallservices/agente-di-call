@@ -184,6 +184,10 @@ dialog h2{margin:0 0 4px}dialog .azioni{justify-content:flex-end}
 `;
 
 const STILE_EXTRA = `
+.modo{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:12px 14px;margin:0 0 16px;border-radius:var(--rc);background:var(--acs);color:#083f34}
+.modo b{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--ac);color:#fff;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase}
+.modo span{flex:1 1 260px}.modo a{font-weight:600;white-space:nowrap}
+
 .skip{position:absolute;left:-999px;top:8px;z-index:60;background:#fff;color:var(--ink);padding:10px 14px;border-radius:var(--rc);font-weight:600}.skip:focus{left:8px}
 .card{transition:box-shadow .2s,border-color .2s}
 @media(hover:hover){.card:hover{border-color:#c6cdd5;box-shadow:0 8px 24px rgba(18,26,34,.06)}}
@@ -281,6 +285,11 @@ const pagina = (titolo, corpo, { pubblica = false, larga = false } = {}) => `<!d
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;650;700&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#0a6c5a"><style>${STILE}${STILE_EXTRA}</style></head><body>${TOUR_JS}<a class="skip" href="#contenuto">Vai al contenuto</a><div id="contenuto">${corpo}</div></body></html>`;
 
+// Dice sempre se si stanno impostando le chiamate in entrata o in uscita
+const modo = (dir, link) => dir === 'entrata'
+  ? `<div class="modo" role="note"><b>In entrata</b><span>Stai impostando le chiamate che <u>ricevi</u>: quando un cliente telefona al tuo numero risponde l'assistente.</span>${link ? `<a href="${link}">Vai alle chiamate in uscita</a>` : ''}</div>`
+  : `<div class="modo" role="note"><b>In uscita</b><span>Stai impostando le chiamate che <u>fa</u> l'assistente: telefona ai numeri che gli dai. Le impostazioni delle chiamate che ricevi sono nella scheda.</span>${link ? `<a href="${link}">Vai alle chiamate in entrata</a>` : ''}</div>`;
+
 const messaggioHtml = (m, alto = false) => (m ? `<script>mostraToast(${JSON.stringify(m).replace(/</g, '\\u003c')},${/^Errore|già assegnato|non riuscito/.test(m)},${alto})</script>` : '');
 
 export const paginaLogin = (errore = '') => pagina('Accesso', `
@@ -374,6 +383,7 @@ ${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.ric
   return pagina('Chiamate in uscita', `<div class="app med">
 <div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><a class="btn sec pic" href="/admin/registro">Registro e costi</a><a class="btn sec pic" href="/admin">${ico('back')}Attività</a></span></div>
 <div class="titolo"><div><h1>Chiamate in uscita</h1><p class="sub">Solo per l'amministratore. L'assistente chiama i numeri che inserisci e fa le domande che scrivi.</p></div></div>
+${modo('uscita', '/admin')}
 ${twilio ? '' : '<div class="avviso" role="alert">Sul server delle chiamate (Railway) mancano TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN: le prove nel browser funzionano, le chiamate vere no.</div>'}
 <section class="card" style="margin-bottom:16px"><h2>Calendario per gli appuntamenti</h2>
 ${calOk ? `<p class="sub" style="margin:0 0 12px"><span class="chip ok">${ico('check')}Google Calendar collegato</span></p>
@@ -570,6 +580,7 @@ ${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.ric
   return pagina('Chiamate in uscita', `<div class="app med">
 <div class="top"><span class="marchio">Agente di call</span><a class="btn sec pic" href="/a/${esc(a.token)}">${ico('back')}${esc(a.nome)}</a></div>
 <div class="titolo"><div><h1>Chiamate in uscita</h1><p class="sub">L'assistente chiama i numeri che gli dai e fa le domande che vuoi, a nome di ${esc(a.nome)}. ${esc(costo)}</p></div></div>
+${modo('uscita', `/a/${esc(a.token)}`)}
 ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 8px"><b>Prova pronta.</b> Apri il link e fai la parte della persona chiamata.</p><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${ico('mic')}Apri la prova</a></div>` : ''}
 ${cr && s < TARIFFE.uscita.standard ? '<div class="avviso" role="alert">Crediti insufficienti per far partire chiamate. Chiedi una ricarica.</div>' : ''}
 ${a.numero ? '' : a.proprietario ? `<div class="avviso" role="alert">Per chiamare serve il numero virtuale: le chiamate escono dal tuo numero. <a href="/a/${esc(a.token)}#numero-sez">Attivalo dalla tua scheda</a>. Intanto puoi scrivere qui le istruzioni.</div>` : '<div class="avviso" role="alert">Manca il numero di telefono dell\'attività: le chiamate escono dal tuo numero, quindi chi ti ha dato questo link deve prima collegarlo.</div>'}
@@ -633,11 +644,12 @@ ${admin ? `<div class="card" role="status" style="border-color:var(--ac);margin-
 
 ${a.proprietario ? '' : `<section class="card" id="sez-inizio"><header><h2>${fatti === passi.length ? 'Tutto pronto' : 'Per iniziare'}</h2><p>${fatti} di ${passi.length} passaggi completati</p><div class="barra"><i style="width:${Math.round((fatti / passi.length) * 100)}%"></i></div></header><ul class="passi">${lisPassi}</ul></section>`}
 
-<section class="card"><header><h2>Prova l'assistente</h2><p>Parla con lui come farebbe un cliente, anche prima di avere il numero.</p></header>
+<section class="card"><header><h2>Prova una chiamata in entrata</h2><p>Parla con lui come farebbe un cliente che ti telefona, anche prima di avere il numero.</p></header>
 ${a.numero ? `<div class="sub">Numero dell'assistente</div><div class="numero">${esc(a.numero)}</div>` : ''}
 <div class="azioni"><a class="btn" href="${esc(prova)}" target="_blank" rel="noopener">${ico('mic')}Parla dal browser</a></div>
 <p class="sub" style="margin-top:12px">Usa le cuffie e consenti il microfono quando il browser lo chiede.</p></section>
 
+${modo('entrata', admin ? '/admin/uscita' : `/a/${esc(a.token)}/uscita`)}
 <form method="post" id="modulo">
 <section class="card" id="attivita"><header><h2>L'attività</h2><p>Queste informazioni servono all'assistente per rispondere bene.</p></header>
 <label for="nome">Nome dell'attività</label><input id="nome" name="nome" value="${esc(a.nome)}" required>
