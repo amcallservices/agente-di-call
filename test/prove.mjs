@@ -509,3 +509,40 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal(bloccoProva({ ...a, crediti: 0 }, 'entrata', 'standard'), 'crediti');
   console.log('ok prova senza numero');
 }
+
+// Logo, SEO, AEO e AI
+{
+  const { createServer } = await import('node:http');
+  const { CONFIG } = await import('../src/config.mjs'); CONFIG.urlPubblico = 'https://esempio.it';
+  const { gestisciPannello } = await import('../src/rotte-pannello.mjs');
+  const srv = createServer((req, res) => { gestisciPannello(req, res, new URL(req.url, 'http://x')).then((r) => { if (!r) { res.writeHead(404); res.end('no'); } }).catch(() => { res.writeHead(500); res.end(); }); });
+  await new Promise((r) => srv.listen(0, r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const get = (p) => fetch(base + p);
+  for (const [p, tipo] of [['/favicon.svg', 'image/svg+xml'], ['/favicon.ico', 'image/x-icon'], ['/apple-touch-icon.png', 'image/png'], ['/og.png', 'image/png'], ['/icon-512.png', 'image/png'], ['/logo.svg', 'image/svg+xml']]) {
+    const r = await get(p); assert.equal(r.status, 200, p); assert.ok((r.headers.get('content-type') || '').startsWith(tipo), p); assert.ok((await r.arrayBuffer()).byteLength > 200, p);
+  }
+  const png = Buffer.from(await (await get('/og.png')).arrayBuffer()); assert.equal(png.subarray(1, 4).toString(), 'PNG');
+  const robots = await (await get('/robots.txt')).text();
+  assert.ok(robots.includes('Sitemap: https://esempio.it/sitemap.xml') && robots.includes('Disallow: /admin') && robots.includes('Disallow: /a/') && /User-agent: GPTBot\nAllow: \//.test(robots) && robots.includes('ClaudeBot'));
+  const mappa = await (await get('/sitemap.xml')).text();
+  assert.ok(mappa.includes('<loc>https://esempio.it/</loc>') && mappa.includes('/registrati') && !mappa.includes('/admin') && !mappa.includes('/a/'));
+  const llms = await (await get('/llms.txt')).text();
+  assert.ok(llms.startsWith('# Agente di call') && llms.includes('https://esempio.it/registrati') && llms.includes('50 €'));
+  assert.ok(JSON.parse(await (await get('/manifest.webmanifest')).text()).icons.length === 2);
+  // home: indicizzabile, dati strutturati coerenti con le domande visibili
+  const h = await (await get('/')).text();
+  assert.ok(h.includes('rel="canonical" href="https://esempio.it/"') && h.includes('property="og:image"') && h.includes('name="description"') && h.includes('rel="icon"') && h.includes('index,follow'));
+  const ld = [...h.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const faq = ld.find((o) => o['@type'] === 'FAQPage'); assert.ok(faq && faq.mainEntity.length >= 5);
+  for (const q of faq.mainEntity) assert.ok(h.includes(`<summary>${q.name.replace(/'/g, '&#39;')}</summary>`), q.name);
+  assert.ok(ld.some((o) => o['@type'] === 'SoftwareApplication') && ld.some((o) => o['@type'] === 'Organization'));
+  assert.ok(h.split('<h1').length === 2, 'un solo h1');
+  // pagine private: mai indicizzate
+  const { paginaLogin, paginaAdmin } = await import('../src/pannello.mjs');
+  assert.ok(paginaLogin().includes('noindex') && paginaAdmin([]).includes('noindex'));
+  const reg = await (await get('/registrati')).text(); assert.ok(reg.includes('index,follow') && reg.includes('canonical'));
+  const acc = await (await get('/accedi')).text(); assert.ok(acc.includes('noindex'));
+  srv.close(); CONFIG.urlPubblico = '';
+  console.log('✅ logo, SEO e AI ok');
+}

@@ -5,6 +5,7 @@ import { collegato } from './google.mjs';
 import { TARIFFE, PACCHETTI, NUMERO, aCrediti, saldo, contatori, statoNumero } from './crediti.mjs';
 import { pagamentiAttivi } from './pagamenti.mjs';
 import { emailAttiva } from './account.mjs';
+import { DESCRIZIONE, FAQ, datiStrutturati } from './seo.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -26,6 +27,7 @@ const IC = {
   book: '<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/>',
+  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4M17 19h4"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
@@ -39,7 +41,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,syste
 a{color:var(--ac)}
 .app{max-width:760px;margin:0 auto;padding:20px 16px 120px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px}
-.marchio{font-weight:700;letter-spacing:-.01em}
+.marchio{font-weight:700;letter-spacing:-.01em;display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:inherit}.marchio img{border-radius:7px;display:block}
 h1{font-size:1.75rem;line-height:1.15;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance}
 h2{font-size:1.1rem;line-height:1.3;margin:0;font-weight:650;letter-spacing:-.01em}
 .sub{color:var(--mu);margin:.35em 0 0;text-wrap:pretty}
@@ -184,6 +186,14 @@ dialog h2{margin:0 0 4px}dialog .azioni{justify-content:flex-end}
 `;
 
 const STILE_EXTRA = `
+.schede{display:flex;gap:4px;margin:0 0 20px;border-bottom:1px solid var(--ln);overflow-x:auto;scrollbar-width:none}.schede::-webkit-scrollbar{display:none}
+.schede .scheda{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 16px;margin:0 0 -1px;background:none;color:var(--mu);border:0;border-bottom:3px solid transparent;border-radius:var(--rc) var(--rc) 0 0;font-weight:600;cursor:pointer;transition:color .18s,background-color .18s}
+.schede .scheda svg{width:18px;height:18px}
+@media(hover:hover){.schede .scheda:hover{background:#e9eef1;color:var(--ink)}}
+.schede .scheda[aria-selected=true]{color:var(--ac);border-bottom-color:var(--ac)}
+.schede a.scheda{text-decoration:none}.schede .scheda[aria-current=page]{color:var(--ac);border-bottom-color:var(--ac)}
+.schede .scheda:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+.pannello[hidden]{display:none!important}.pannello{animation:entra .25s cubic-bezier(.22,1,.36,1) both}
 .modo{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:12px 14px;margin:0 0 16px;border-radius:var(--rc);background:var(--acs);color:#083f34}
 .modo b{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--ac);color:#fff;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase}
 .modo span{flex:1 1 260px}.modo a{font-weight:600;white-space:nowrap}
@@ -231,7 +241,7 @@ function mem(){try{return window.localStorage}catch(e){return null}}
 window.avviaTour=function(chiave,passi,manuale){
   var ls=mem(),ridotto=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(document.querySelector('.tv-box'))return;
-  var lista=passi.filter(function(p){if(!p.s)return true;var e=document.querySelector(p.s);return e&&e.getClientRects().length>0});
+  var lista=passi.filter(function(p){if(!p.s)return true;var e=document.querySelector(p.s);return e&&(p.tab||e.getClientRects().length>0)});
   if(!lista.length)return;
   var i=0,prima=document.activeElement;
   var blocco=document.createElement('div');blocco.className='tv-blocco';
@@ -258,6 +268,7 @@ window.avviaTour=function(chiave,passi,manuale){
     var pt='';for(var k=0;k<lista.length;k++)pt+='<i'+(k===i?' class="on"':'')+'></i>';
     box.innerHTML='<button type="button" class="ghost tv-x" aria-label="Chiudi la visita guidata" data-x>&times;</button><h3 id="tv-t"></h3><p></p><div class="tv-pie"><div class="tv-pt" aria-hidden="true">'+pt+'</div><div class="tv-az">'+(i>0?'<button type="button" class="sec" data-ind>Indietro</button>':'<button type="button" class="ghost" data-x>Salta</button>')+'<button type="button" data-av>'+(ultimo?'Fine':'Avanti')+'</button></div></div>';
     box.querySelector('h3').textContent=p.t;box.querySelector('p').textContent=p.d;
+    if(p.tab&&window.vaiScheda)window.vaiScheda(p.tab,true);
     var e=p.s?document.querySelector(p.s):null;
     if(e){var r=e.getBoundingClientRect();if(r.top<80||r.bottom>window.innerHeight-80)window.scrollTo({top:Math.max(0,r.top+window.scrollY-Math.max(90,(window.innerHeight-Math.min(r.height,window.innerHeight*0.45))/3)),behavior:ridotto?'auto':'smooth'})}
     posiziona();setTimeout(posiziona,ridotto?0:380);
@@ -281,9 +292,24 @@ window.preparaTour=function(chiave,passi,auto){
 const tour = (chiave, passi, auto) => `<script>preparaTour(${JSON.stringify(chiave)},${JSON.stringify(passi).replace(/</g, '\\u003c')},${auto ? 'true' : 'false'})</script>`;
 const BTN_TOUR = (extra = '') => `<button type="button" class="sec pic" data-tour${extra}>${ico('help')}Visita guidata</button>`;
 
-const pagina = (titolo, corpo, { pubblica = false, larga = false } = {}) => `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${pubblica ? '' : '<meta name="robots" content="noindex">'}<title>${esc(titolo)}</title>
+const ICONE_HEAD = '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/icon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">';
+// Meta per i motori di ricerca e per le AI: solo le pagine pubbliche (pubblica) vengono indicizzate, le altre restano private
+function metaPagina(titolo, { pubblica, descrizione = DESCRIZIONE, percorso = '', schema = false }) {
+  if (!pubblica) return '<meta name="robots" content="noindex,nofollow">';
+  const base = CONFIG.urlPubblico || '';
+  const url = base ? `${base}${percorso}` : '';
+  const t = esc(titolo), d = esc(descrizione);
+  return `<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large"><meta name="description" content="${d}">${url ? `<link rel="canonical" href="${esc(url)}">` : ''}
+<meta property="og:type" content="website"><meta property="og:locale" content="it_IT"><meta property="og:site_name" content="Agente di call"><meta property="og:title" content="${t}"><meta property="og:description" content="${d}">${url ? `<meta property="og:url" content="${esc(url)}">` : ''}<meta property="og:image" content="${esc(base)}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Agente di call: chi chiama trova sempre risposta">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${t}"><meta name="twitter:description" content="${d}"><meta name="twitter:image" content="${esc(base)}/og.png">${schema && base ? datiStrutturati(base).map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('') : ''}`;
+}
+const pagina = (titolo, corpo, { pubblica = false, larga = false, descrizione, percorso, schema } = {}) => `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${metaPagina(titolo, { pubblica, descrizione, percorso, schema })}<title>${esc(titolo)}</title>
+${ICONE_HEAD}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;650;700&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#0a6c5a"><style>${STILE}${STILE_EXTRA}</style></head><body>${TOUR_JS}<a class="skip" href="#contenuto">Vai al contenuto</a><div id="contenuto">${corpo}</div></body></html>`;
+
+// Menu unico dell'area amministratore: stesse voci su tutte le pagine, quella aperta è evidenziata
+const navAdmin = (k) => `<nav class="schede" aria-label="Area amministratore">${[['attivita', '/admin', 'Attività', 'home'], ['uscita', '/admin/uscita', 'Chiamate in uscita', 'phone'], ['registro', '/admin/registro', 'Registro e costi', 'euro']].map(([id, href, t, ic]) => `<a class="scheda" href="${href}"${id === k ? ' aria-current="page"' : ''}>${ico(ic)}<span>${t}</span></a>`).join('')}</nav>`;
 
 // Dice sempre se si stanno impostando le chiamate in entrata o in uscita
 const modo = (dir, link) => dir === 'entrata'
@@ -293,7 +319,7 @@ const modo = (dir, link) => dir === 'entrata'
 const messaggioHtml = (m, alto = false) => (m ? `<script>mostraToast(${JSON.stringify(m).replace(/</g, '\\u003c')},${/^Errore|già assegnato|non riuscito/.test(m)},${alto})</script>` : '');
 
 export const paginaLogin = (errore = '') => pagina('Accesso', `
-<div class="accesso"><div class="card"><header><div class="marchio">Agente di call</div><h1 style="margin-top:12px">Area riservata</h1><p class="sub">Inserisci la password per gestire le attività.</p></header>
+<div class="accesso"><div class="card"><header><div class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</div><h1 style="margin-top:12px">Area riservata</h1><p class="sub">Inserisci la password per gestire le attività.</p></header>
 <form method="post" action="/admin">
 ${errore ? `<div class="msg er" role="alert">${esc(errore)}. Riprova.</div>` : ''}
 <label for="pw">Password</label><input id="pw" type="password" name="password" autocomplete="current-password" autofocus required>
@@ -326,7 +352,8 @@ ${doppio.length ? `<div class="avviso" role="alert">Questo numero è usato anche
   }).join('');
   const webhook = `${CONFIG.urlVoce}/twilio/${CONFIG.segreto}/voce`;
   return pagina('Attività', `<div class="app med">
-<div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><button type="button" class="ghost pic" data-apri="dlgGuida">Collegare Twilio</button><a class="btn sec pic" href="/admin/registro">Registro e costi</a><a class="btn sec pic" href="/admin/uscita">Chiamate in uscita</a><a class="btn sec pic" href="/">Vai al sito</a></span></div>
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><span style="display:flex;gap:8px"><button type="button" class="ghost pic" data-apri="dlgGuida">Collegare Twilio</button><a class="btn sec pic" href="/">Vai al sito</a></span></div>
+${navAdmin('attivita')}
 <div class="titolo"><div><h1>Le tue attività</h1><p class="sub">${aziende.length ? `${aziende.length} ${aziende.length === 1 ? 'attività' : 'attività'}, ${pronte} ${pronte === 1 ? 'pronta' : 'pronte'} a ricevere chiamate.` : 'Ogni attività ha un numero di telefono, un assistente e un calendario.'}</p></div><button type="button" data-apri="dlgNuova">${ico('plus')}Nuova attività</button></div>
 ${(() => { const da = aziende.filter((a) => statoNumero(a).codice === 'da_attivare'), ri = aziende.filter((a) => statoNumero(a).codice === 'da_rilasciare'); return da.length || ri.length ? `<div class="avviso" role="alert">${da.length ? `<b>Numeri da attivare su Twilio:</b> ${esc(da.map((a) => a.nome).join(', '))}. ` : ''}${ri.length ? `<b>Numeri da rilasciare:</b> ${esc(ri.map((a) => a.nome).join(', '))}.` : ''}</div>` : ''; })()}
 ${aziende.length ? `<div class="filtri"><div class="sch" role="group" aria-label="Filtra le attività"><button type="button" data-f="tutte" aria-pressed="true">Tutte<b>${aziende.length}</b></button><button type="button" data-f="pronte" aria-pressed="false">Pronte<b>${pronte}</b></button><button type="button" data-f="da" aria-pressed="false">Da completare<b>${aziende.length - pronte}</b></button></div>
@@ -381,7 +408,8 @@ export function paginaUscita(righe, { messaggio = '', link = '', valori = {}, tw
 ${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.richiamare_quando ? `<p class="sub" style="margin:4px 0 0">Richiamare: ${esc(e.richiamare_quando)}</p>` : ''}${dettaglio}</article>`;
   }).join('');
   return pagina('Chiamate in uscita', `<div class="app med">
-<div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><a class="btn sec pic" href="/admin/registro">Registro e costi</a><a class="btn sec pic" href="/admin">${ico('back')}Attività</a></span></div>
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><a class=\"btn sec pic\" href=\"/\">Vai al sito</a></div>
+${navAdmin('uscita')}
 <div class="titolo"><div><h1>Chiamate in uscita</h1><p class="sub">Solo per l'amministratore. L'assistente chiama i numeri che inserisci e fa le domande che scrivi.</p></div></div>
 ${modo('uscita', '/admin')}
 ${twilio ? '' : '<div class="avviso" role="alert">Sul server delle chiamate (Railway) mancano TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN: le prove nel browser funzionano, le chiamate vere no.</div>'}
@@ -448,7 +476,8 @@ export function paginaRegistro(righe, messaggio = '') {
 <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Operazioni e consumi</summary>${ops ? `<ul style="list-style:none;padding:0;margin:8px 0">${ops}</ul>` : '<p class="sub">Nessuna operazione.</p>'}<p class="sub" style="margin:4px 0 0">Token audio: ${(u.aIn || 0) + (u.aInC || 0)} in, ${u.aOut || 0} out. Token testo: ${(u.tIn || 0) + (u.tInC || 0)} in, ${u.tOut || 0} out.</p></details></article>`;
   }).join('');
   return pagina('Registro', `<div class="app med">
-<div class="top"><span class="marchio">Agente di call</span><span style="display:flex;gap:8px"><a class="btn sec pic" href="/admin">${ico('back')}Attività</a></span></div>
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><a class=\"btn sec pic\" href=\"/\">Vai al sito</a></div>
+${navAdmin('registro')}
 <div class="titolo"><div><h1>Registro e costi</h1><p class="sub">Ogni chiamata con durata, operazioni e costo. I costi sono stime in dollari: OpenAI dai token realmente usati, Twilio dai minuti (listino Italia). La fattura vera è quella dei fornitori.</p></div></div>
 <div class="griglia" style="margin-bottom:20px">${blocco('Oggi', oggi)}${blocco('Ultimi 30 giorni', mese)}${blocco('Tutto il registro', tutto)}</div>
 ${`<h2>Scarica per analisi</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px"><a class="btn pic" href="/admin/registro/tutto.csv">${ico('download')}Tutto in un file (CSV)</a><a class="btn sec pic" href="/admin/registro/chiamate.csv">${ico('download')}Chiamate (CSV)</a><a class="btn sec pic" href="/admin/registro/operazioni.csv">${ico('download')}Operazioni (CSV)</a><a class="btn sec pic" href="/admin/registro/riepilogo.csv">${ico('download')}Riepilogo per giorno (CSV)</a></div>${righe.some((r) => r.stimato) ? '<p class="sub">Le chiamate in uscita già fatte prima del registro sono state aggiunte con il costo OpenAI stimato dai minuti (colonna costo_stimato = si). Le chiamate in entrata e le prove nel browser precedenti non erano state salvate e non si possono recuperare.</p>' : ''}`}${tabella ? `<h2>Per attività</h2><div class="card" style="overflow-x:auto;margin-bottom:24px"><table style="width:100%;border-collapse:collapse;font-size:.95rem"><thead><tr style="text-align:left"><th>Attività</th><th>Chiamate</th><th>Minuti</th><th>OpenAI</th><th>Twilio</th><th>Totale</th></tr></thead><tbody>${tabella}</tbody></table></div>` : ''}
@@ -475,7 +504,7 @@ export function paginaAccesso(tipo, { errore = '', ok = '', valori = {}, token =
     avviso: { h: titolo, s: testo, corpo: `${msg}<div class="azioni"><a class="btn" style="width:100%;text-align:center" href="/accedi">Vai all'accesso</a></div>` },
   };
   const f = forme[tipo] || forme.accedi;
-  return pagina(f.h, `<div class="accesso"><div class="card"><header><div class="marchio">Agente di call</div><h1 style="margin-top:12px">${esc(f.h)}</h1><p class="sub">${esc(f.s)}</p></header>${f.corpo}</div></div>`);
+  return pagina(f.h, `<div class="accesso"><div class="card"><header><div class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</div><h1 style="margin-top:12px">${esc(f.h)}</h1><p class="sub">${esc(f.s)}</p></header>${f.corpo}</div></div>`, tipo === 'registrati' ? { pubblica: true, percorso: '/registrati', descrizione: 'Crea il tuo account su Agente di call: compri i crediti, descrivi la tua attività e provi subito l\'assistente telefonico dal browser.' } : {});
 }
 
 // Percorso dell'utente: cosa fare, in ordine, con il prossimo passo evidenziato
@@ -503,15 +532,16 @@ function percorsoUtente(a, utente, prova) {
 }
 
 const PASSI_UTENTE = (admin) => [
-  { t: 'Benvenuto nella tua area', d: 'Qui compri i crediti, scrivi le informazioni sulla tua attività, provi l\'assistente e attivi il numero. Ti mostriamo dove si trova ogni cosa. Puoi riaprire questa guida quando vuoi.' },
-  { s: '#sez-inizio', t: 'Il tuo percorso', d: 'I passaggi in ordine. Quello evidenziato è il prossimo da fare, e il pulsante in alto ti ci porta.' },
-  { s: '#crediti', t: 'I crediti', d: 'Ogni minuto di prova o di chiamata consuma crediti. Qui vedi il saldo, i minuti usati e i pacchetti da acquistare con carta.' },
-  { s: '#attivita', t: 'Le informazioni sulla tua attività', d: 'Indirizzo, prezzi, regole e risposte alle domande frequenti: l\'assistente risponde solo con quello che scrivi qui.' },
-  { s: '#sez-assistente', t: 'Nome e voce', d: 'Scegli come si chiama, la voce e il modello. Il modello economico costa meno al minuto, quello preciso capisce meglio i nomi.' },
-  { s: '#vai-prova', t: 'Provalo subito', d: 'Con i crediti puoi parlare con il tuo assistente dal browser, come farebbe un cliente, anche prima di avere il numero.' },
-  { s: '#numero-sez', t: 'Il numero di telefono', d: `Serve per ricevere le chiamate dei clienti e per chiamare tu. Costa ${NUMERO.euro} € al mese e lo disdici da qui quando vuoi.` },
-  { s: '#vai-uscita', t: 'Chiamate in uscita', d: 'Se vuoi, l\'assistente può anche chiamare i numeri che gli dai e fare le domande che scegli. Serve il numero attivo.' },
-  { s: '.salva', t: 'Salva le modifiche', d: 'Dopo ogni cambiamento premi Salva: finché non lo fai, l\'assistente usa le impostazioni precedenti.' },
+  { t: 'Benvenuto nella tua area', d: 'Qui compri i crediti, descrivi la tua attività, provi l\'assistente e attivi il numero. Ti mostriamo dove si trova ogni cosa. Puoi riaprire questa guida quando vuoi.' },
+  { s: '#schede', t: 'Quattro schede', d: 'Inizio, Numero e crediti, Il tuo assistente e Account. Ne vedi una alla volta, così non ti perdi.' },
+  { s: '#sez-inizio', tab: 'inizio', t: 'Il tuo percorso', d: 'I passaggi in ordine. Quello evidenziato è il prossimo da fare, e il pulsante in alto ti ci porta.' },
+  { s: '#crediti', tab: 'numero', t: 'I crediti', d: 'Ogni minuto di prova o di chiamata consuma crediti. Qui vedi il saldo, i minuti usati e i pacchetti da acquistare con carta.' },
+  { s: '#numero-sez', tab: 'numero', t: 'Il numero di telefono', d: `Serve per ricevere le chiamate dei clienti e per chiamare tu. Costa ${NUMERO.euro} € al mese e lo disdici da qui quando vuoi.` },
+  { s: '#attivita', tab: 'assistente', t: 'Le informazioni sulla tua attività', d: 'Indirizzo, prezzi, regole e risposte alle domande frequenti: l\'assistente risponde solo con quello che scrivi qui.' },
+  { s: '#sez-assistente', tab: 'assistente', t: 'Nome e voce', d: 'Scegli come si chiama, la voce e il modello. Il modello economico costa meno al minuto, quello preciso capisce meglio i nomi.' },
+  { s: '.salva', tab: 'assistente', t: 'Salva le modifiche', d: 'Dopo ogni cambiamento premi Salva: finché non lo fai, l\'assistente usa le impostazioni precedenti.' },
+  { s: '#vai-prova', tab: 'inizio', t: 'Provalo subito', d: 'Con i crediti puoi parlare con il tuo assistente dal browser, come farebbe un cliente, anche prima di avere il numero.' },
+  { s: '#vai-uscita', tab: 'inizio', t: 'Chiamate in uscita', d: 'Se vuoi, l\'assistente può anche chiamare i numeri che gli dai e fare le domande che scegli. Serve il numero attivo.' },
 ];
 
 // Numero virtuale in abbonamento: acquisto, stato e disdetta (l'utente vede solo il suo)
@@ -578,7 +608,7 @@ ${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.ric
   }).join('');
   const costo = `Costa ${TARIFFE.uscita.standard} crediti al minuto con il modello economico e ${TARIFFE.uscita.alta} con il più preciso.${cr ? ` Hai ${s} crediti: bastano per ${Math.floor(s / TARIFFE.uscita.standard)} minuti di chiamata.` : ''}`;
   return pagina('Chiamate in uscita', `<div class="app med">
-<div class="top"><span class="marchio">Agente di call</span><a class="btn sec pic" href="/a/${esc(a.token)}">${ico('back')}${esc(a.nome)}</a></div>
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><a class="btn sec pic" href="/a/${esc(a.token)}">${ico('back')}${esc(a.nome)}</a></div>
 <div class="titolo"><div><h1>Chiamate in uscita</h1><p class="sub">L'assistente chiama i numeri che gli dai e fa le domande che vuoi, a nome di ${esc(a.nome)}. ${esc(costo)}</p></div></div>
 ${modo('uscita', `/a/${esc(a.token)}`)}
 ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 8px"><b>Prova pronta.</b> Apri il link e fai la parte della persona chiamata.</p><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${ico('mic')}Apri la prova</a></div>` : ''}
@@ -635,19 +665,22 @@ export function paginaAzienda(a, { admin = false, messaggio = '', utente = null,
       : `<p><span class="chip wr">Non disponibile</span></p><p class="sub">Il collegamento a Google non è ancora attivo su questo server.</p>`;
 
   return pagina(a.nome, `<div class="app largo">
-<div class="top"><span class="marchio">Agente di call</span>${admin ? `<a class="btn sec pic" href="/admin">${ico('back')}Tutte le attività</a>` : ''}</div>
-<div class="titolo"><div><h1>${esc(a.nome)}</h1><p class="sub">${esc(TIPI[a.tipo]?.etichetta || '')}</p></div><div class="azioni" style="margin:0">${BTN_TOUR()}<a class="btn sec" id="vai-uscita" href="/a/${esc(a.token)}/uscita">${ico('phone')}Chiamate in uscita</a><a class="btn" id="vai-prova" href="${esc(prova)}" target="_blank" rel="noopener">${ico('mic')}Parla dal browser</a></div></div>
-${admin ? `<div class="card" role="status" style="border-color:var(--ac);margin-bottom:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between"><span><b>Stai guardando come amministratore.</b> Qui vedi i comandi per i crediti: l'utente non li vede.</span><a class="btn sec" href="?admin=1&vista=utente">Vedi come utente</a></div>` : (a.proprietario && !utente?.email ? '' : '')}${admin ? sezioneAccount(utente, admin, linkReset) : ''}${percorsoUtente(a, utente, prova)}<div class="duecol">${sezioneNumero(a, admin)}${sezioneCrediti(a, admin)}</div>
-<div class="shell">
-<nav class="vai" id="vai" aria-label="Sezioni della scheda">${[['sez-inizio', 'Inizio', fatti === passi.length, ''], ['attivita', 'Attività', Boolean(String(a.tipo === 'personalizzato' ? a.compito : a.info || '').trim()), ''], ['sez-servizi', 'Servizi', a.servizi.length > 0, 'sez-pren'], ['sez-domande', 'Domande', (a.domande || []).length > 0, ''], ['sez-orari', 'Orari', Object.values(a.orari || {}).some((f) => f && f.length), 'sez-pren'], ['sez-assistente', 'Assistente', true, ''], ['calendario', 'Calendario', cal, '']].map(([id, t, ok, c]) => `<a${c ? ` class="${c}"` : ''} href="#${id}"><i class="pt${ok ? ' ok' : ''}"></i>${t}</a>`).join('')}</nav>
-<div class="colmain">
-
-${a.proprietario ? '' : `<section class="card" id="sez-inizio"><header><h2>${fatti === passi.length ? 'Tutto pronto' : 'Per iniziare'}</h2><p>${fatti} di ${passi.length} passaggi completati</p><div class="barra"><i style="width:${Math.round((fatti / passi.length) * 100)}%"></i></div></header><ul class="passi">${lisPassi}</ul></section>`}
-
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span>${admin ? `<a class="btn sec pic" href="/admin">${ico('back')}Tutte le attività</a>` : ''}</div>
+<div class="titolo"><div><h1>${esc(a.nome)}</h1><p class="sub">${esc(TIPI[a.tipo]?.etichetta || '')}</p></div><div class="azioni" style="margin:0">${BTN_TOUR()}<a class="btn sec" id="vai-uscita" href="/a/${esc(a.token)}/uscita">${ico('phone')}Chiamate in uscita</a></div></div>
+${admin ? `<div class="card" role="status" style="border-color:var(--ac);margin-bottom:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between"><span><b>Stai guardando come amministratore.</b> Qui vedi i comandi per i crediti: l'utente non li vede.</span><a class="btn sec" href="?admin=1&vista=utente">Vedi come utente</a></div>` : (a.proprietario && !utente?.email ? '' : '')}<nav class="schede" id="schede" role="tablist" aria-label="Aree della scheda">${[['inizio', 'Inizio', 'home'], ['numero', 'Numero e crediti', 'euro'], ['assistente', 'Il tuo assistente', 'mic'], ['account', 'Account', 'shield']].map(([k, t, ic]) => `<button type="button" role="tab" class="scheda" id="t-${k}" data-scheda="${k}" aria-controls="p-${k}" aria-selected="false" tabindex="-1">${ico(ic)}<span>${t}</span></button>`).join('')}</nav>
+<div class="pannello" id="p-inizio" data-pannello="inizio" role="tabpanel" aria-labelledby="t-inizio">${percorsoUtente(a, utente, prova)}${a.proprietario ? '' : `<section class="card" id="sez-inizio"><header><h2>${fatti === passi.length ? 'Tutto pronto' : 'Per iniziare'}</h2><p>${fatti} di ${passi.length} passaggi completati</p><div class="barra"><i style="width:${Math.round((fatti / passi.length) * 100)}%"></i></div></header><ul class="passi">${lisPassi}</ul></section>`}
 <section class="card"><header><h2>Prova una chiamata in entrata</h2><p>Parla con lui come farebbe un cliente che ti telefona, anche prima di avere il numero.</p></header>
 ${a.numero ? `<div class="sub">Numero dell'assistente</div><div class="numero">${esc(a.numero)}</div>` : ''}
-<div class="azioni"><a class="btn" href="${esc(prova)}" target="_blank" rel="noopener">${ico('mic')}Parla dal browser</a></div>
-<p class="sub" style="margin-top:12px">Usa le cuffie e consenti il microfono quando il browser lo chiede.</p></section>
+<div class="azioni"><a class="btn" id="vai-prova" href="${esc(prova)}" target="_blank" rel="noopener">${ico('mic')}Parla dal browser</a></div>
+<p class="sub" style="margin-top:12px">Usa le cuffie e consenti il microfono quando il browser lo chiede.</p></section></div>
+<div class="pannello" id="p-numero" data-pannello="numero" role="tabpanel" aria-labelledby="t-numero" hidden><div class="duecol">${sezioneNumero(a, admin)}${sezioneCrediti(a, admin)}</div></div>
+<div class="pannello" id="p-assistente" data-pannello="assistente" role="tabpanel" aria-labelledby="t-assistente" hidden>
+<div class="shell">
+<nav class="vai" id="vai" aria-label="Sezioni della scheda">${[['attivita', 'Attività', Boolean(String(a.tipo === 'personalizzato' ? a.compito : a.info || '').trim()), ''], ['sez-servizi', 'Servizi', a.servizi.length > 0, 'sez-pren'], ['sez-domande', 'Domande', (a.domande || []).length > 0, ''], ['sez-orari', 'Orari', Object.values(a.orari || {}).some((f) => f && f.length), 'sez-pren'], ['sez-assistente', 'Assistente', true, ''], ['calendario', 'Calendario', cal, '']].map(([id, t, ok, c]) => `<a${c ? ` class="${c}"` : ''} href="#${id}"><i class="pt${ok ? ' ok' : ''}"></i>${t}</a>`).join('')}</nav>
+<div class="colmain">
+
+
+
 
 ${modo('entrata', admin ? '/admin/uscita' : `/a/${esc(a.token)}/uscita`)}
 <form method="post" id="modulo">
@@ -703,8 +736,29 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 <div class="sez-pren"><div class="pv-t">Servizi</div><ul id="pv-servizi"></ul></div>
 <div class="sez-pren"><div class="pv-t">Orari</div><ul id="pv-orari"></ul></div></div>
 <p class="aiuto">Anteprima: si aggiorna mentre scrivi.</p></aside>
-</div>
-${admin ? '' : `<div style="margin-top:8px">${sezioneAccount(utente, admin, linkReset)}</div>`}</div>
+</div></div>
+<div class="pannello" id="p-account" data-pannello="account" role="tabpanel" aria-labelledby="t-account" hidden>${sezioneAccount(utente, admin, linkReset)}</div></div>
+<script>
+(function(){
+var T=[].slice.call(document.querySelectorAll('[data-scheda]')),P=[].slice.call(document.querySelectorAll('[data-pannello]'));
+if(!T.length)return;
+function mem(){try{return window.sessionStorage}catch(e){return null}}
+function vai(k,nota){
+  P.forEach(function(p){p.hidden=p.dataset.pannello!==k});
+  T.forEach(function(b){var on=b.dataset.scheda===k;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1});
+  var m=mem();if(m&&!nota)try{m.setItem('scheda',k)}catch(e){}
+  window.dispatchEvent(new Event('resize'));
+}
+window.vaiScheda=vai;
+T.forEach(function(b,i){
+  b.addEventListener('click',function(){vai(b.dataset.scheda);window.scrollTo({top:0})});
+  b.addEventListener('keydown',function(e){var n=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:-1;if(n<0||n>=T.length)return;e.preventDefault();T[n].focus();vai(T[n].dataset.scheda)});
+});
+function daHash(){var h=decodeURIComponent(location.hash.slice(1));if(!h)return false;var e=document.getElementById(h);if(!e)return false;var p=e.closest('[data-pannello]');if(!p)return false;vai(p.dataset.pannello,true);if(e!==p)setTimeout(function(){e.scrollIntoView({behavior:'smooth',block:'start'})},40);return true}
+window.addEventListener('hashchange',daHash);
+if(!daHash()){var m=mem(),k=m&&m.getItem('scheda');vai(T.some(function(b){return b.dataset.scheda===k})?k:'inizio',true)}
+})();
+</script>
 ${COPIA_JS}${messaggioHtml(messaggio, true)}
 <button type="button" class="tour-fab su" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
 ${tour('tour-utente', PASSI_UTENTE(admin), !admin && Boolean(a.proprietario))}
@@ -790,7 +844,7 @@ f.addEventListener('input',pv);f.addEventListener('change',pv);pv();
 }
 
 // ── Pagine pubbliche (richieste anche da Google per la schermata di consenso) ──
-const paginaPubblica = (titolo, corpo) => pagina(titolo, `<article class="testo">${corpo}</article>`, { pubblica: true });
+const paginaPubblica = (titolo, corpo, percorso) => pagina(titolo, `<article class="testo">${corpo}</article>`, { pubblica: true, percorso, descrizione: `${titolo} di Agente di call, assistente telefonico con intelligenza artificiale per le attività.` });
 const PIEDE = '<nav class="piede"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/termini">Termini di servizio</a></nav>';
 
 export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico per la tua attività', `
@@ -855,8 +909,9 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 .h-pk li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--ln)}.h-pk li span{color:var(--mu)}
 .h-foot{border-top:1px solid var(--ln);padding:28px 0 40px;margin-top:56px}
 .h-foot .piede{margin:0 auto;max-width:1120px;padding:0 16px}
+.h-faq{max-width:760px;display:grid;gap:8px}.h-faq details{background:var(--sf);border:1px solid var(--ln);border-radius:var(--rc);padding:0 16px}.h-faq summary{cursor:pointer;font-weight:600;padding:14px 0;list-style:none;display:flex;justify-content:space-between;gap:12px}.h-faq summary::after{content:'+';color:var(--ac);font-weight:700}.h-faq details[open] summary::after{content:'−'}.h-faq summary::-webkit-details-marker{display:none}.h-faq p{margin:0 0 14px;color:var(--mu)}
 </style>
-<header class="h-nav"><span class="marchio">Agente di call</span><nav><a class="h-solo" href="#come">Come funziona</a><a class="h-solo" href="#prezzi">Prezzi</a><button type="button" class="ghost pic h-solo" data-tour>${ico('help')}Visita guidata</button><a class="btn sec pic" id="h-acc" href="/accedi">Accedi</a><a class="btn pic" id="h-reg" href="/registrati">Registrati</a></nav></header>
+<header class="h-nav"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><nav><a class="h-solo" href="#come">Come funziona</a><a class="h-solo" href="#prezzi">Prezzi</a><a class="h-solo" href="#domande">Domande</a><button type="button" class="ghost pic h-solo" data-tour>${ico('help')}Visita guidata</button><a class="btn sec pic" id="h-acc" href="/accedi">Accedi</a><a class="btn pic" id="h-reg" href="/registrati">Registrati</a></nav></header>
 <main>
 <section class="h-w h-hero" id="inizio">
 <div><h1>Chi chiama trova sempre risposta.</h1>
@@ -882,10 +937,10 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 
 <section class="h-w h-sec" id="come" style="padding-top:0"><h2 style="max-width:20ch">Si parte in pochi minuti</h2>
 <div class="h-passi">
-<div><b>Ricevi il tuo link</b><span>Riservato alla tua attività.</span></div>
-<div><b>Inserisci i dati</b><span>Orari, servizi, prezzi e informazioni utili.</span></div>
-<div><b>Collega il calendario</b><span>Con il tuo account Google, quando vuoi.</span></div>
-<div><b>Prova la chiamata</b><span>Parli con l&#39;assistente dal browser prima di attivarlo.</span></div>
+<div><b>Registrati</b><span>Con email e password, in un minuto.</span></div>
+<div><b>Descrivi la tua attività</b><span>Orari, servizi, prezzi e informazioni utili.</span></div>
+<div><b>Provalo dal browser</b><span>Parli con l&#39;assistente come farebbe un cliente.</span></div>
+<div><b>Attiva il numero</b><span>Da quel momento risponde alle chiamate dei tuoi clienti.</span></div>
 </div></section>
 
 <section class="h-w h-sec" id="prezzi" style="padding-top:0"><h2 style="max-width:20ch">Prezzi semplici</h2>
@@ -893,6 +948,9 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 <article class="card h-p"><div class="h-p-i">${ico('phone')}</div><h3>Numero di telefono dedicato</h3><p class="h-p-v"><b>${NUMERO.euro} €</b> al mese</p><p class="sub">Un numero tutto tuo per l'assistente. Lo attivi dopo la registrazione e puoi disdire quando vuoi: resta valido fino alla fine del mese già pagato.</p></article>
 <article class="card h-p"><div class="h-p-i">${ico('euro')}</div><h3>Crediti, solo quello che usi</h3><p class="h-p-v"><b>da ${PACCHETTI[0].euro} €</b> a pacchetto</p><p class="sub">Si paga al minuto di chiamata. Con ${PACCHETTI[0].euro} € hai ${PACCHETTI[0].crediti} crediti: circa ${Math.floor(PACCHETTI[0].crediti / TARIFFE.entrata.standard)} minuti di chiamate in entrata. Più ricarichi, meno spendi per credito.</p>
 <ul class="h-pk">${PACCHETTI.map((x) => `<li><span>${x.euro} €</span><b>${x.crediti} crediti</b></li>`).join('')}</ul></article></div></section>
+
+<section class="h-w h-sec" id="domande" style="padding-top:0"><h2 style="max-width:20ch">Domande frequenti</h2>
+<div class="h-faq">${FAQ.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('')}</div></section>
 
 <section class="h-w" style="padding-bottom:8px"><div class="h-cta"><h2>Vuoi provarlo sulla tua attività?</h2><a class="btn" href="/registrati">Registrati</a></div>
 <p class="h-g" style="margin-top:28px">Se colleghi il tuo Google Calendar, il servizio legge i tuoi impegni solo per proporre orari liberi e crea gli eventi degli appuntamenti. Non vende né condivide questi dati. Dettagli nell&#39;<a href="/privacy">informativa sulla privacy</a>.</p></section>
@@ -903,7 +961,7 @@ ${tour('tour-home', [
   { t: 'Benvenuto', d: 'Ti mostriamo in pochi passaggi cosa fa Agente di call e come si parte. Puoi usare le frecce della tastiera e chiudere quando vuoi.' },
   { s: '#demo', t: 'Una chiamata di esempio', d: 'Scegli un tipo di attività e guarda come risponde l\'assistente. Con "Rivedi" la conversazione riparte da capo.' },
   { s: '#funzioni', t: 'Cosa sa fare', d: 'Prende gli appuntamenti nel tuo Google Calendar, fa le domande che scegli tu, dice i prezzi e può anche insegnare.' },
-  { s: '#come', t: 'Si parte in pochi minuti', d: 'Ti registri, compili le informazioni sulla tua attività, colleghi il calendario e provi la chiamata dal browser.' },
+  { s: '#come', t: 'Si parte in pochi minuti', d: 'Ti registri, descrivi la tua attività, provi l\'assistente dal browser e poi attivi il numero per ricevere le chiamate.' },
   { s: '#prezzi', t: 'Quanto costa', d: `Il numero di telefono dedicato costa ${NUMERO.euro} € al mese, disdicibile quando vuoi. Le chiamate si pagano a minuti con pacchetti di crediti, da ${PACCHETTI[0].euro} €.` },
   { s: '#h-reg', t: 'Crea il tuo account', d: 'Registrati con email e password. Dalla tua area compri il numero e i crediti e configuri il tuo assistente. Se hai già un account, usa Accedi.' },
 ], true)}
@@ -989,7 +1047,7 @@ async function vai(k){
 rip.onclick=function(){vai(corrente)};
 vai(corrente);
 })();
-</script>`, { pubblica: true });
+</script>`, { pubblica: true, percorso: '/', schema: true });
 
 export const paginaPrivacy = () => paginaPubblica('Informativa sulla privacy', `
 <h1>Informativa sulla privacy</h1>
@@ -1001,10 +1059,10 @@ export const paginaPrivacy = () => paginaPubblica('Informativa sulla privacy', `
 <h2>Fornitori tecnici</h2><p>Vercel (hosting), Supabase (database), Twilio (telefonia), OpenAI (elaborazione della conversazione vocale) e Google (calendario).</p>
 <h2>Registrazioni e assistente virtuale</h2><p>Chi chiama viene informato che parla con un assistente virtuale.</p>
 <h2>Conservazione e cancellazione</h2><p>I dati sono conservati finché il servizio è attivo. Il titolare può scollegare Google Calendar in qualsiasi momento dal proprio account Google (myaccount.google.com/permissions) e chiedere la cancellazione dei dati scrivendo a stramantonio@gmail.com.</p>
-<h2>Diritti</h2><p>Puoi chiedere accesso, rettifica o cancellazione dei tuoi dati scrivendo a stramantonio@gmail.com.</p></section>${PIEDE}`);
+<h2>Diritti</h2><p>Puoi chiedere accesso, rettifica o cancellazione dei tuoi dati scrivendo a stramantonio@gmail.com.</p></section>${PIEDE}`, '/privacy');
 
 export const paginaTermini = () => paginaPubblica('Termini di servizio', `
 <h1>Termini di servizio</h1>
 <section><p>Agente di call fornisce un assistente telefonico virtuale che risponde alle chiamate di un'attività e registra gli appuntamenti. Usando il servizio il titolare dell'attività accetta quanto segue.</p>
 <p>Il titolare è responsabile dei contenuti inseriti (orari, servizi, messaggi) e di informare i chiamanti, come previsto dalla legge, che parlano con un assistente virtuale. Il servizio è fornito "così com'è": può contenere errori o interruzioni, e il titolare deve verificare gli appuntamenti nel proprio calendario. Non è adatto a gestire emergenze: per le urgenze mediche i chiamanti sono invitati a contattare il 112.</p>
-<p>Il titolare può smettere di usare il servizio e scollegare Google Calendar in qualsiasi momento. Possiamo sospendere il servizio in caso di uso scorretto. Per domande: stramantonio@gmail.com. Il trattamento dei dati è descritto nell'<a href="/privacy">informativa sulla privacy</a>.</p></section>${PIEDE}`);
+<p>Il titolare può smettere di usare il servizio e scollegare Google Calendar in qualsiasi momento. Possiamo sospendere il servizio in caso di uso scorretto. Per domande: stramantonio@gmail.com. Il trattamento dei dati è descritto nell'<a href="/privacy">informativa sulla privacy</a>.</p></section>${PIEDE}`, '/termini');

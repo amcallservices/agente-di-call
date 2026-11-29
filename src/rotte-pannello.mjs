@@ -9,6 +9,8 @@ import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
 import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, sincronizzaAbbonamento, sincronizzaSessioneNumero, cambiaDisdetta } from './pagamenti.mjs';
 import { utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, inviaEmail, ipDa, limite } from './account.mjs';
+import { FILE_MARCHIO } from './marchio.mjs';
+import { baseUrl, robotsTxt, sitemapXml, llmsTxt, manifestJson } from './seo.mjs';
 import { regola, impostaPiano, bloccoUso, bloccoProva, MOTIVI, aCrediti, saldo, tariffa } from './crediti.mjs';
 import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaUscitaUtente, paginaAccesso } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
@@ -110,6 +112,16 @@ const numeroUsato = (e) => e.codice === '23505' || /già usato/.test(e.message);
 export async function gestisciPannello(req, res, url) {
   const percorso = url.pathname;
 
+  // logo, icone e file per motori di ricerca e AI (pubblici)
+  if ((req.method === 'GET' || req.method === 'HEAD') && FILE_MARCHIO[percorso]) {
+    const [tipo, dati] = FILE_MARCHIO[percorso];
+    res.writeHead(200, { 'Content-Type': tipo, 'Cache-Control': 'public, max-age=86400', 'Content-Length': dati.length }); res.end(req.method === 'HEAD' ? undefined : dati); return true;
+  }
+  if (req.method === 'GET' && ['/robots.txt', '/sitemap.xml', '/llms.txt', '/manifest.webmanifest'].includes(percorso)) {
+    const b = baseUrl(req);
+    const [tipo, testo] = percorso === '/robots.txt' ? ['text/plain', robotsTxt(b)] : percorso === '/sitemap.xml' ? ['application/xml', sitemapXml(b)] : percorso === '/llms.txt' ? ['text/plain', llmsTxt(b)] : ['application/manifest+json', manifestJson()];
+    risposta(res, 200, `${tipo}; charset=utf-8`, testo, { 'Cache-Control': 'public, max-age=3600' }); return true;
+  }
   if (req.method === 'GET' && percorso === '/') { risposta(res, 200, 'text/html; charset=utf-8', paginaHome()); return true; }
   if (req.method === 'GET' && percorso === '/privacy') { risposta(res, 200, 'text/html; charset=utf-8', paginaPrivacy()); return true; }
   if (req.method === 'GET' && percorso === '/termini') { risposta(res, 200, 'text/html; charset=utf-8', paginaTermini()); return true; }
