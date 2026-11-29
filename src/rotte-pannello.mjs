@@ -77,8 +77,8 @@ async function salvaDalForm(a, p, admin) {
     Object.assign(patch, {
       nome: taglia(p.nome, 80) || a.nome,
       tipo: TIPI[p.tipo] ? p.tipo : a.tipo,
-      info: taglia(p.info, 8000),
-      compito: 'compito' in p ? taglia(p.compito, 8000) : (a.compito || ''),
+      info: taglia(p.info, 20000),
+      compito: 'compito' in p ? taglia(p.compito, 20000) : (a.compito || ''),
       prenotazioni: 'prenotazioni' in p ? p.prenotazioni === '1' : a.prenotazioni === true,
       domande: 'domande' in p ? leggiDomande(p.domande) : (a.domande || []),
       servizi: servizi.length ? servizi : a.servizi,
@@ -211,7 +211,7 @@ export async function gestisciPannello(req, res, url) {
       await mostra({ messaggio: p.azione === 'scollega_calendario' ? 'Google Calendar scollegato.' : 'Impostazioni salvate.' });
       return true;
     }
-    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' ? '1' : '', domande: String(p.domande || '').slice(0, 4000), da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
+    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 20000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' ? '1' : '', domande: String(p.domande || '').slice(0, 4000), da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
     const comune = { domande: leggiDomande(valori.domande), mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(valori.da) };
     if (!valori.mittente || !valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi a nome di chi chiami e le istruzioni.' }); return true; }
     if (valori.appuntamenti) {
@@ -367,7 +367,7 @@ export async function gestisciPannello(req, res, url) {
       return true;
     }
     const a = a0;
-    const valori = { istruzioni: taglia(p.istruzioni, 4000), domande: String(p.domande || '').slice(0, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'alta' ? 'alta' : 'standard', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' && collegato(a) ? '1' : '', mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
+    const valori = { istruzioni: taglia(p.istruzioni, 20000), domande: String(p.domande || '').slice(0, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'alta' ? 'alta' : 'standard', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' && collegato(a) ? '1' : '', mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
     const comune = { proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(a.numero) };
     if (valori.appuntamenti) comune.agenda = a.id;
     if (!valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi le istruzioni per la chiamata.' }); return true; }
