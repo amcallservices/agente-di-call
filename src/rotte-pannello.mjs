@@ -142,8 +142,8 @@ export async function gestisciPannello(req, res, url) {
     };
     if (req.method !== 'POST') { await mostra(); return true; }
     const p = await corpo(req);
-    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
-    const comune = { mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, da: leggiNumero(valori.da) };
+    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
+    const comune = { mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(valori.da) };
     if (!valori.mittente || !valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi a nome di chi chiami e le istruzioni.' }); return true; }
     const avvisa = () => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/avvia`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'errore');
     try {

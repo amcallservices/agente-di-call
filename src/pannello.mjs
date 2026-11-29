@@ -258,7 +258,7 @@ const NOMI_STATO = { in_coda: 'In coda', in_corso: 'In corso', finita: 'Finita',
 
 export function paginaUscita(aziende, righe, { messaggio = '', link = '', valori = {}, twilio = true } = {}) {
   const numeri = [...new Set(aziende.map((a) => String(a.numero || '').trim()).filter(Boolean))];
-  const v = { mittente: '', assistente: 'Giulia', genere: 'f', voce: 'marin', qualita: 'alta', da: numeri[0] || '', istruzioni: '', contatti: '', mio: '', ...valori };
+  const v = { mittente: '', assistente: 'Giulia', genere: 'f', voce: 'marin', qualita: 'alta', volume: 'normale', ambiente: 'normale', da: numeri[0] || '', istruzioni: '', contatti: '', mio: '', ...valori };
   const voci = VOCI.map(([k, n]) => `<option value="${k}"${k === v.voce ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const quando = (r) => { const d = new Date(r.chiamataIl || r.creataIl || 0); return Number.isNaN(+d) || !+d ? '' : d.toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
   const storico = righe.map((r) => {
@@ -282,6 +282,8 @@ ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px
 <div><label for="ge">Genere</label><select id="ge" name="genere"><option value="f"${v.genere !== 'm' ? ' selected' : ''}>Donna</option><option value="m"${v.genere === 'm' ? ' selected' : ''}>Uomo</option></select></div></div>
 <div class="due"><div><label for="vo">Voce</label><select id="vo" name="voce">${voci}</select></div>
 <div><label for="qu">Comprensione</label><select id="qu" name="qualita"><option value="alta"${v.qualita !== 'standard' ? ' selected' : ''}>Alta (capisce meglio i nomi)</option><option value="standard"${v.qualita === 'standard' ? ' selected' : ''}>Standard (più economica)</option></select></div></div>
+<div class="due"><div><label for="vl">Volume della voce</label><select id="vl" name="volume"><option value="normale"${v.volume === 'normale' ? ' selected' : ''}>Normale</option><option value="alto"${v.volume === 'alto' ? ' selected' : ''}>Alto</option><option value="massimo"${v.volume === 'massimo' ? ' selected' : ''}>Massimo</option></select></div>
+<div><label for="am">Rumore intorno</label><select id="am" name="ambiente"><option value="normale"${v.ambiente === 'normale' ? ' selected' : ''}>Ambiente tranquillo</option><option value="rumoroso"${v.ambiente === 'rumoroso' ? ' selected' : ''}>Rumoroso</option><option value="molto"${v.ambiente === 'molto' ? ' selected' : ''}>Molto rumoroso (non si interrompe)</option></select></div></div>
 <label for="da">Numero da cui chiama</label><span class="aiuto">Un numero Twilio del tuo account, con prefisso.</span><input id="da" name="da" inputmode="tel" list="numeri" value="${esc(v.da)}" placeholder="+39 …"><datalist id="numeri">${numeri.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
 
 <h2 style="margin-top:28px">Provalo prima</h2>

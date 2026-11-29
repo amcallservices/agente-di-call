@@ -31,7 +31,7 @@ export function leggiContatti(testo) {
 // L'attività "finta" con cui parte la sessione: la persona.mjs la riconosce da .uscita
 export const aziendaUscita = (r) => ({
   nome: r.mittente || 'la nostra azienda', assistente: r.assistente || 'Giulia', genere: r.genere || 'f', voce: r.voce || 'marin',
-  fuso: FUSO, volume: 'normale', ambiente: 'normale', qualita: r.qualita || 'standard', servizi: [], domande: [], orari: {},
+  fuso: FUSO, volume: r.volume || 'normale', ambiente: r.ambiente || 'normale', qualita: r.qualita || 'standard', servizi: [], domande: [], orari: {},
   tipo: 'personalizzato', prenotazioni: false,
   uscita: { id: r.id, contatto: r.contatto || '', istruzioni: r.istruzioni || '' },
 });
