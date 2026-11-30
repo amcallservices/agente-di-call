@@ -17,16 +17,26 @@ export const leggiNumero = (t) => {
   return /^\+\d{8,15}$/.test(n) ? n : '';
 };
 
-// "Nome | numero" per riga (anche solo il numero), al massimo 50
+// Un contatto per riga, oppure più contatti separati da virgola o punto e virgola.
+// Vanno bene "Nome | numero", "Nome numero" e "Nome: numero" (anche solo il numero). Al massimo 50.
 export function leggiContatti(testo) {
-  const ok = [], scartati = [];
-  for (const r of String(testo || '').split('\n').map((x) => x.trim()).filter(Boolean)) {
+  const ok = [], scartati = [], visti = new Set();
+  const pezzi = String(testo || '').split(/[\n;,]/).map((x) => x.trim()).filter(Boolean);
+  for (const r of pezzi) {
+    let nome = '', numero = '';
     const i = r.lastIndexOf('|');
-    const numero = leggiNumero(i >= 0 ? r.slice(i + 1) : r);
-    const nome = (i >= 0 ? r.slice(0, i) : '').trim().slice(0, 60);
+    if (i >= 0) { numero = leggiNumero(r.slice(i + 1)); nome = r.slice(0, i); }
+    else {
+      const m = /\+?\d[\d\s.\-()]{6,}\d/.exec(r);
+      if (m) { numero = leggiNumero(m[0]); nome = (r.slice(0, m.index) + ' ' + r.slice(m.index + m[0].length)); }
+      else numero = leggiNumero(r);
+    }
+    nome = nome.replace(/[:\-–]+\s*$/g, '').replace(/^\s*[:\-–]+/, '').trim().slice(0, 60);
+    if (numero && visti.has(numero)) continue;
+    if (numero) visti.add(numero);
     (numero ? ok : scartati).push({ nome, numero, riga: r });
   }
-  return { ok: ok.slice(0, 50), scartati: scartati.map((s) => s.riga) };
+  return { ok: ok.slice(0, 50), scartati: scartati.map((x) => x.riga) };
 }
 
 // L'attività "finta" con cui parte la sessione: la persona.mjs la riconosce da .uscita
