@@ -51,16 +51,18 @@ const durataStimata = (r) => {
   const parole = String(r.trascrizione || '').split(/\s+/).filter(Boolean).length;
   return { durataS: Math.round(parole / 2.5), stimata: parole > 0 };
 };
+const STIMA = 2; // versione del calcolo stimato: se cambia, le righe stimate già importate si ricalcolano
 function datiStorico(r) {
   const t = r.chiamataIl || r.creataIl;
   const { durataS } = durataStimata(r);
   const min = durataS / 60;
-  const conto = { ...nuovoConto(), aIn: Math.round(min * 600), aOut: Math.round(min * 300) };
+  // Stima ricalibrata sui token veri di OpenAI (30/11): voce dell'assistente circa 1000 token al minuto, più le istruzioni (testo) lette a ogni chiamata
+  const conto = durataS > 0 ? { ...nuovoConto(), aIn: Math.round(min * 600), aOut: Math.round(min * 1000), tIn: 15000, tInC: 15000, tOut: 600 } : nuovoConto();
   const modello = r.qualita === 'alta' ? 'gpt-realtime' : 'gpt-realtime-2.1-mini';
   const direzione = r.destinatario ? 'uscita' : 'prova'; // senza numero era una prova nel browser
   const operazioni = r.esito?.esito ? [{ nome: 'salva_esito', ok: true, quando: t, dettaglio: r.esito.esito }] : [];
   const openai = costoOpenAI(modello, conto), twilio = costoTwilio(direzione, r.destinatario, durataS);
-  return { quando: t, azienda: `${r.mittente || r.nome || 'Chiamate'} (chiamate in uscita)`, aziendaId: r.proprietario || '', direzione, telefono: r.destinatario || '', numero: '', modello, durataS, operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio };
+  return { quando: t, azienda: `${r.mittente || r.nome || 'Chiamate'} (chiamate in uscita)`, aziendaId: r.proprietario || '', direzione, telefono: r.destinatario || '', numero: '', modello, durataS, operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio, stima: STIMA };
 }
 export async function importaStorico() {
   const { elencaUscite, elencaRighe, aggiorna } = await import('./db.mjs');
@@ -74,7 +76,7 @@ export async function importaStorico() {
     const esistente = perOrigine.get(r.id);
     try {
       if (esistente) { // riga stimata importata prima con durata 0: si rifà con i dati migliori
-        if (esistente.stimato && !esistente.durataS && durataStimata(r).durataS) await aggiorna(esistente.id, datiStorico(r)), n++;
+        if (esistente.stimato && (esistente.stima || 1) < STIMA && durataStimata(r).durataS) await aggiorna(esistente.id, datiStorico(r)), n++;
         continue;
       }
       if (r.stato === 'prova_browser' && !r.trascrizione && !r.esito) continue;
