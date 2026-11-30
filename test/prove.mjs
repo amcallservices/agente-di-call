@@ -583,7 +583,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(istruzioni(base).includes('non puoi mandare email')); // senza l'opzione l'assistente non promette email
   const conDopo = { ...base, dopo: d };
   assert.ok(istruzioni(conDopo).includes('salva_email_cliente') && istruzioni(conDopo).includes('non scrivere, non leggere'));
-  assert.ok(istruzioni(conDopo).includes('prima entra in sintonia') && istruzioni(conDopo).includes('prima di qualsiasi proposta') && istruzioni(conDopo).includes('Solo dopo aver salvato l\'email'));
+  assert.ok(istruzioni(conDopo).includes('entra in sintonia') && istruzioni(conDopo).includes('spiega in due o tre frasi') && istruzioni(conDopo).includes('Solo dopo aver salvato l\'email'));
   assert.ok(strumenti(conDopo).some((t) => t.name === 'salva_email_cliente'));
   assert.ok(campiDopoHtml({ dopoLink: 'A | https://a.it' }).includes('name="dopoLink"'));
   // dettatura a voce: "at" e "punto" solo se sono parole a sé, i nomi restano intatti; la rilettura è fatta dal codice
@@ -591,6 +591,8 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal(emailPulita('mattia chiocciola gmail punto com'), 'mattia@gmail.com');
   assert.equal(emailPulita('astevisitechiocciolagmail.com'), 'astevisite@gmail.com');
   assert.equal(emailPulita('puntoni at libero punto it'), 'puntoni@libero.it');
+  assert.equal(emailPulita('a-s-v-i-s-i-t-e-@gmail.com'), 'asvisite@gmail.com');
+  assert.equal(emailPulita('anna-maria@gmail.com'), 'anna-maria@gmail.com');
   assert.equal(leggiEmail('astevisite@gmail.com'), 'a, s, t, e, v, i, s, i, t, e, chiocciola, gmail, punto, com');
   assert.equal(leggiEmail('anna_85@x.it'), 'a, n, n, a, trattino basso, otto, cinque, chiocciola, x, punto, it');
   const ris = salvaEmailCliente(az, { email: 'mattia chiocciola gmail punto com' }, {});
