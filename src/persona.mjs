@@ -52,8 +52,8 @@ ${orarioParlato(a)}
 Come si fa:
 1. Capisci quale servizio e quale giorno preferisce.
 2. Usa SEMPRE controlla_disponibilita prima di proporre un orario: proponi al massimo due o tre orari, mai l'elenco intero. Non inventare orari.
-3. Quando ha scelto, chiedi a che nome (con la cura descritta più sotto). Poi chiedi SEMPRE un recapito telefonico (fallo dire, ripetilo a gruppi di cifre e fatti confermare) e anche l'indirizzo email (fallo dettare, di' tu "chiocciola" e "punto", ripetilo per conferma; se non vuole darla va bene, ma non saltare la domanda). Infine ripeti giorno, ora e nome e fatti confermare.
-4. Solo dopo la conferma usa prenota, una sola volta. Se risponde che l'orario non è più libero, proponi un'alternativa.
+3. Quando ha scelto, chiedi a che nome (con la cura descritta più sotto). Poi chiedi SEMPRE un recapito telefonico (fallo dire, ripetilo a gruppi di cifre e fatti confermare) e anche l'indirizzo email (fallo dettare, di' tu "chiocciola" e "punto", ripetilo per conferma; se non vuole darla va bene, ma non saltare la domanda). Non inventare MAI un numero o un indirizzo: usa solo quello che hai sentito. Infine ripeti giorno, ora e nome e fatti confermare; l'ora ripetila in modo non ambiguo ("alle 18:30, le sei e mezza di sera") e, se hai dubbi tra due ore vicine (diciassette/diciotto), fai ripetere. Se prenota risponde con un'ora diversa da quella confermata, dillo e correggi.
+4. Solo dopo la conferma usa prenota, una sola volta: in note scrivi il riassunto e in risposte tutte le informazioni raccolte nella conversazione (domanda e risposta), perché finiscono nel calendario. Se risponde che l'orario non è più libero, proponi un'alternativa.
 5. Dopo aver prenotato, usa salva_esito con esito "appuntamento_fissato".
 Non fissare nulla se la persona non lo chiede o non conferma.
 `;
@@ -212,9 +212,11 @@ const tuttiStrumenti = (a) => [
         nome: { type: 'string', description: 'Nome del cliente' },
         telefono: { type: 'string', description: 'Recapito telefonico detto dal cliente, con il prefisso se lo ha detto. Obbligatorio: chiedilo sempre.' },
         email: { type: 'string', description: 'Indirizzo email nel formato nome@dominio.it. Stringa vuota solo se il cliente non vuole darla.' },
+        email_rifiutata: { type: 'boolean', description: 'true SOLO se la persona ha detto di non voler dare l\'email' },
+        telefono_uguale_a_questo: { type: 'boolean', description: 'Solo nelle chiamate in uscita: true se la persona ha detto che il recapito è lo stesso numero che hai chiamato' },
         persone: { type: 'integer', description: 'Numero di persone (per le prenotazioni di tavoli)' },
         note: { type: 'string', description: 'Note utili: richieste particolari, allergie, motivo in breve, auto, ecc.' },
-        ...((a.domande || []).length ? { risposte: { type: 'array', description: 'Risposte del cliente alle domande da fare, una voce per domanda', items: { type: 'object', properties: { domanda: { type: 'string' }, risposta: { type: 'string' } }, required: ['domanda', 'risposta'] } } } : {}),
+        ...((a.domande || []).length || a.uscita ? { risposte: { type: 'array', description: 'Risposte del cliente alle domande da fare, una voce per domanda', items: { type: 'object', properties: { domanda: { type: 'string' }, risposta: { type: 'string' } }, required: ['domanda', 'risposta'] } } } : {}),
       },
       required: ['servizio', 'data', 'ora', 'nome', 'telefono'],
     },

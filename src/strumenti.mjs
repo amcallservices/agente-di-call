@@ -34,10 +34,17 @@ const righeRisposte = (r) => (Array.isArray(r) ? r : []).slice(0, 20)
 const emailPulita = (e) => String(e || '').toLowerCase().replace(/\s*(chiocciola|at)\s*/g, '@').replace(/\s*punto\s*/g, '.').replace(/\s+/g, '').slice(0, 120);
 const telefonoPulito = (t) => String(t || '').replace(/[^\d+]/g, '').slice(0, 20);
 
+// numeri inventati dal modello (+390000000000, 1111111111, 1234567890…) non valgono come recapito
+const telefonoFinto = (t) => { const c = t.replace(/\D/g, '').replace(/^(39|0039)/, ''); return /^(\d)\1{5,}$/.test(c) || /0{6,}/.test(c) || /1234567890|123456789|0123456789/.test(c); };
+
 export async function prenota(a, args, chiamata) {
-  const telefono = telefonoPulito(args.telefono);
+  const chiamato = telefonoPulito(a.uscita?.destinatario); // in uscita il numero chiamato è già noto
+  let telefono = telefonoPulito(args.telefono);
+  if (chiamato && (telefono.replace(/\D/g, '').length < 6 || telefonoFinto(telefono)) && args.telefono_uguale_a_questo) telefono = chiamato;
+  if (telefonoFinto(telefono)) return { ok: false, errore: 'il numero detto non è valido: non inventarlo mai. Chiedi alla persona il recapito vero, fallo ripetere a gruppi di cifre e richiama prenota' };
   if (telefono.replace(/\D/g, '').length < 6) return { ok: false, errore: 'manca il recapito telefonico: chiedilo al cliente (fallo ripetere a gruppi di cifre) e richiama prenota' };
   const email = emailPulita(args.email);
+  if (!email && !args.email_rifiutata) return { ok: false, errore: 'manca l\'email: chiedila alla persona (falla dettare, di\' tu "chiocciola" e "punto", ripetila per conferma). Solo se non vuole darla richiama prenota con email_rifiutata=true' };
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, errore: 'l\'email non sembra valida: chiedi di dirla di nuovo lettera per lettera, oppure se preferisce non darla, e richiama prenota' };
   if (!dataValida(args.data)) return { ok: false, errore: 'data non valida: serve il formato AAAA-MM-GG' };
   const s = trovaServizio(a, args.servizio);
@@ -49,7 +56,7 @@ export async function prenota(a, args, chiamata) {
 
   const persone = args.persone ? ` (${args.persone} pers.)` : '';
   const titolo = `${s.nome} - ${args.nome}${persone}`;
-  const descrizione = [`Cliente: ${args.nome}`, `Telefono: ${telefono}`, email ? `Email: ${email}` : 'Email: non indicata', chiamata.chiamante && telefonoPulito(chiamata.chiamante) !== telefono ? `Chiamava da: ${chiamata.chiamante}` : '', args.persone ? `Persone: ${args.persone}` : '', args.note ? `Note: ${args.note}` : '', ...righeRisposte(args.risposte), 'Prenotato dal receptionist AI']
+  const descrizione = [`Cliente: ${args.nome}`, `Telefono: ${telefono}`, chiamato && chiamato !== telefono ? `Numero chiamato: ${chiamato}` : '', email ? `Email: ${email}` : 'Email: non indicata', chiamata.chiamante && telefonoPulito(chiamata.chiamante) !== telefono ? `Chiamava da: ${chiamata.chiamante}` : '', args.persone ? `Persone: ${args.persone}` : '', args.note ? `Note: ${args.note}` : '', ...righeRisposte(args.risposte), 'Prenotato dal receptionist AI']
     .filter(Boolean).join('\n');
 
   appendFileSync(join(DATI, 'appuntamenti.jsonl'), JSON.stringify({ azienda: a.id, ...args, telefono, email, chiamato_da: chiamata.chiamante, quando: new Date().toISOString() }) + '\n');
@@ -66,5 +73,5 @@ export async function prenota(a, args, chiamata) {
     return { ok: false, errore: 'non sono riuscito a registrarlo: di\' al cliente che lo faranno richiamare per confermare' };
   }
   chiamata.log('📅 prenotato', titolo, args.data, ora, invitoInviato ? '(invito inviato)' : '');
-  return { ok: true, riepilogo: `${titolo}, ${dataParlata(args.data)} alle ${ora}`, ...(email ? { invito_email: invitoInviato ? 'inviato: di\' al cliente che riceverà un invito via email' : 'non inviato: non promettere l\'invito' } : {}) };
+  return { ok: true, riepilogo: `${titolo}, ${dataParlata(args.data)} alle ${ora}`, ora_registrata: ora, telefono_registrato: telefono, email_registrata: email || 'nessuna', ...(email ? { invito_email: invitoInviato ? 'inviato: di\' al cliente che riceverà un invito via email' : 'non inviato: non promettere l\'invito' } : {}) };
 }

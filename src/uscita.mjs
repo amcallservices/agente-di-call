@@ -45,7 +45,7 @@ export const aziendaUscita = (r, agenda = null) => ({
   nome: r.mittente || 'la nostra azienda', assistente: r.assistente || 'Giulia', genere: r.genere || 'f', voce: r.voce || 'marin',
   fuso: agenda?.fuso || FUSO, volume: r.volume || 'normale', ambiente: r.ambiente || 'normale', qualita: r.qualita || 'standard', domande: [],
   tipo: 'personalizzato', prenotazioni: false,
-  uscita: { proprietario: r.proprietario || '', id: r.id, contatto: r.contatto || '', istruzioni: r.istruzioni || '', domande: r.domande || [], agenda: Boolean(agenda) },
+  uscita: { proprietario: r.proprietario || '', id: r.id, contatto: r.contatto || '', destinatario: r.destinatario || '', istruzioni: r.istruzioni || '', domande: r.domande || [], agenda: Boolean(agenda) },
 });
 
 // L'attività "finta" completa di agenda e di saldo del proprietario (se la chiamata è di un utente)
