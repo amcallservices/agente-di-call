@@ -586,6 +586,16 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(istruzioni(conDopo).includes('la prima cosa da chiedere') && istruzioni(conDopo).includes('PRIMA di qualsiasi altra proposta') && istruzioni(conDopo).includes('Solo dopo aver salvato l\'email'));
   assert.ok(strumenti(conDopo).some((t) => t.name === 'salva_email_cliente'));
   assert.ok(campiDopoHtml({ dopoLink: 'A | https://a.it' }).includes('name="dopoLink"'));
+  // dettatura a voce: "at" e "punto" solo se sono parole a sé, i nomi restano intatti; la rilettura è fatta dal codice
+  const { emailPulita, leggiEmail } = await import('../src/dopo.mjs');
+  assert.equal(emailPulita('mattia chiocciola gmail punto com'), 'mattia@gmail.com');
+  assert.equal(emailPulita('astevisitechiocciolagmail.com'), 'astevisite@gmail.com');
+  assert.equal(emailPulita('puntoni at libero punto it'), 'puntoni@libero.it');
+  assert.equal(leggiEmail('astevisite@gmail.com'), 'a, s, t, e, v, i, s, i, t, e, chiocciola, gmail, punto, com');
+  assert.equal(leggiEmail('anna_85@x.it'), 'a, n, n, a, trattino basso, otto, cinque, chiocciola, x, punto, it');
+  const ris = salvaEmailCliente(az, { email: 'mattia chiocciola gmail punto com' }, {});
+  assert.equal(ris.rileggi_alla_persona, 'm, a, t, t, i, a, chiocciola, gmail, punto, com');
+  assert.ok(istruzioni({ ...nuovaAzienda({ nome: 'S', tipo: 'generico' }), dopo: d }).includes('rileggi_alla_persona'));
   console.log('✅ dopo la chiamata ok');
 }
 

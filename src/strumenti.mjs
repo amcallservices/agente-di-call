@@ -6,6 +6,7 @@ import { dataValida, dataParlata } from './tempo.mjs';
 import { calcolaSlot, scegliSlot } from './slot.mjs';
 import { collegato, eventiDelGiorno, creaEvento } from './google.mjs';
 import { inviaEmail } from './account.mjs';
+import { emailPulita } from './dopo.mjs';
 
 function trovaServizio(a, nome) {
   const n = String(nome || '').toLowerCase().trim();
@@ -32,7 +33,6 @@ export async function controllaDisponibilita(a, args) {
 const righeRisposte = (r) => (Array.isArray(r) ? r : []).slice(0, 20)
   .map((x) => (x && x.domanda ? `${String(x.domanda).slice(0, 200)}: ${String(x.risposta ?? 'non ha risposto').slice(0, 300)}` : '')).filter(Boolean);
 
-const emailPulita = (e) => String(e || '').toLowerCase().replace(/\s*(chiocciola|at)\s*/g, '@').replace(/\s*punto\s*/g, '.').replace(/\s+/g, '').slice(0, 120);
 const telefonoPulito = (t) => String(t || '').replace(/[^\d+]/g, '').slice(0, 20);
 
 // numeri inventati dal modello (+390000000000, 1111111111, 1234567890…) non valgono come recapito

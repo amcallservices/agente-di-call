@@ -34,7 +34,20 @@ export const valoriDopo = (d) => ({ dopoEmail: d?.email ? '1' : '', dopoOggetto:
 export const campiDopoDaValori = (v) => ({ dopoEmail: v?.dopoEmail || '', dopoOggetto: v?.dopoOggetto || '', dopoTesto: v?.dopoTesto || '', dopoLink: v?.dopoLink || '', dopoFirma: v?.dopoFirma || '' });
 
 export const emailValida = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 120;
-export const emailPulita = (e) => String(e || '').toLowerCase().replace(/\s*(chiocciola|at)\s*/g, '@').replace(/\s*punto\s*/g, '.').replace(/\s+/g, '').slice(0, 120);
+// "mario chiocciola gmail punto com" → mario@gmail.com. "at" e "punto" si traducono solo se sono parole a sé: i nomi come "mattia" o "puntoni" restano intatti.
+export const emailPulita = (e) => String(e || '').toLowerCase().replace(/\s*chiocciola\s*/g, '@').replace(/(?:^|\s)(?:at|arroba)(?=\s|$)\s*/g, '@').replace(/(?:^|\s)(?:punto|dot)(?=\s|$)\s*/g, '.').replace(/\s+/g, '').slice(0, 120);
+
+// Come si legge un indirizzo a voce: lettera per lettera, con i domini comuni come parole intere (così è sempre uguale e comprensibile)
+const CIFRE = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove'];
+const DOMINI = new Set(['gmail', 'hotmail', 'outlook', 'libero', 'yahoo', 'icloud', 'live', 'tiscali', 'virgilio', 'alice', 'fastwebnet', 'pec', 'msn', 'aruba', 'legalmail', 'proton', 'protonmail']);
+const SUFFISSI = new Set(['com', 'it', 'net', 'org', 'eu', 'info', 'biz', 'edu', 'gov', 'me', 'io', 'co', 'uk', 'de', 'fr', 'es']);
+const lettere = (t) => [...t].map((c) => (/\d/.test(c) ? CIFRE[Number(c)] : c === '.' ? 'punto' : c === '-' ? 'trattino' : c === '_' ? 'trattino basso' : c === '+' ? 'più' : c)).join(', ');
+export function leggiEmail(e) {
+  const [locale, dominio = ''] = String(e || '').split('@');
+  const parti = dominio.split('.');
+  const dom = parti.map((p, i) => (i === parti.length - 1 ? (SUFFISSI.has(p) ? p : lettere(p)) : (DOMINI.has(p) ? p : lettere(p)))).join(', punto, ');
+  return `${lettere(locale)}, chiocciola, ${dom}`;
+}
 
 const TESTO_BASE = 'Ciao {nome},\n\ngrazie per la telefonata con {attivita}.';
 const sostituisci = (s, v) => String(s).replace(/\s*\{nome\}/gi, v.nome ? ` ${v.nome}` : '').replace(/\{attivita\}/gi, v.attivita || '');
@@ -75,9 +88,10 @@ In questa chiamata non puoi mandare email, messaggi o link: non prometterlo mai 
   return `
 # Email dopo la chiamata
 A fine chiamata il sistema manda una email alla persona${d.oggetto ? ` (oggetto: "${d.oggetto}")` : ''}${anteprima ? `. Contenuto, solo perché tu sappia rispondere se te lo chiede: ${anteprima}` : ''}${(d.link || []).length ? `. Contiene ${d.link.length === 1 ? 'un link' : `${d.link.length} link`} utili` : ''}.
-PRIORITÀ: la prima cosa da chiedere, subito dopo il saluto e dopo che la persona si è presentata o ha risposto alla prima domanda, è l'indirizzo email a cui mandare il link. Falla PRIMA di qualsiasi altra proposta, compreso un appuntamento o una dimostrazione. Chiedilo con naturalezza ("Intanto ti mando il link via email: a quale indirizzo posso scriverti?"), fai dettare l'indirizzo con calma (di' tu "chiocciola" e "punto"), ripetilo lettera per lettera, fatti confermare e poi chiama subito salva_email_cliente (con il nome, se lo sai). Se non vuole darla, chiama salva_email_cliente con rifiuta=true e vai avanti senza insistere.
+PRIORITÀ: la prima cosa da chiedere, subito dopo il saluto e dopo che la persona si è presentata o ha risposto alla prima domanda, è l'indirizzo email a cui mandare il link. Falla PRIMA di qualsiasi altra proposta, compreso un appuntamento o una dimostrazione. Chiedilo con naturalezza ("Intanto ti mando il link via email: a quale indirizzo posso scriverti?").
+Come raccogliere l'indirizzo senza sbagliare: chiedi di dirlo LENTAMENTE, lettera per lettera (le parti normali dopo la chiocciola, come gmail o hotmail, possono dirle intere); non fidarti di come lo suoni da solo, e di' tu "chiocciola" e "punto" per aiutarla. Poi chiama salva_email_cliente con quello che hai capito: lo strumento ti restituisce il testo "rileggi_alla_persona": leggilo ESATTAMENTE com'è, piano, lettera per lettera, senza cambiarlo e senza rileggerlo a modo tuo, e chiedi "è giusto?". Se non è giusto, chiedi quale lettera è sbagliata o di ridirlo, e richiama salva_email_cliente con l'indirizzo corretto (sostituisce il precedente). Se dopo due tentativi non riesci, proponi di scriverla in un altro momento e vai avanti. Se non vuole darla, chiama salva_email_cliente con rifiuta=true e vai avanti senza insistere.
 Solo dopo aver salvato l'email, se le tue istruzioni prevedono un appuntamento, proponilo e fissalo: quando prenoti usa la stessa email già salvata, senza richiederla di nuovo.
-Il testo, i link e la firma li scrive il sistema: tu non scrivere, non leggere né inventare indirizzi web o altri contenuti. Dopo aver salvato l'email, di' solo che la riceverà a breve.
+Il testo, i link e la firma li scrive il sistema: tu non scrivere, non leggere né inventare indirizzi web o altri contenuti. Quando la persona ha confermato l'indirizzo, di' solo che la riceverà a breve.
 `;
 }
 
@@ -88,7 +102,7 @@ export function salvaEmailCliente(a, args, chiamata) {
   if (!emailValida(e)) return { ok: false, errore: "l'indirizzo non sembra valido: fallo ripetere con calma, lettera per lettera, e richiama lo strumento" };
   chiamata.emailCliente = e;
   if (args.nome) chiamata.nomeCliente = String(args.nome).trim().slice(0, 60);
-  return { ok: true, email_registrata: e, nota: 'la riceverà a fine chiamata: di\' solo che la riceverà a breve' };
+  return { ok: true, email_registrata: e, rileggi_alla_persona: leggiEmail(e), nota: 'leggi alla persona esattamente "rileggi_alla_persona" e chiedi se è giusto; se sì, di\' solo che la riceverà a breve; se no, falla correggere e richiama lo strumento' };
 }
 
 // Limite di sicurezza: al massimo 300 email al giorno per attività
