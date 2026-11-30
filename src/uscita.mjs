@@ -1,7 +1,7 @@
 // Chiamate in uscita (solo amministratore): l'assistente chiama i numeri che gli dai e fa le domande che scrivi.
 // Le richieste sono righe in archivio (stato in_coda → in_corso → finita…); il server voce le chiama una alla volta.
 import { CONFIG } from './config.mjs';
-import { elencaUscite, creaUscita, aggiorna, perId, perRiga, normalizza, elimina } from './db.mjs';
+import { elencaUscite, elencaRighe, creaUscita, aggiorna, perId, perRiga, normalizza, elimina } from './db.mjs';
 import { oraLocale, parti, pad } from './tempo.mjs';
 import { puòChiamare, qualitaDa } from './crediti.mjs';
 
@@ -200,14 +200,23 @@ export function nuovaDiretta(azienda, chi, sidDi = () => '') {
   let id = null, creando = null, ultimo = 0, testoFinale = '', timer = null;
   const scrivi = async (testo) => {
     if (!id) {
-      creando ||= creaUscita({ riga: 'diretta', nome: azienda.nome, chi: chi || '', proprietario: azienda.id || '', stato: 'in_corso', trascrizione: testo, ultimoAgg: Date.now(), sid: sidDi() || '' }).then((r) => { id = r.id; return r; }).catch(() => null);
+      creando ||= creaUscita({ riga: 'diretta', nome: azienda.nome, chi: chi || '', proprietario: azienda.id || '', stato: 'in_corso', chiamataIl: new Date().toISOString(), trascrizione: testo, ultimoAgg: Date.now(), sid: sidDi() || '' }).then((r) => { id = r.id; return r; }).catch(() => null);
       await creando; return;
     }
     await aggiorna(id, { trascrizione: testo, ultimoAgg: Date.now() }).catch(() => {});
   };
   return {
     aggiorna(testo) { testoFinale = testo; clearTimeout(timer); const attesa = id ? 1500 - (Date.now() - ultimo) : 0; const vai = () => { ultimo = Date.now(); scrivi(String(testoFinale).slice(-20000)); }; if (attesa <= 0) vai(); else timer = setTimeout(vai, attesa); },
-    async fine() { try { clearTimeout(timer); await creando; if (id) await elimina(id); } catch {} },
+    async fine() {
+      try {
+        clearTimeout(timer); await creando;
+        if (!id) return;
+        await aggiorna(id, { stato: 'finita', trascrizione: String(testoFinale).slice(-20000), fineIl: new Date().toISOString() });
+        // si tengono solo le ultime 30 conversazioni in entrata, per l'amministratore
+        const vecchie = (await elencaRighe('diretta', 200)).filter((x) => x.stato === 'finita').sort((a, b) => String(b.fineIl || '').localeCompare(String(a.fineIl || ''))).slice(30);
+        for (const v of vecchie) await elimina(v.id);
+      } catch {}
+    },
   };
 }
 

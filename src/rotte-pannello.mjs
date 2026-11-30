@@ -12,7 +12,7 @@ import { avvisaAdmin, utenteDa, utentePerId, registraUtente, accedi, cookieSessi
 import { FILE_MARCHIO } from './marchio.mjs';
 import { baseUrl, robotsTxt, sitemapXml, llmsTxt, manifestJson } from './seo.mjs';
 import { regola, impostaPiano, bloccoUso, bloccoProva, MOTIVI, aCrediti, saldo, tariffa } from './crediti.mjs';
-import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaUscitaUtente, paginaAccesso } from './pannello.mjs';
+import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaDiretta, paginaUscitaUtente, paginaAccesso } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
 const firma = (v) => createHmac('sha256', CONFIG.adminPassword + CONFIG.segreto).update(v).digest('hex');
@@ -167,6 +167,11 @@ export async function gestisciPannello(req, res, url) {
       }
     } catch (e) { console.error('registro:', e.message); }
     vai(res, `/admin/registro?tolte=${n}`);
+    return true;
+  }
+  if (req.method === 'GET' && percorso === '/admin/diretta') {
+    if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+    html(res, paginaDiretta([...(await elencaUscite(100)), ...(await elencaRighe('diretta', 100))]));
     return true;
   }
   if (req.method === 'GET' && percorso === '/admin/registro') {

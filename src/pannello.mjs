@@ -359,7 +359,7 @@ ${ICONE_HEAD}
 <meta name="theme-color" content="#1d4ed8"><style>${STILE}${STILE_EXTRA}</style></head><body>${TOUR_JS}<a class="skip" href="#contenuto">Vai al contenuto</a><div id="contenuto">${corpo}</div></body></html>`;
 
 // Menu unico dell'area amministratore: stesse voci su tutte le pagine, quella aperta è evidenziata
-const navAdmin = (k) => `<nav class="schede" aria-label="Area amministratore">${[['attivita', '/admin', 'Attività', 'home'], ['uscita', '/admin/uscita', 'Chiamate in uscita', 'phone'], ['registro', '/admin/registro', 'Registro e costi', 'euro']].map(([id, href, t, ic]) => `<a class="scheda" href="${href}"${id === k ? ' aria-current="page"' : ''}>${ico(ic)}<span>${t}</span></a>`).join('')}</nav>`;
+const navAdmin = (k) => `<nav class="schede" aria-label="Area amministratore">${[['attivita', '/admin', 'Attività', 'home'], ['uscita', '/admin/uscita', 'Chiamate in uscita', 'phone'], ['diretta', '/admin/diretta', 'In diretta', 'mic'], ['registro', '/admin/registro', 'Registro e costi', 'euro']].map(([id, href, t, ic]) => `<a class="scheda" href="${href}"${id === k ? ' aria-current="page"' : ''}>${ico(ic)}<span>${t}</span></a>`).join('')}</nav>`;
 
 // Dice sempre se si stanno impostando le chiamate in entrata o in uscita
 const modo = (dir, link) => dir === 'entrata'
@@ -520,6 +520,30 @@ const NOMI_OP = { controlla_disponibilita: 'Controllo disponibilità', prenota: 
 const NOMI_DIR = { entrata: 'In entrata', uscita: 'In uscita', prova: 'Prova nel browser' };
 const usd = (n) => `$${Number(n || 0).toFixed(n >= 1 ? 2 : 4)}`;
 const durataTxt = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.round((s || 0) % 60)).padStart(2, '0')}`;
+
+
+// Tutto ciò che accade, in un posto solo: chiamate in corso e ultime conversazioni, in entrata e in uscita, di ogni attività
+export function paginaDiretta(righe) {
+  const ET = { in_corso: 'In corso', finita: 'Finita', senza_risposta: 'Senza risposta', fallita: 'Fallita', annullata: 'Annullata', in_coda: 'In coda', prova_browser: 'Prova nel browser' };
+  const q = (r) => Date.parse(r.chiamataIl || r.creataIl || '') || 0;
+  const lista = righe.filter((r) => r.stato !== 'in_coda' && (r.trascrizione || r.esito || r.stato !== 'prova_browser')).sort((a, b) => q(b) - q(a)).slice(0, 60);
+  const quando = (r) => (q(r) ? new Date(q(r)).toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  const elenco = lista.map((r) => {
+    const entrata = r.riga === 'diretta';
+    const chi = entrata ? `${r.nome || 'Chiamata'}${r.chi ? ` · da ${r.chi}` : ''}` : `${r.contatto || r.destinatario || 'Prova'}${r.mittente ? ` · per ${r.mittente}` : ''}`;
+    const e = r.esito || {};
+    const righeT = String(r.trascrizione || '').split('\n').filter(Boolean).map((l) => `<p style="margin:6px 0"><b>${/^Assistente:/.test(l) ? 'Assistente' : 'Persona'}:</b> ${esc(l.replace(/^(Assistente|Persona):\s*/, ''))}</p>`).join('');
+    return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="chip">${entrata ? 'In entrata' : 'In uscita'}</span><b>${esc(chi)}</b><span class="sub">${esc(quando(r))}${r.durataS ? `, ${(r.durataS / 60).toFixed(1)} min` : ''}</span><span class="stato" style="margin-left:auto">${esc(ET[r.stato] || r.stato || '')}</span></div>${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${righeT ? `<details style="margin-top:8px"${r.stato === 'in_corso' ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">Trascrizione</summary>${righeT}</details>` : ''}</article>`;
+  }).join('');
+  return pagina('In diretta', `<div class="app med">
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><span style="display:flex;gap:8px"><a class="btn sec pic" href="/">Vai al sito</a></span></div>
+${navAdmin('diretta')}
+<div class="titolo"><div><h1>In diretta</h1><p class="sub">Tutte le chiamate di tutte le attività, in entrata e in uscita. Quelle in corso si aggiornano da sole ogni 3 secondi; per ognuna puoi riagganciare. Le ultime 30 conversazioni in entrata restano qui.</p></div></div>
+<div id="live" aria-live="polite"></div>
+<h2 style="margin:24px 0 8px">Ultime conversazioni</h2>
+${elenco || '<div class="card vuoto">Ancora nessuna conversazione.</div>'}
+</div>${LIVE_JS('/admin/uscita')}${COPIA_JS}`);
+}
 
 export function paginaRegistro(righe, messaggio = '') {
   const somma = (lista) => ({ n: lista.length, min: lista.reduce((t, r) => t + (r.durataS || 0), 0) / 60, oa: lista.reduce((t, r) => t + (r.costoOpenAI || 0), 0), tw: lista.reduce((t, r) => t + (r.costoTwilio || 0), 0) });
