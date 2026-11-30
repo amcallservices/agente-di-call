@@ -5,6 +5,7 @@ import { DATI } from './config.mjs';
 import { dataValida, dataParlata } from './tempo.mjs';
 import { calcolaSlot, scegliSlot } from './slot.mjs';
 import { collegato, eventiDelGiorno, creaEvento } from './google.mjs';
+import { inviaEmail } from './account.mjs';
 
 function trovaServizio(a, nome) {
   const n = String(nome || '').toLowerCase().trim();
@@ -40,11 +41,16 @@ const telefonoFinto = (t) => { const c = t.replace(/\D/g, '').replace(/^(39|0039
 export async function prenota(a, args, chiamata) {
   const chiamato = telefonoPulito(a.uscita?.destinatario); // in uscita il numero chiamato è già noto
   let telefono = telefonoPulito(args.telefono);
-  if (chiamato && (telefono.replace(/\D/g, '').length < 6 || telefonoFinto(telefono)) && args.telefono_uguale_a_questo) telefono = chiamato;
-  if (telefonoFinto(telefono)) return { ok: false, errore: 'il numero detto non è valido: non inventarlo mai. Chiedi alla persona il recapito vero, fallo ripetere a gruppi di cifre e richiama prenota' };
-  if (telefono.replace(/\D/g, '').length < 6) return { ok: false, errore: 'manca il recapito telefonico: chiedilo al cliente (fallo ripetere a gruppi di cifre) e richiama prenota' };
+  const valido = (t) => t.replace(/\D/g, '').length >= 6 && !telefonoFinto(t);
+  if (!valido(telefono)) {
+    // l'appuntamento va sempre in calendario: se il numero detto non vale, uso quello reale della chiamata
+    const reale = [chiamato, telefonoPulito(chiamata.chiamante)].find(valido);
+    if (reale && (args.telefono_uguale_a_questo || chiamata.telefonoChiesto)) telefono = reale;
+    else if (reale && !telefono) telefono = reale;
+    else { chiamata.telefonoChiesto = true; return { ok: false, errore: 'il numero detto non è valido o manca: non inventarlo mai. Chiedi il recapito telefonico vero, fallo ripetere a gruppi di cifre e richiama prenota' }; }
+  }
   const email = emailPulita(args.email);
-  if (!email && !args.email_rifiutata) return { ok: false, errore: 'manca l\'email: chiedila alla persona (falla dettare, di\' tu "chiocciola" e "punto", ripetila per conferma). Solo se non vuole darla richiama prenota con email_rifiutata=true' };
+  if (!email && !args.email_rifiutata && !chiamata.emailChiesta) { chiamata.emailChiesta = true; return { ok: false, errore: 'manca l\'email: chiedila alla persona (falla dettare, di\' tu "chiocciola" e "punto", ripetila per conferma) e richiama prenota. Se non vuole darla, richiama prenota con email_rifiutata=true' }; }
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, errore: 'l\'email non sembra valida: chiedi di dirla di nuovo lettera per lettera, oppure se preferisce non darla, e richiama prenota' };
   if (!dataValida(args.data)) return { ok: false, errore: 'data non valida: serve il formato AAAA-MM-GG' };
   const s = trovaServizio(a, args.servizio);
@@ -72,6 +78,13 @@ export async function prenota(a, args, chiamata) {
     chiamata.log('❌ errore Google Calendar', e.message);
     return { ok: false, errore: 'non sono riuscito a registrarlo: di\' al cliente che lo faranno richiamare per confermare' };
   }
+  let mailInviata = false;
+  if (email) {
+    try {
+      await inviaEmail(email, `Conferma appuntamento: ${s.nome}`, `Ciao ${args.nome},\n\nti confermiamo l'appuntamento "${s.nome}" per ${dataParlata(args.data)} alle ${ora}${a.nome ? ` con ${a.nome}` : ''}.\n${args.note ? `\nNote: ${args.note}\n` : ''}\nSe devi spostarlo o annullarlo rispondi a questa email o richiamaci.`);
+      mailInviata = true;
+    } catch (e) { chiamata.log('✉️ email di conferma non inviata', e.message); }
+  }
   chiamata.log('📅 prenotato', titolo, args.data, ora, invitoInviato ? '(invito inviato)' : '');
-  return { ok: true, riepilogo: `${titolo}, ${dataParlata(args.data)} alle ${ora}`, ora_registrata: ora, telefono_registrato: telefono, email_registrata: email || 'nessuna', ...(email ? { invito_email: invitoInviato ? 'inviato: di\' al cliente che riceverà un invito via email' : 'non inviato: non promettere l\'invito' } : {}) };
+  return { ok: true, riepilogo: `${titolo}, ${dataParlata(args.data)} alle ${ora}`, ora_registrata: ora, telefono_registrato: telefono, email_registrata: email || 'nessuna', ...(email ? { invito_email: invitoInviato || mailInviata ? 'inviato: di\' al cliente che riceverà una email di conferma' : 'non inviato: non promettere l\'email, l\'appuntamento è comunque registrato' } : {}) };
 }
