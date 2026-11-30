@@ -29,7 +29,7 @@ const dataIt = (ms) => new Date(ms).toLocaleDateString('it-IT', { timeZone: 'Eur
 export function statoNumero(a) {
   if (!a?.proprietario) return { codice: 'manuale', testo: 'gestito da te', ok: true };
   const s = a.abbonamento;
-  if (!s) return { codice: 'nessuno', testo: 'non acquistato', ok: false };
+  if (!s) return a.numero ? { codice: 'assegnato', testo: 'assegnato dall\'amministratore', ok: true } : { codice: 'nessuno', testo: 'non acquistato', ok: false };
   if (abbonamentoValido(a)) {
     if (!a.numero) return { codice: 'da_attivare', testo: 'pagato, da attivare su Twilio', ok: false };
     return s.disdetta ? { codice: 'disdetto', testo: `disdetto, attivo fino al ${dataIt(s.fine)}`, ok: true } : { codice: 'attivo', testo: `attivo, rinnovo il ${dataIt(s.fine)}`, ok: true };
@@ -38,7 +38,10 @@ export function statoNumero(a) {
 }
 // Perché non si può usare l'agente: '' = si può. Senza numero virtuale attivo non si usa nulla; poi servono i crediti
 export function bloccoUso(a, direzione, qualita) {
-  if (a?.proprietario) { if (!abbonamentoValido(a)) return 'numero'; if (!a.numero) return 'attivazione'; }
+  if (a?.proprietario) {
+    if (!a.abbonamento && a.numero) { /* numero dato dall'amministratore senza abbonamento: si può usare */ }
+    else { if (!abbonamentoValido(a)) return 'numero'; if (!a.numero) return 'attivazione'; }
+  }
   if (aCrediti(a) && saldo(a) < tariffa(direzione, qualita)) return 'crediti';
   return '';
 }
