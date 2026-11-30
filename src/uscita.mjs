@@ -196,11 +196,11 @@ export async function avviaCoda() {
 export const adesso = () => { const p = parti(new Date(), FUSO); return `${pad(p.d)}/${pad(p.m)} ${pad(p.h)}:${pad(p.mi)}`; };
 
 // Chiamate in entrata: una riga temporanea mostra la conversazione in diretta nel pannello e sparisce a fine chiamata
-export function nuovaDiretta(azienda, chi) {
+export function nuovaDiretta(azienda, chi, sidDi = () => '') {
   let id = null, creando = null, ultimo = 0, testoFinale = '', timer = null;
   const scrivi = async (testo) => {
     if (!id) {
-      creando ||= creaUscita({ riga: 'diretta', nome: azienda.nome, chi: chi || '', proprietario: azienda.id || '', stato: 'in_corso', trascrizione: testo, ultimoAgg: Date.now() }).then((r) => { id = r.id; return r; }).catch(() => null);
+      creando ||= creaUscita({ riga: 'diretta', nome: azienda.nome, chi: chi || '', proprietario: azienda.id || '', stato: 'in_corso', trascrizione: testo, ultimoAgg: Date.now(), sid: sidDi() || '' }).then((r) => { id = r.id; return r; }).catch(() => null);
       await creando; return;
     }
     await aggiorna(id, { trascrizione: testo, ultimoAgg: Date.now() }).catch(() => {});
@@ -209,4 +209,16 @@ export function nuovaDiretta(azienda, chi) {
     aggiorna(testo) { testoFinale = testo; clearTimeout(timer); const attesa = id ? 1500 - (Date.now() - ultimo) : 0; const vai = () => { ultimo = Date.now(); scrivi(String(testoFinale).slice(-20000)); }; if (attesa <= 0) vai(); else timer = setTimeout(vai, attesa); },
     async fine() { try { clearTimeout(timer); await creando; if (id) await elimina(id); } catch {} },
   };
+}
+
+// Riaggancia una chiamata in corso (in uscita o in entrata) dal pannello: la chiede Twilio stessa
+export async function riagganciaChiamata(id) {
+  if (!twilioPronto()) return 'mancano le chiavi Twilio sul server';
+  const r = await perId(id);
+  if (!r || !['uscita', 'diretta'].includes(r.riga)) return 'chiamata non trovata';
+  if (!r.sid) return 'chiamata non ancora collegata: riprova tra qualche secondo';
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls/${r.sid}.json`, { method: 'POST', headers: { Authorization: auth(), 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ Status: 'completed' }) });
+  if (!res.ok) return `Twilio ha risposto ${res.status}`;
+  if (r.riga === 'uscita') await aggiorna(id, { esito: { ...(r.esito || {}), riepilogo: r.esito?.riepilogo || 'Chiamata terminata dal pannello.' } }).catch(() => {});
+  return 'ok';
 }

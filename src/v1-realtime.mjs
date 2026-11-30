@@ -86,7 +86,7 @@ export function gestisciV1(chiamata, azienda) {
   const risposteConAudio = new Set();
   const turni = [];
   const trascrizione = [];
-  const diretta = azienda.uscita || !azienda.id ? null : nuovaDiretta(azienda, chiamata.chiamante);
+  const diretta = azienda.uscita || !azienda.id ? null : nuovaDiretta(azienda, chiamata.chiamante, () => chiamata.callSid);
   const aggiornaLive = () => { if (azienda.uscita) trascrizioneLive(azienda.uscita.id, trascrizione.join('\n')); else diretta?.aggiorna(trascrizione.join('\n')); };
   const conto = nuovoConto();
   const operazioni = [];

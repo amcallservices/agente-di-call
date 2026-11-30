@@ -11,7 +11,7 @@ import { modelloDi } from './volume.mjs';
 import { elenca, perNumero, perToken, conSupabase } from './db.mjs';
 import { paginaProvaBrowser } from './prova-browser.mjs';
 import { gestisciPannello } from './rotte-pannello.mjs';
-import { aziendaDaRiga, avviaCoda, fineChiamata, twilioPronto, recuperaInterrotte } from './uscita.mjs';
+import { aziendaDaRiga, avviaCoda, fineChiamata, twilioPronto, recuperaInterrotte, riagganciaChiamata } from './uscita.mjs';
 import { perId, aggiorna } from './db.mjs';
 
 if (CONFIG.urlPubblico && !process.env.SEGRETO) console.warn('⚠️ Manca SEGRETO: il webhook ha un indirizzo facile da indovinare.');
@@ -77,6 +77,9 @@ const server = http.createServer(async (req, res) => {
     // Il pannello avvisa che c'è qualcosa in coda: si chiamano solo richieste già salvate dall'amministratore.
     if (req.method === 'POST' && url.pathname === `/uscita/${CONFIG.segreto}/avvia`) {
       return risposta(res, 200, 'text/plain; charset=utf-8', await avviaCoda());
+    }
+    if (req.method === 'POST' && url.pathname === `/uscita/${CONFIG.segreto}/chiudi`) {
+      return risposta(res, 200, 'text/plain; charset=utf-8', await riagganciaChiamata(url.searchParams.get('id') || ''));
     }
     // Twilio: la persona ha risposto
     const mpu = url.pathname.match(new RegExp(`^/twilio/${CONFIG.segreto}/uscita/([a-f0-9]+)$`));
