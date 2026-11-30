@@ -147,13 +147,29 @@ async function attendiFine(id, sid) {
   else if (durataS) await aggiorna(id, { durataS });
 }
 
-// All'avvio del server: le chiamate rimaste "in corso" per un riavvio si chiudono guardando lo stato su Twilio
+// Controlla su Twilio le chiamate che risultano "in corso" e chiude quelle già finite (anche se il server che le seguiva si è riavviato)
+const seguite = new Set();
+async function chiudiSeFinita(r) {
+  if (!r.sid) {
+    const eta = Date.now() - (Date.parse(r.chiamataIl || r.creataIl) || Date.now());
+    if (eta > 3 * 60000) await aggiorna(r.id, r.riga === 'diretta' ? { stato: 'finita', fineIl: new Date().toISOString() } : { stato: 'fallita', esito: { ...(r.esito || {}), riepilogo: 'Interrotta da un riavvio del server.' } }).catch(() => {});
+    return;
+  }
+  const c = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls/${r.sid}.json`, { headers: { Authorization: auth() } }).then((x) => x.json()).catch(() => ({}));
+  if (!['completed', 'busy', 'no-answer', 'failed', 'canceled'].includes(c.status)) return;
+  const dopo = await perId(r.id);
+  if (!dopo || dopo.stato !== 'in_corso') return;
+  const durataS = Number(c.duration) || 0;
+  if (r.riga === 'diretta') await aggiorna(r.id, { stato: 'finita', fineIl: new Date().toISOString(), durataS }).catch(() => {});
+  else await aggiorna(r.id, { stato: { 'no-answer': 'senza_risposta', busy: 'senza_risposta', failed: 'fallita', canceled: 'fallita' }[c.status] || 'finita', durataS }).catch(() => {});
+}
 export async function recuperaInterrotte() {
   if (!twilioPronto()) return;
-  for (const r of await elencaUscite(100).catch(() => [])) {
-    if (r.stato !== 'in_corso') continue;
-    if (r.sid) attendiFine(r.id, r.sid).catch(() => {});
-    else await aggiorna(r.id, { stato: 'fallita', esito: { ...(r.esito || {}), riepilogo: 'Interrotta da un riavvio del server.' } }).catch(() => {});
+  const righe = [...(await elencaUscite(100).catch(() => [])), ...(await elencaRighe('diretta', 50).catch(() => []))];
+  for (const r of righe) {
+    if (r.stato !== 'in_corso' || seguite.has(r.id)) continue;
+    seguite.add(r.id);
+    chiudiSeFinita(r).finally(() => seguite.delete(r.id));
   }
 }
 

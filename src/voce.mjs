@@ -165,4 +165,4 @@ server.on('upgrade', (req, socket, head) => {
 });
 setInterval(() => { for (const [g, v] of gettoni) if (v.scade < Date.now()) gettoni.delete(g); }, 60000).unref();
 
-server.listen(CONFIG.porta, () => { console.log(`Receptionist in ascolto sulla porta ${CONFIG.porta}`); recuperaInterrotte().catch(() => {}); });
+server.listen(CONFIG.porta, () => { console.log(`Receptionist in ascolto sulla porta ${CONFIG.porta}`); recuperaInterrotte().catch(() => {}); setInterval(() => recuperaInterrotte().catch(() => {}), 15000); });

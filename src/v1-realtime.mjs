@@ -5,7 +5,7 @@ import { CONFIG } from './config.mjs';
 import { istruzioni, saluto, strumenti } from './persona.mjs';
 import { amplifica, guadagnoDi, ambienteDi, modelloDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
-import { salvaEsito, salvaTrascrizione, trascrizioneLive, nuovaDiretta } from './uscita.mjs';
+import { salvaEsito, salvaTrascrizione, trascrizioneLive, nuovaDiretta, recuperaInterrotte } from './uscita.mjs';
 import { nuovoConto, aggiungiUso, registra } from './costi.mjs';
 import { secondiMassimi, qualitaDa } from './crediti.mjs';
 
@@ -135,6 +135,7 @@ export function gestisciV1(chiamata, azienda) {
     }
     if (azienda.uscita) salvaTrascrizione(azienda.uscita.id, trascrizione.join('\n'));
     diretta?.fine();
+    if (azienda.uscita) setTimeout(() => recuperaInterrotte().catch(() => {}), 3000); // chiude la riga appena Twilio conferma la fine
     if (turni.length) chiamata.log('⏱ ritardi (fine frase → primo audio):', turni.join(', '), 'ms');
   };
 
