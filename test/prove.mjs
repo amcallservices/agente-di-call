@@ -548,3 +548,41 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   srv.close(); CONFIG.urlPubblico = '';
   console.log('✅ logo, SEO e AI ok');
 }
+
+// ── Dopo la chiamata: email al cliente con testo, link e firma scritti dal titolare ──
+{
+  const { leggiLink, leggiDopo, costruisciEmail, salvaEmailCliente, inviaDopoChiamata, campiDopoHtml } = await import('../src/dopo.mjs');
+  // link: solo http/https, "testo | indirizzo" oppure indirizzo solo; il resto si scarta
+  const l = leggiLink('Prenota online | https://esempio.it/prenota\nhttps://esempio.it/prezzi\njavascript:alert(1)\nCiao | ftp://x.it\nnon un link');
+  assert.deepEqual(l, [{ t: 'Prenota online', u: 'https://esempio.it/prenota' }, { t: 'https://esempio.it/prezzi', u: 'https://esempio.it/prezzi' }]);
+  assert.equal(leggiLink(Array.from({ length: 30 }, (_, i) => `https://e.it/${i}`).join('\n')).length, 10);
+  const d = leggiDopo({ dopoEmail: '1', dopoOggetto: 'Da {attivita}', dopoTesto: 'Ciao {nome},\n\nEcco le informazioni <b>utili</b>.', dopoLink: 'Prenota | https://esempio.it/p', dopoFirma: 'Studio Rossi\nTel. 06 123' });
+  assert.equal(d.email, true);
+  // la mail la costruisce il server: testo, link e firma esattamente come scritti, HTML con i link cliccabili e senza tag iniettati
+  const m = costruisciEmail(d, { nome: 'Mario', attivita: 'Studio Rossi' });
+  assert.equal(m.oggetto, 'Da Studio Rossi');
+  assert.ok(m.testo.startsWith('Ciao Mario,') && m.testo.includes('Prenota: https://esempio.it/p') && m.testo.trim().endsWith('Tel. 06 123'));
+  assert.ok(m.html.includes('<a href="https://esempio.it/p">Prenota</a>') && m.html.includes('&lt;b&gt;utili&lt;/b&gt;') && !m.html.includes('<b>utili'));
+  assert.ok(costruisciEmail({ ...d, testo: 'Ciao {nome},' }, { nome: '', attivita: 'X' }).testo.startsWith('Ciao,')); // senza nome niente spazio vuoto
+  // email dettata a voce: "chiocciola" e "punto" vengono capiti, un indirizzo sbagliato si rifiuta
+  const call = {};
+  const az = { nome: 'Studio Rossi', dopo: d };
+  assert.equal(salvaEmailCliente(az, { email: 'mario chiocciola esempio punto it', nome: 'Mario' }, call).ok, true);
+  assert.equal(call.emailCliente, 'mario@esempio.it');
+  assert.equal(salvaEmailCliente(az, { email: 'mario@' }, {}).ok, false);
+  assert.equal(salvaEmailCliente({ nome: 'X' }, { email: 'a@b.it' }, {}).ok, false); // attività senza email dopo la chiamata
+  const rif = {}; assert.equal(salvaEmailCliente(az, { rifiuta: true }, rif).ok, true); assert.ok(rif.emailRifiutata && !rif.emailCliente);
+  // senza posta configurata la chiamata non si rompe e l'errore resta nel registro
+  delete process.env.RESEND_API_KEY; delete process.env.SMTP_URL;
+  const ops = []; await inviaDopoChiamata(az, { emailCliente: 'mario@esempio.it' }, ops);
+  assert.equal(ops.length, 1); assert.equal(ops[0].nome, 'email_cliente'); assert.equal(ops[0].ok, false);
+  const ops2 = []; await inviaDopoChiamata(az, {}, ops2); assert.equal(ops2.length, 0); // nessuna email data: niente da inviare
+  // prompt e strumenti: compaiono solo se attivato
+  const base = nuovaAzienda({ nome: 'Studio Rossi', tipo: 'generico' });
+  assert.ok(!istruzioni(base).includes('Email dopo la chiamata') && !strumenti(base).some((t) => t.name === 'salva_email_cliente'));
+  const conDopo = { ...base, dopo: d };
+  assert.ok(istruzioni(conDopo).includes('salva_email_cliente') && istruzioni(conDopo).includes('non scrivere, non leggere'));
+  assert.ok(strumenti(conDopo).some((t) => t.name === 'salva_email_cliente'));
+  assert.ok(campiDopoHtml({ dopoLink: 'A | https://a.it' }).includes('name="dopoLink"'));
+  console.log('✅ dopo la chiamata ok');
+}

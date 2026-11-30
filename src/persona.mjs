@@ -1,4 +1,5 @@
 // Il receptionist: istruzioni e strumenti costruiti dalla configurazione dell'attività.
+import { istruzioniDopo, strumentoEmailCliente } from './dopo.mjs';
 import { TIPI, conPrenotazioni } from './modelli.mjs';
 import { GIORNI, oggiIso, dataParlata, oraLocale } from './tempo.mjs';
 
@@ -111,7 +112,7 @@ Rispondi solo a ciò che hai capito bene. Se l'audio è disturbato, chiedi genti
 `;
 }
 
-export function istruzioni(a, { chiamante = null, adesso = new Date() } = {}) {
+function istruzioniBase(a, { chiamante = null, adesso = new Date() } = {}) {
   if (a.uscita) return istruzioniUscita(a);
   const tipo = TIPI[a.tipo] || TIPI.generico;
   const f = a.genere === 'f';
@@ -249,4 +250,7 @@ const strumentiUscita = [
   tuttiStrumenti({ servizi: [] }).find((t) => t.name === 'termina_chiamata'),
 ];
 
-export const strumenti = (a) => (a.uscita ? (a.uscita.agenda ? [...tuttiStrumenti({ ...a, domande: [] }).filter((t) => t.name !== 'termina_chiamata'), ...strumentiUscita] : strumentiUscita) : conPrenotazioni(a) ? tuttiStrumenti(a) : tuttiStrumenti(a).filter((t) => t.name === 'termina_chiamata'));
+const strumentiBase = (a) => (a.uscita ? (a.uscita.agenda ? [...tuttiStrumenti({ ...a, domande: [] }).filter((t) => t.name !== 'termina_chiamata'), ...strumentiUscita] : strumentiUscita) : conPrenotazioni(a) ? tuttiStrumenti(a) : tuttiStrumenti(a).filter((t) => t.name === 'termina_chiamata'));
+
+export const istruzioni = (a, o) => istruzioniBase(a, o) + istruzioniDopo(a);
+export const strumenti = (a) => [...strumentiBase(a), ...(a.dopo?.email ? [strumentoEmailCliente] : [])];

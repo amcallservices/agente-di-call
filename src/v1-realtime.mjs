@@ -7,6 +7,7 @@ import { amplifica, guadagnoDi, ambienteDi, modelloDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
 import { salvaEsito, salvaTrascrizione, trascrizioneLive, nuovaDiretta, recuperaInterrotte } from './uscita.mjs';
 import { nuovoConto, aggiungiUso, registra } from './costi.mjs';
+import { salvaEmailCliente, inviaDopoChiamata } from './dopo.mjs';
 import { secondiMassimi, qualitaDa } from './crediti.mjs';
 
 // Connessioni a OpenAI aperte in anticipo, mentre il telefono squilla: il saluto è già pronto
@@ -126,12 +127,15 @@ export function gestisciV1(chiamata, azienda) {
     if (!chiamata.registrata && chiamata.streamSid) {
       chiamata.registrata = true;
       const prova = String(chiamata.callSid || '').startsWith('CAweb');
-      registra({
+      const durataS = (Date.now() - chiamata.t0) / 1000;
+      const salva = () => registra({
         azienda: azienda.uscita ? `${azienda.nome} (chiamate in uscita)` : azienda.nome, aziendaId: azienda.uscita ? (azienda.uscita.proprietario || '') : (azienda.id || ''),
         direzione: prova ? 'prova' : azienda.uscita ? 'uscita' : 'entrata',
         numero: azienda.uscita ? chiamata.parametri?.from : chiamata.chiamante,
-        modello, durataS: (Date.now() - chiamata.t0) / 1000, operazioni, conto, callSid: chiamata.callSid, origine: azienda.uscita?.id,
+        modello, durataS, operazioni, conto, callSid: chiamata.callSid, origine: azienda.uscita?.id,
       });
+      // prima la email al cliente (se prevista), così compare tra le operazioni del registro
+      inviaDopoChiamata(azienda, chiamata, operazioni).catch((e) => console.error('dopo la chiamata:', e.message)).finally(salva);
     }
     if (azienda.uscita) salvaTrascrizione(azienda.uscita.id, trascrizione.join('\n'));
     diretta?.fine();
@@ -247,6 +251,7 @@ export function gestisciV1(chiamata, azienda) {
       if (c.name === 'salva_esito' && azienda.uscita) { await salvaEsito(azienda.uscita.id, { ...argomenti, quando: new Date().toISOString() }); risultato = { ok: true }; }
       else if (c.name === 'controlla_disponibilita') risultato = await controllaDisponibilita(azienda, argomenti);
       else if (c.name === 'prenota') risultato = await prenota(azienda, argomenti, chiamata);
+      else if (c.name === 'salva_email_cliente') risultato = salvaEmailCliente(azienda, argomenti, chiamata);
     } catch (e) {
       chiamata.log('❌ errore strumento', c.name, e.message);
       risultato = { ok: false, errore: 'problema tecnico temporaneo: di\' al cliente che lo faranno richiamare' };

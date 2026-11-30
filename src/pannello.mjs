@@ -1,4 +1,5 @@
 // Pagine HTML del pannello: login amministratore, elenco attività e scheda del cliente.
+import { campiDopoHtml, valoriDopo } from './dopo.mjs';
 import { TIPI, VOCI } from './modelli.mjs';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { collegato } from './google.mjs';
@@ -501,6 +502,8 @@ ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px
 <label for="mi">Chiama a nome di</label><span class="aiuto">Come si presenta l'assistente quando chiama: "sono Giulia, l'assistente virtuale di …". Scrivi il nome della tua attività.</span><input id="mi" name="mittente" required maxlength="80" value="${esc(v.mittente)}" placeholder="Studio dott. Rossi">
 <label for="is">Istruzioni per la chiamata</label><span class="aiuto">Scrivi come lo spiegheresti a un collaboratore: perché chiama, cosa deve ottenere (per esempio fissare un appuntamento), cosa chiedere, cosa fare se la persona non può parlare (proporre di richiamare) e cosa non deve dire. Esempio: "Chiama i clienti che hanno disdetto e proponi un nuovo appuntamento questa settimana."</span><textarea id="is" name="istruzioni" required rows="8" maxlength="20000" placeholder="Chiamo per ricordare l'appuntamento di domani e chiedere se confermano.&#10;Domande:&#10;1. Confermi l'appuntamento?&#10;2. Preferisci essere avvisato anche via SMS?">${esc(v.istruzioni)}</textarea>
 <label for="dq">Domande da fare (facoltative)</label><span class="aiuto">Una per riga, al massimo 20, per esempio "Preferisce mattina o pomeriggio?". Sono le informazioni che l'assistente deve raccogliere e riportarti nell'esito della chiamata. Se lasci vuoto, sceglie da solo le domande più adatte.</span><textarea id="dq" name="domande" rows="4" maxlength="4000" placeholder="Lascia vuoto per farle scegliere all'assistente">${esc(v.domande)}</textarea>
+<h2 style="margin-top:28px">Dopo la chiamata</h2><span class="aiuto">Se vuoi, a fine chiamata la persona riceve una email con il testo, i link e la firma che scrivi qui. L'indirizzo lo detta lei durante la chiamata.</span>
+${campiDopoHtml(v, 'dpu4')}
 <div class="due"><div><label for="as">Nome dell'assistente</label><input id="as" name="assistente" maxlength="30" value="${esc(v.assistente)}"></div>
 <div><label for="ge">Genere</label><select id="ge" name="genere"><option value="f"${v.genere !== 'm' ? ' selected' : ''}>Donna</option><option value="m"${v.genere === 'm' ? ' selected' : ''}>Uomo</option></select></div></div>
 <div class="due"><div><label for="vo">Voce</label><select id="vo" name="voce">${voci}</select></div>
@@ -530,7 +533,7 @@ ${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
 }
 
 
-const NOMI_OP = { controlla_disponibilita: 'Controllo disponibilità', prenota: 'Prenotazione', salva_esito: 'Esito salvato', termina_chiamata: 'Chiamata chiusa' };
+const NOMI_OP = { controlla_disponibilita: 'Controllo disponibilità', prenota: 'Prenotazione', salva_esito: 'Esito salvato', salva_email_cliente: 'Email del cliente salvata', email_cliente: 'Email inviata al cliente', termina_chiamata: 'Chiamata chiusa' };
 const NOMI_DIR = { entrata: 'In entrata', uscita: 'In uscita', prova: 'Prova nel browser' };
 // Valore di un credito per noi: il pacchetto più piccolo (10 € per 100 crediti)
 const EURO_CREDITO = PACCHETTI[0].euro / PACCHETTI[0].crediti;
@@ -728,6 +731,8 @@ ${a.numero ? '' : a.proprietario ? `<div class="avviso" role="alert">Per chiamar
 <h2>Cosa deve fare</h2>
 <label for="is">Istruzioni per la chiamata</label><span class="aiuto">Scrivi come lo spiegheresti a un collaboratore: perché chiama, cosa deve ottenere (per esempio fissare un appuntamento), cosa chiedere, cosa fare se la persona non può parlare (proporre di richiamare) e cosa non deve dire. Esempio: "Chiama i clienti che hanno disdetto e proponi un nuovo appuntamento questa settimana."</span><textarea id="is" name="istruzioni" required rows="7" maxlength="20000" placeholder="Chiamo per ricordare l'appuntamento di domani e chiedere se confermano.">${esc(v.istruzioni)}</textarea>
 <label for="dq">Domande da fare (facoltative)</label><span class="aiuto">Una per riga, al massimo 20, per esempio "Preferisce mattina o pomeriggio?". Sono le informazioni che l'assistente deve raccogliere e riportarti nell'esito della chiamata. Se lasci vuoto, sceglie da solo le più adatte.</span><textarea id="dq" name="domande" rows="3" maxlength="4000">${esc(v.domande)}</textarea>
+<h2 style="margin-top:28px">Dopo la chiamata</h2><span class="aiuto">Se vuoi, a fine chiamata la persona riceve una email con il testo, i link e la firma che scrivi qui. L'indirizzo lo detta lei durante la chiamata.</span>
+${campiDopoHtml(v, 'dpu3')}
 <div class="due"><div><label for="as">Nome dell'assistente</label><input id="as" name="assistente" maxlength="30" value="${esc(v.assistente)}"></div>
 <div><label for="ge">Genere</label><select id="ge" name="genere"><option value="f"${v.genere !== 'm' ? ' selected' : ''}>Donna</option><option value="m"${v.genere === 'm' ? ' selected' : ''}>Uomo</option></select></div></div>
 <div class="due"><div><label for="vo">Voce</label><select id="vo" name="voce">${voci}</select></div>
@@ -828,6 +833,9 @@ ${admin ? `<label for="numero">Numero Twilio</label><input id="numero" name="num
 <div id="domande"></div><noscript><textarea name="domande">${esc(domande)}</textarea></noscript>
 <button type="button" class="sec" id="aggDomanda">${ico('plus')}Aggiungi domanda</button> <span class="aiuto" id="contaDomande" style="display:inline"></span>
 <div class="sug" id="sugDomande"><span class="aiuto">Idee per questo tipo di attività, tocca per aggiungere:</span></div></section>
+
+<section class="card" id="sez-dopo"><header><h2>Dopo la chiamata</h2><p>Se vuoi, a fine chiamata la persona riceve una email con il testo, i link e la firma che scrivi qui. L'assistente chiede l'indirizzo durante la chiamata e lo fa dettare con calma; il testo e i link li scrivi tu, lui non li cambia.</p></header>
+${campiDopoHtml(valoriDopo(a.dopo), 'dps')}</section>
 
 <section class="card sez-pren" id="sez-orari"><header><h2>Quando sei aperto</h2><p>L'assistente propone appuntamenti solo in queste fasce. Per un giorno di chiusura lascia vuoto o togli la spunta. Se hai la pausa pranzo, inserisci due fasce (per esempio 9:00-13:00 e 15:00-19:00).</p></header><div class="azioni" style="margin:0 0 4px"><button type="button" class="sec pic" id="copiaLun">Copia il lunedì su martedì-venerdì</button></div>${giorni}</section>
 

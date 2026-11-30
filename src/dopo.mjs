@@ -1,0 +1,124 @@
+// "Dopo la chiamata": a fine chiamata il server manda una email al cliente, all'indirizzo che ha dettato.
+// Oggetto, testo, link e firma li scrive il titolare nel pannello: l'assistente non scrive mai la mail e non può inventare un link.
+import { inviaEmail, emailAttiva, utentePerId } from './account.mjs';
+
+const tagli = (s, n) => String(s ?? '').trim().slice(0, n);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const MAX_LINK = 10;
+
+// Un link per riga: "Testo del link | https://indirizzo" oppure solo l'indirizzo. Si accettano solo http e https.
+export function leggiLink(testo) {
+  const out = [];
+  for (const riga of String(testo || '').split(/\r?\n/)) {
+    const r = riga.trim();
+    if (!r) continue;
+    const i = r.lastIndexOf('|');
+    let t = i >= 0 ? r.slice(0, i).trim() : '';
+    let u = (i >= 0 ? r.slice(i + 1) : r).trim();
+    if (i < 0) { const m = r.match(/^(.*?)\s*(https?:\/\/\S+)$/i); if (m) { t = m[1].replace(/[:\-–]\s*$/, '').trim(); u = m[2]; } }
+    if (!/^https?:\/\/\S+$/i.test(u) || u.length > 400) continue;
+    try { new URL(u); } catch { continue; }
+    out.push({ t: (t || u).slice(0, 120), u });
+    if (out.length >= MAX_LINK) break;
+  }
+  return out;
+}
+export const linkInTesto = (link) => (link || []).map((l) => (l.t && l.t !== l.u ? `${l.t} | ${l.u}` : l.u)).join('\n');
+
+// Dai campi del modulo alla configurazione salvata
+export function leggiDopo(p) {
+  return { email: p.dopoEmail === '1', oggetto: tagli(p.dopoOggetto, 150), testo: tagli(p.dopoTesto, 3000), link: leggiLink(p.dopoLink), firma: tagli(p.dopoFirma, 600) };
+}
+// Dalla configurazione ai valori del modulo
+export const valoriDopo = (d) => ({ dopoEmail: d?.email ? '1' : '', dopoOggetto: d?.oggetto || '', dopoTesto: d?.testo || '', dopoLink: linkInTesto(d?.link), dopoFirma: d?.firma || '' });
+export const campiDopoDaValori = (v) => ({ dopoEmail: v?.dopoEmail || '', dopoOggetto: v?.dopoOggetto || '', dopoTesto: v?.dopoTesto || '', dopoLink: v?.dopoLink || '', dopoFirma: v?.dopoFirma || '' });
+
+export const emailValida = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 120;
+export const emailPulita = (e) => String(e || '').toLowerCase().replace(/\s*(chiocciola|at)\s*/g, '@').replace(/\s*punto\s*/g, '.').replace(/\s+/g, '').slice(0, 120);
+
+const TESTO_BASE = 'Ciao {nome},\n\ngrazie per la telefonata con {attivita}.';
+const sostituisci = (s, v) => String(s).replace(/\s*\{nome\}/gi, v.nome ? ` ${v.nome}` : '').replace(/\{attivita\}/gi, v.attivita || '');
+
+// Testo e versione con link cliccabili della mail
+export function costruisciEmail(d, v) {
+  const corpo = sostituisci(d.testo || TESTO_BASE, v).trim();
+  const oggetto = sostituisci(d.oggetto || 'Da parte di {attivita}', v).trim().slice(0, 150);
+  const link = d.link || [];
+  const testo = [corpo, link.length ? `Link utili:\n${link.map((l) => (l.t === l.u ? l.u : `${l.t}: ${l.u}`)).join('\n')}` : '', d.firma ? `--\n${d.firma}` : ''].filter(Boolean).join('\n\n') + '\n';
+  const par = (s) => s.split(/\n{2,}/).map((x) => `<p style="margin:0 0 14px">${esc(x).replace(/\n/g, '<br>')}</p>`).join('');
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#222">${par(corpo)}${link.length ? `<p style="margin:0 0 6px"><b>Link utili</b></p><ul style="margin:0 0 14px;padding-left:20px">${link.map((l) => `<li><a href="${esc(l.u)}">${esc(l.t)}</a></li>`).join('')}</ul>` : ''}${d.firma ? `<p style="margin:18px 0 0;padding-top:10px;border-top:1px solid #ddd;color:#555">${esc(d.firma).replace(/\n/g, '<br>')}</p>` : ''}</div>`;
+  return { oggetto, testo, html };
+}
+
+export const strumentoEmailCliente = {
+  type: 'function',
+  name: 'salva_email_cliente',
+  description: "Salva l'indirizzo email dettato dalla persona, a cui a fine chiamata arriverà la email dell'attività. Da chiamare dopo che hai ripetuto l'indirizzo lettera per lettera e la persona ha confermato. Se non vuole riceverla, chiamalo con rifiuta=true.",
+  parameters: {
+    type: 'object',
+    properties: {
+      email: { type: 'string', description: 'Indirizzo nel formato nome@dominio.it. Vuoto solo se rifiuta=true.' },
+      nome: { type: 'string', description: 'Nome della persona, se lo conosci (serve a salutarla nella email)' },
+      rifiuta: { type: 'boolean', description: 'true SOLO se la persona non vuole ricevere la email' },
+    },
+    required: [],
+  },
+};
+
+export function istruzioniDopo(a) {
+  const d = a.dopo;
+  if (!d?.email) return '';
+  const anteprima = String(d.testo || '').replace(/\s+/g, ' ').slice(0, 220);
+  return `
+# Email dopo la chiamata
+A fine chiamata il sistema manda una email alla persona${d.oggetto ? ` (oggetto: "${d.oggetto}")` : ''}${anteprima ? `. Contenuto, solo perché tu sappia rispondere se te lo chiede: ${anteprima}` : ''}${(d.link || []).length ? `. Contiene ${d.link.length === 1 ? 'un link' : `${d.link.length} link`} utili` : ''}.
+Prima di salutare, chiedi se vuole riceverla. Se sì: fai dettare l'indirizzo con calma (di' tu "chiocciola" e "punto"), ripetilo lettera per lettera, fatti confermare e poi chiama salva_email_cliente (con il nome, se lo sai). Se ti ha già dato l'email per l'appuntamento, non richiederla. Se non la vuole, chiama salva_email_cliente con rifiuta=true e vai avanti senza insistere.
+Il testo, i link e la firma li scrive il sistema: tu non scrivere, non leggere né inventare indirizzi web o altri contenuti. Dopo aver salvato l'email, di' solo che la riceverà a breve.
+`;
+}
+
+export function salvaEmailCliente(a, args, chiamata) {
+  if (!a.dopo?.email) return { ok: false, errore: 'questa attività non invia email' };
+  if (args.rifiuta) { chiamata.emailRifiutata = true; return { ok: true, nota: 'va bene, nessuna email: non insistere' }; }
+  const e = emailPulita(args.email);
+  if (!emailValida(e)) return { ok: false, errore: "l'indirizzo non sembra valido: fallo ripetere con calma, lettera per lettera, e richiama lo strumento" };
+  chiamata.emailCliente = e;
+  if (args.nome) chiamata.nomeCliente = String(args.nome).trim().slice(0, 60);
+  return { ok: true, email_registrata: e, nota: 'la riceverà a fine chiamata: di\' solo che la riceverà a breve' };
+}
+
+// Limite di sicurezza: al massimo 300 email al giorno per attività
+const contatori = new Map();
+const sotto = (chi) => { const g = new Date().toISOString().slice(0, 10); const k = `${g}|${chi}`; for (const x of contatori.keys()) if (!x.startsWith(g)) contatori.delete(x); const n = (contatori.get(k) || 0) + 1; contatori.set(k, n); return n <= 300; };
+
+// A fine chiamata: manda la mail (una sola per chiamata) e la annota tra le operazioni del registro
+export async function inviaDopoChiamata(a, chiamata, operazioni) {
+  const d = a.dopo;
+  if (!d?.email || !chiamata.emailCliente || chiamata.dopoInviata) return;
+  chiamata.dopoInviata = true;
+  const quando = new Date().toISOString();
+  const nota = (ok, extra = {}) => operazioni.push({ nome: 'email_cliente', ok, quando, dettaglio: chiamata.emailCliente, ...extra });
+  if (!emailAttiva()) { nota(false, { errore: 'email non configurata sul server' }); return; }
+  if (!sotto(a.id || a.uscita?.proprietario || a.nome)) { nota(false, { errore: 'limite giornaliero raggiunto' }); return; }
+  try {
+    const { oggetto, testo, html } = costruisciEmail(d, { nome: chiamata.nomeCliente || '', attivita: a.nome || '' });
+    const prop = a.uscita ? a.uscita.proprietario : a.proprietario;
+    const replyTo = prop ? (await utentePerId(prop).catch(() => null))?.email : '';
+    await inviaEmail(chiamata.emailCliente, oggetto, testo, { html, replyTo });
+    nota(true);
+  } catch (e) {
+    console.error('email dopo la chiamata:', e.message);
+    nota(false, { errore: String(e.message).slice(0, 120) });
+  }
+}
+
+// Campi del modulo: stesso blocco nella scheda e nelle chiamate in uscita (utente e amministratore)
+export function campiDopoHtml(v, id = 'dp') {
+  const x = { dopoEmail: '', dopoOggetto: '', dopoTesto: '', dopoLink: '', dopoFirma: '', ...v };
+  return `<input type="hidden" name="dopoForm" value="1">
+<label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:6px"><input type="checkbox" name="dopoEmail" value="1"${x.dopoEmail ? ' checked' : ''} style="width:auto;margin-top:4px"><span>A fine chiamata manda una email alla persona, all'indirizzo che ti ha dettato</span></label>
+<label for="${id}o">Oggetto della email</label><input id="${id}o" name="dopoOggetto" maxlength="150" value="${esc(x.dopoOggetto)}" placeholder="Da parte di {attivita}">
+<label for="${id}t">Testo della email</label><span class="aiuto">Scrivilo tu: l'assistente non lo cambia. Puoi usare {nome} (il nome della persona, se lo ha detto) e {attivita}. Se lasci vuoto manda un saluto semplice.</span><textarea id="${id}t" name="dopoTesto" rows="5" maxlength="3000" placeholder="Ciao {nome},&#10;grazie per averci chiamato. Qui trovi le informazioni che ti avevamo promesso.">${esc(x.dopoTesto)}</textarea>
+<label for="${id}l">Link da inserire</label><span class="aiuto">Uno per riga, al massimo ${MAX_LINK}: "Testo del link | https://indirizzo". Compaiono nella email come link cliccabili, esattamente come li scrivi.</span><textarea id="${id}l" name="dopoLink" rows="3" maxlength="2000" placeholder="Prenota online | https://esempio.it/prenota&#10;Listino | https://esempio.it/prezzi">${esc(x.dopoLink)}</textarea>
+<label for="${id}f">Firma</label><span class="aiuto">In fondo alla email, per esempio nome, telefono e sito.</span><textarea id="${id}f" name="dopoFirma" rows="3" maxlength="600" placeholder="Studio dott. Rossi&#10;Tel. 06 1234567">${esc(x.dopoFirma)}</textarea>`;
+}

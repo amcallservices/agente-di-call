@@ -75,7 +75,7 @@ export const aziendaUscita = (r, agenda = null) => ({
   ...(agenda ? { id: agenda.id, servizi: propri(r) ? (agenda.servizi?.length ? agenda.servizi : [{ nome: 'Appuntamento', prezzo: '' }]).map((x) => ({ ...x, durata: propri(r).durata })) : agenda.servizi || [], orari: propri(r)?.orari || agenda.orari || {}, capacita: agenda.capacita, passo: propri(r)?.durata || agenda.passo, preavvisoMin: agenda.preavvisoMin, google: agenda.google, calendarioId: r.calendarioId || agenda.calendarioId } : {}),
   nome: r.mittente || 'la nostra azienda', assistente: r.assistente || 'Giulia', genere: r.genere || 'f', voce: r.voce || 'marin',
   fuso: agenda?.fuso || FUSO, volume: r.volume || 'normale', ambiente: r.ambiente || 'normale', qualita: r.qualita || 'standard', domande: [],
-  tipo: 'personalizzato', prenotazioni: false,
+  tipo: 'personalizzato', prenotazioni: false, dopo: r.dopo || null,
   uscita: { proprietario: r.proprietario || '', id: r.id, contatto: r.contatto || '', destinatario: r.destinatario || '', istruzioni: r.istruzioni || '', domande: r.domande || [], agenda: Boolean(agenda) },
 });
 

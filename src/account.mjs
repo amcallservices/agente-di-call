@@ -24,16 +24,16 @@ export function controllaHash(password, salvato) {
 
 // ── Posta: Resend (RESEND_API_KEY + EMAIL_DA) oppure SMTP (SMTP_URL, per esempio Gmail con password per app) ──
 export const emailAttiva = () => Boolean((process.env.RESEND_API_KEY && process.env.EMAIL_DA) || (process.env.SMTP_URL && process.env.EMAIL_DA));
-export async function inviaEmail(a, oggetto, testo) {
+export async function inviaEmail(a, oggetto, testo, { html = '', replyTo = '' } = {}) {
   const da = process.env.EMAIL_DA;
   if (process.env.RESEND_API_KEY && da) {
-    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: da, to: [a], subject: oggetto, text: testo }), signal: AbortSignal.timeout(10000) });
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: da, to: [a], subject: oggetto, text: testo, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}) }), signal: AbortSignal.timeout(10000) });
     if (!r.ok) throw new Error(`invio email non riuscito (${r.status})`);
     return;
   }
   if (process.env.SMTP_URL && da) {
     const { default: nodemailer } = await import('nodemailer');
-    await nodemailer.createTransport(process.env.SMTP_URL).sendMail({ from: da, to: a, subject: oggetto, text: testo });
+    await nodemailer.createTransport(process.env.SMTP_URL).sendMail({ from: da, to: a, subject: oggetto, text: testo, ...(html ? { html } : {}), ...(replyTo ? { replyTo } : {}) });
     return;
   }
   throw new Error('email non configurata');

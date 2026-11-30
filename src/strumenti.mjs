@@ -21,6 +21,7 @@ async function slotDelGiorno(a, servizio, data) {
 }
 
 export async function controllaDisponibilita(a, args) {
+  if (email && a.dopo?.email) { chiamata.emailCliente = email; chiamata.nomeCliente ||= String(args.nome || '').trim().slice(0, 60); } // la stessa email serve per la mail dopo la chiamata
   if (!dataValida(args.data)) return { ok: false, errore: 'data non valida: serve il formato AAAA-MM-GG' };
   const s = trovaServizio(a, args.servizio);
   if (!s) return { ok: false, errore: 'servizio non trovato', servizi: a.servizi.map((x) => x.nome) };
