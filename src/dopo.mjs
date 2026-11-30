@@ -67,7 +67,10 @@ export const strumentoEmailCliente = {
 
 export function istruzioniDopo(a) {
   const d = a.dopo;
-  if (!d?.email) return '';
+  if (!d?.email) return `
+# Email
+In questa chiamata non puoi mandare email, messaggi o link: non prometterlo mai e non chiedere l'indirizzo email per questo scopo. Se la persona li chiede, di' con gentilezza che non puoi inviarli adesso e proponi un'alternativa (per esempio che la ricontatterà il titolare, o che può trovare le informazioni sul sito).
+`;
   const anteprima = String(d.testo || '').replace(/\s+/g, ' ').slice(0, 220);
   return `
 # Email dopo la chiamata

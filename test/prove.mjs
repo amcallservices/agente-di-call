@@ -580,6 +580,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   // prompt e strumenti: compaiono solo se attivato
   const base = nuovaAzienda({ nome: 'Studio Rossi', tipo: 'generico' });
   assert.ok(!istruzioni(base).includes('Email dopo la chiamata') && !strumenti(base).some((t) => t.name === 'salva_email_cliente'));
+  assert.ok(istruzioni(base).includes('non puoi mandare email')); // senza l'opzione l'assistente non promette email
   const conDopo = { ...base, dopo: d };
   assert.ok(istruzioni(conDopo).includes('salva_email_cliente') && istruzioni(conDopo).includes('non scrivere, non leggere'));
   assert.ok(strumenti(conDopo).some((t) => t.name === 'salva_email_cliente'));
