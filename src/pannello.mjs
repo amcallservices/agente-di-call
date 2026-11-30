@@ -453,7 +453,16 @@ if(cerca)cerca.addEventListener('input',function(){q=cerca.value.trim().toLowerC
 
 const ETICHETTE_ESITO = { appuntamento_fissato: 'Appuntamento fissato', completata: 'Completata', rifiuta: 'Ha rifiutato', da_richiamare: 'Da richiamare', persona_assente: 'Persona assente', segreteria: 'Segreteria', non_chiamare: 'Non chiamare più' };
 
-export const CONFERMA_JS = `<script>function confermaChiamata(f,e){var b=e.submitter&&e.submitter.value;if(b!=='avvia'&&b!=='mio'){return true;}var t;if(b==='mio'){var n=(f.elements.mio.value||'').trim();if(!n){return true;}t='Vuoi far squillare il tuo telefono al numero '+n+'?';}else{var r=(f.elements.contatti.value||'').split(/\\n/).filter(function(x){return x.trim();});if(!r.length){return true;}t=r.length===1?'Vuoi avviare la chiamata a: '+r[0].trim()+'?':'Vuoi avviare '+r.length+' chiamate? Primo contatto: '+r[0].trim();}if(!window.confirm(t+' Le chiamate partono subito.')){return false;}f.elements.conferma.value='1';return true;}</script>`;
+export const CONFERMA_JS = `<script>function confermaChiamata(f,e){var b=e.submitter&&e.submitter.value;if(b!=='avvia'&&b!=='mio'){return true;}if(f.elements.conferma.value==='1'){return true;}var t;if(b==='mio'){var n=(f.elements.mio.value||'').trim();if(!n){return true;}t='Vuoi far squillare il tuo telefono al numero '+n+'?';}else{var r=(f.elements.contatti.value||'').split(/[\\n;,]/).filter(function(x){return x.trim();});if(!r.length){return true;}t=r.length===1?'Vuoi avviare la chiamata a: '+r[0].trim()+'?':'Vuoi avviare '+r.length+' chiamate? Primo contatto: '+r[0].trim();}
+var o=document.createElement('div');o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px';
+var c=document.createElement('div');c.style.cssText='background:#fff;border-radius:12px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(15,23,42,.25)';
+var p=document.createElement('p');p.style.cssText='margin:0 0 16px;font-size:16px;line-height:1.5';p.textContent=t+' Le chiamate partono subito.';
+var d=document.createElement('div');d.style.cssText='display:flex;gap:8px;justify-content:flex-end';
+var no=document.createElement('button');no.type='button';no.className='sec';no.textContent='Annulla';
+var si=document.createElement('button');si.type='button';si.textContent='Conferma e chiama';
+no.onclick=function(){o.remove()};
+si.onclick=function(){f.elements.conferma.value='1';var h=document.createElement('input');h.type='hidden';h.name='azione';h.value=b;f.appendChild(h);o.remove();f.submit()};
+d.appendChild(no);d.appendChild(si);c.appendChild(p);c.appendChild(d);o.appendChild(c);document.body.appendChild(o);si.focus();return false;}</script>`;
 const CHIP_STATO = { in_coda: 'wr', in_corso: 'wr', finita: 'ok', senza_risposta: '', fallita: '', annullata: '' };
 const NOMI_STATO = { in_coda: 'In coda', in_corso: 'In corso', finita: 'Finita', senza_risposta: 'Senza risposta', fallita: 'Non riuscita', annullata: 'Annullata', prova_browser: 'Prova nel browser' };
 
@@ -565,7 +574,7 @@ export function paginaRegistro(righe, messaggio = '') {
     const ops = (r.operazioni || []).map((o) => `<li>${o.ok ? ico('check') : ico('clock')} ${esc(NOMI_OP[o.nome] || o.nome)}${o.dettaglio ? `, ${esc(o.dettaglio)}` : ''}${o.errore ? ` (${esc(o.errore)})` : ''}</li>`).join('');
     const u = r.uso || {};
     return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(r.azienda || '')}</b><span class="chip">${esc(NOMI_DIR[r.direzione] || r.direzione)}</span><span class="sub" style="margin:0 0 0 auto">${esc(quando(r))}</span><form method="post" action="/admin/registro" style="margin:0" onsubmit="return confirm('Eliminare questa riga dal registro?')"><input type="hidden" name="id" value="${esc(r.id)}"><button name="azione" value="elimina" class="ghost" aria-label="Elimina dal registro" title="Elimina">${ico('trash')}</button></form></div>
-<p style="margin:8px 0 0">Durata ${durataTxt(r.durataS)}, modello ${esc(r.modello || '')}${r.numero ? `, numero ${esc(r.numero)}` : ''}</p>
+<p style="margin:8px 0 0">Durata ${durataTxt(r.durataS)}, modello ${esc(r.modello || '')}${r.telefono || r.numero ? `, numero ${esc(r.telefono || r.numero)}` : ''}</p>
 <p style="margin:4px 0 0"><b>${usd(r.costo)}</b>${r.crediti ? ` <span class="chip">${r.crediti} crediti</span>` : ''} <span class="sub">(OpenAI ${usd(r.costoOpenAI)}, Twilio ${usd(r.costoTwilio)})</span></p>
 <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Operazioni e consumi</summary>${ops ? `<ul style="list-style:none;padding:0;margin:8px 0">${ops}</ul>` : '<p class="sub">Nessuna operazione.</p>'}<p class="sub" style="margin:4px 0 0">Token audio: ${(u.aIn || 0) + (u.aInC || 0)} in, ${u.aOut || 0} out. Token testo: ${(u.tIn || 0) + (u.tInC || 0)} in, ${u.tOut || 0} out.</p></details></article>`;
   }).join('');

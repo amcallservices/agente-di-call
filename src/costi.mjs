@@ -60,7 +60,7 @@ function datiStorico(r) {
   const direzione = r.destinatario ? 'uscita' : 'prova'; // senza numero era una prova nel browser
   const operazioni = r.esito?.esito ? [{ nome: 'salva_esito', ok: true, quando: t, dettaglio: r.esito.esito }] : [];
   const openai = costoOpenAI(modello, conto), twilio = costoTwilio(direzione, r.destinatario, durataS);
-  return { quando: t, azienda: `${r.mittente || r.nome || 'Chiamate'} (chiamate in uscita)`, aziendaId: r.proprietario || '', direzione, numero: r.destinatario || '', modello, durataS, operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio };
+  return { quando: t, azienda: `${r.mittente || r.nome || 'Chiamate'} (chiamate in uscita)`, aziendaId: r.proprietario || '', direzione, telefono: r.destinatario || '', numero: '', modello, durataS, operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio };
 }
 export async function importaStorico() {
   const { elencaUscite, elencaRighe, aggiorna } = await import('./db.mjs');
@@ -97,7 +97,7 @@ const roma = (q) => new Date(q).toLocaleString('sv-SE', { timeZone: 'Europe/Rome
 
 export function csvChiamate(righe) {
   return csv(['data_ora', 'attivita', 'direzione', 'numero', 'modello', 'durata_secondi', 'durata_minuti', 'costo_openai_usd', 'costo_twilio_usd', 'costo_totale_usd', 'crediti_addebitati', 'operazioni', 'token_audio_in', 'token_audio_in_cache', 'token_audio_out', 'token_testo_in', 'token_testo_in_cache', 'token_testo_out', 'costo_stimato', 'call_sid'],
-    righe.map((r) => { const u = r.uso || {}; return [roma(r.quando), r.azienda, r.direzione, r.numero, r.modello, r.durataS || 0, (r.durataS || 0) / 60, r.costoOpenAI || 0, r.costoTwilio || 0, r.costo || 0, r.crediti || 0, (r.operazioni || []).length, u.aIn || 0, u.aInC || 0, u.aOut || 0, u.tIn || 0, u.tInC || 0, u.tOut || 0, r.stimato ? 'si' : 'no', r.callSid || '']; }));
+    righe.map((r) => { const u = r.uso || {}; return [roma(r.quando), r.azienda, r.direzione, r.telefono || r.numero, r.modello, r.durataS || 0, (r.durataS || 0) / 60, r.costoOpenAI || 0, r.costoTwilio || 0, r.costo || 0, r.crediti || 0, (r.operazioni || []).length, u.aIn || 0, u.aInC || 0, u.aOut || 0, u.tIn || 0, u.tInC || 0, u.tOut || 0, r.stimato ? 'si' : 'no', r.callSid || '']; }));
 }
 
 export function csvOperazioni(righe) {
@@ -124,5 +124,5 @@ export function csvTutto(righe, uscite = []) {
   const testoOp = (r) => (r.operazioni || []).map((o) => `${o.nome}${o.dettaglio ? `: ${o.dettaglio}` : ''}${o.ok ? '' : ' (errore)'}`).join(' | ');
   return csv(['data_ora', 'attivita', 'direzione', 'contatto', 'numero', 'modello', 'durata_secondi', 'durata_minuti', 'costo_openai_usd', 'costo_twilio_usd', 'costo_totale_usd', 'crediti_addebitati', 'costo_stimato', 'operazioni', 'esito', 'riepilogo', 'risposte', 'da_richiamare', 'trascrizione', 'token_audio_in', 'token_audio_out', 'token_testo_in', 'token_testo_out', 'call_sid'],
     righe.map((r) => { const u = perId.get(r.origine) || {}; const e = u.esito || {}; const k = r.uso || {};
-      return [roma(r.quando), r.azienda, r.direzione, u.contatto || '', r.numero, r.modello, r.durataS || 0, (r.durataS || 0) / 60, r.costoOpenAI || 0, r.costoTwilio || 0, r.costo || 0, r.crediti || 0, r.stimato ? 'si' : 'no', testoOp(r), e.esito || '', e.riepilogo || '', (e.risposte || []).map((x) => `${x.domanda}: ${x.risposta}`).join(' | '), e.richiamare_quando || '', u.trascrizione || '', (k.aIn || 0) + (k.aInC || 0), k.aOut || 0, (k.tIn || 0) + (k.tInC || 0), k.tOut || 0, r.callSid || '']; }));
+      return [roma(r.quando), r.azienda, r.direzione, u.contatto || '', r.telefono || r.numero, r.modello, r.durataS || 0, (r.durataS || 0) / 60, r.costoOpenAI || 0, r.costoTwilio || 0, r.costo || 0, r.crediti || 0, r.stimato ? 'si' : 'no', testoOp(r), e.esito || '', e.riepilogo || '', (e.risposte || []).map((x) => `${x.domanda}: ${x.risposta}`).join(' | '), e.richiamare_quando || '', u.trascrizione || '', (k.aIn || 0) + (k.aInC || 0), k.aOut || 0, (k.tIn || 0) + (k.tInC || 0), k.tOut || 0, r.callSid || '']; }));
 }

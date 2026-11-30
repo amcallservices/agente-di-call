@@ -64,6 +64,8 @@ export async function perRiga(tipo) {
 }
 export async function creaUscita(dati) {
   const a = { ...nuoviId(), numero: '', riga: 'uscita', ...dati };
+  // la colonna "numero" è unica ed è quella delle attività: nelle righe di registro il telefono va in un campo a parte
+  if (a.riga === 'registro' && a.numero) { a.telefono = a.numero; a.numero = ''; }
   if (!conSupabase) {
     if (dati.id && locali.some((x) => x.id === dati.id)) { const e = new Error('già presente'); e.codice = '23505'; throw e; }
     locali.push(a); salvaFile(); return a;
