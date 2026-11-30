@@ -107,6 +107,8 @@ const risposta = (res, codice, tipo, testo, extra = {}) => { res.writeHead(codic
 const inDiretta = (righe) => JSON.stringify({ chiamate: righe.filter((r) => r.stato === 'in_corso' && (r.riga === 'diretta' ? Date.now() - (r.ultimoAgg || 0) < 300000 : Date.now() - (Date.parse(r.chiamataIl || r.creataIl) || 0) < 20 * 60000)).map((r) => ({ id: r.id, chi: r.riga === 'diretta' ? `${r.nome || 'Chiamata'}${r.chi ? ` · da ${r.chi}` : ''} (in entrata)` : (r.contatto || r.destinatario || 'Prova'), trascrizione: r.trascrizione || '' })) });
 const chiudiChiamata = async (id) => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/chiudi?id=${encodeURIComponent(id)}`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'il server delle chiamate non risponde');
 const html = (res, testo, extra) => risposta(res, 200, 'text/html; charset=utf-8', testo, extra);
+// Dopo un POST riuscito si torna con un redirect (POST/Redirect/GET): ricaricare la pagina non rimanda il modulo, quindi non riparte nessuna chiamata.
+const esitoRiuscito = (req, extra) => req.method === 'POST' && extra.messaggio && !extra.link && !/^(Errore|Richiesta già|Chiamata non avviata)/.test(extra.messaggio);
 const vai = (res, dove, extra = {}) => { res.writeHead(303, { Location: dove, 'Cache-Control': 'no-store', ...extra }); res.end(); };
 const numeroUsato = (e) => e.codice === '23505' || /già usato/.test(e.message);
 
@@ -203,7 +205,11 @@ export async function gestisciPannello(req, res, url) {
       try { const j = await (await fetch(`${CONFIG.urlVoce}/salute`, { signal: AbortSignal.timeout(4000) })).json(); twilio = j.twilio !== false; } catch {}
       const q = url.searchParams;
       const cal0 = await calendarioUscita();
-      html(res, paginaUscita((await elencaUscite()).filter((r) => !r.proprietario), { twilio, calendario: cal0, valori: cal0?.bozzaUscita || {}, messaggio: q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Errore: collegamento di Google non riuscito, riprova.' : '', ...extra }));
+      if (esitoRiuscito(req, extra)) {
+        if (extra.valori) { const c = await calendarioUscita(true); await aggiorna(c.id, { bozzaUscita: extra.valori }).catch(() => {}); }
+        vai(res, `${percorso}?msg=${encodeURIComponent(extra.messaggio)}`); return;
+      }
+      html(res, paginaUscita((await elencaUscite()).filter((r) => !r.proprietario), { twilio, calendario: cal0, valori: cal0?.bozzaUscita || {}, messaggio: q.get('msg') || q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Errore: collegamento di Google non riuscito, riprova.' : '', ...extra }));
     };
     if (req.method === 'GET' && url.searchParams.get('live')) { risposta(res, 200, 'application/json; charset=utf-8', inDiretta([...(await elencaUscite(300)), ...(await elencaRighe('diretta', 50))]), { 'Cache-Control': 'no-store' }); return true; }
     if (req.method !== 'POST') { await mostra(); return true; }
@@ -273,7 +279,7 @@ export async function gestisciPannello(req, res, url) {
         if (!ok.length) { await mostra({ valori, messaggio: 'Errore: nessun numero valido nell\'elenco.' }); return true; }
         await metti(ok, comune);
         const esito = await avvisa();
-        await mostra({ valori: { ...valori, contatti: scartati.join('\n') }, messaggio: /avviata|già/.test(esito) ? `${ok.length} chiamate in coda${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.` : `Errore: chiamate salvate ma non avviate (${esito}).` });
+        await mostra({ valori, messaggio: /avviata|già/.test(esito) ? `${ok.length} chiamate in coda${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.` : `Errore: chiamate salvate ma non avviate (${esito}).` });
         return true;
       }
     } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
@@ -388,7 +394,14 @@ export async function gestisciPannello(req, res, url) {
     const a0 = await perToken(mu[1]);
     if (!a0 || a0.riga) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
     if (a0.proprietario && !èAdmin(req) && (await utenteDa(req))?.id !== a0.proprietario) { vai(res, '/accedi'); return true; }
-    const mostra = async (extra = {}) => { const a = await perToken(mu[1]); html(res, paginaUscitaUtente(a, (await elencaUscite(300)).filter((r) => r.proprietario === a.id), { valori: a.bozzaUscita || {}, ...extra })); };
+    const mostra = async (extra = {}) => {
+      const a = await perToken(mu[1]);
+      if (esitoRiuscito(req, extra)) {
+        if (extra.valori) await aggiorna(a.id, { bozzaUscita: extra.valori }).catch(() => {});
+        vai(res, `${percorso}?msg=${encodeURIComponent(extra.messaggio)}`); return;
+      }
+      html(res, paginaUscitaUtente(a, (await elencaUscite(300)).filter((r) => r.proprietario === a.id), { valori: a.bozzaUscita || {}, messaggio: url.searchParams.get('msg') || '', ...extra }));
+    };
     if (req.method === 'GET' && url.searchParams.get('live')) { risposta(res, 200, 'application/json; charset=utf-8', inDiretta([...(await elencaUscite(300)), ...(await elencaRighe('diretta', 50))].filter((r) => r.proprietario === a0.id)), { 'Cache-Control': 'no-store' }); return true; }
     if (req.method !== 'POST') { await mostra(); return true; }
     const p = await corpo(req);
@@ -441,7 +454,7 @@ export async function gestisciPannello(req, res, url) {
         if (aCrediti(a) && saldo(a) < ok.length * tariffa('uscita', valori.qualita)) { await mostra({ valori, messaggio: `Errore: con ${saldo(a)} crediti non bastano nemmeno ${ok.length} minuti (uno a persona). Riduci l'elenco o chiedi una ricarica.` }); return true; }
         await metti(ok, comune);
         const esito = await avvisa();
-        await mostra({ valori: { ...valori, contatti: scartati.join('\n') }, messaggio: /avviata|già/.test(esito) ? `${ok.length} chiamate in coda${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.` : `Errore: chiamate salvate ma non avviate (${esito}).` });
+        await mostra({ valori, messaggio: /avviata|già/.test(esito) ? `${ok.length} chiamate in coda${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.` : `Errore: chiamate salvate ma non avviate (${esito}).` });
         return true;
       }
     } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
