@@ -452,6 +452,8 @@ if(cerca)cerca.addEventListener('input',function(){q=cerca.value.trim().toLowerC
 
 
 const ETICHETTE_ESITO = { appuntamento_fissato: 'Appuntamento fissato', completata: 'Completata', rifiuta: 'Ha rifiutato', da_richiamare: 'Da richiamare', persona_assente: 'Persona assente', segreteria: 'Segreteria', non_chiamare: 'Non chiamare più' };
+
+export const CONFERMA_JS = `<script>function confermaChiamata(f,e){var b=e.submitter&&e.submitter.value;if(b!=='avvia'&&b!=='mio'){return true;}var t;if(b==='mio'){var n=(f.elements.mio.value||'').trim();if(!n){return true;}t='Vuoi far squillare il tuo telefono al numero '+n+'?';}else{var r=(f.elements.contatti.value||'').split(/\\n/).filter(function(x){return x.trim();});if(!r.length){return true;}t=r.length===1?'Vuoi avviare la chiamata a: '+r[0].trim()+'?':'Vuoi avviare '+r.length+' chiamate? Primo contatto: '+r[0].trim();}if(!window.confirm(t+' Le chiamate partono subito.')){return false;}f.elements.conferma.value='1';return true;}</script>`;
 const CHIP_STATO = { in_coda: 'wr', in_corso: 'wr', finita: 'ok', senza_risposta: '', fallita: '', annullata: '' };
 const NOMI_STATO = { in_coda: 'In coda', in_corso: 'In corso', finita: 'Finita', senza_risposta: 'Senza risposta', fallita: 'Non riuscita', annullata: 'Annullata', prova_browser: 'Prova nel browser' };
 
@@ -485,7 +487,7 @@ ${calOk ? `<p class="sub" style="margin:0 0 12px"><span class="chip ok">${ico('c
 <div class="azioni" style="margin-top:16px"><button name="azione" value="scollega_calendario" class="ghost" formnovalidate>Scollega</button><button name="azione" value="salva_calendario">Salva</button></div></form>`
 : `<p class="sub" style="margin:0 0 12px">Collega l'account Google dove vuoi che l'assistente scriva gli appuntamenti fissati durante le chiamate. È separato dalle attività.</p>${googleConfigurato() ? `<a class="btn" href="/admin/uscita?collega=1">${ico('link')}Collega Google Calendar</a>` : '<p class="sub">Google non è configurato sul server.</p>'}`}</section>
 ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px">La prova è pronta. Usa le cuffie: fai tu la parte della persona che riceve la chiamata.</p><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${ico('mic')}Apri la prova</a></div>` : ''}
-<form method="post" action="/admin/uscita" class="card" id="fu" style="margin-bottom:24px"><input type="hidden" name="nonce" value="${Math.random().toString(36).slice(2)}${Date.now().toString(36)}">
+<form method="post" action="/admin/uscita" class="card" id="fu" style="margin-bottom:24px" onsubmit="return confermaChiamata(this,event)"><input type="hidden" name="conferma" value=""><input type="hidden" name="nonce" value="${Math.random().toString(36).slice(2)}${Date.now().toString(36)}">
 <h2>Cosa deve fare</h2>
 <label for="mi">Chiama a nome di</label><span class="aiuto">Come si presenta l'assistente quando chiama: "sono Giulia, l'assistente virtuale di …". Scrivi il nome della tua attività.</span><input id="mi" name="mittente" required maxlength="80" value="${esc(v.mittente)}" placeholder="Studio dott. Rossi">
 <label for="is">Istruzioni per la chiamata</label><span class="aiuto">Scrivi come lo spiegheresti a un collaboratore: perché chiama, cosa deve ottenere (per esempio fissare un appuntamento), cosa chiedere, cosa fare se la persona non può parlare (proporre di richiamare) e cosa non deve dire. Esempio: "Chiama i clienti che hanno disdetto e proponi un nuovo appuntamento questa settimana."</span><textarea id="is" name="istruzioni" required rows="8" maxlength="20000" placeholder="Chiamo per ricordare l'appuntamento di domani e chiedere se confermano.&#10;Domande:&#10;1. Confermi l'appuntamento?&#10;2. Preferisci essere avvisato anche via SMS?">${esc(v.istruzioni)}</textarea>
@@ -512,7 +514,7 @@ ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px
 <div id="live" aria-live="polite"></div>
 <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Ultime chiamate</h2>${righe.some((r) => !['in_coda', 'in_corso'].includes(r.stato)) ? `<form method="post" action="/admin/uscita" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutte le chiamate dall\\'elenco?')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutte</button></form>` : ''}</div>
 ${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
-</div>${LIVE_JS('/admin/uscita')}${COPIA_JS}${messaggioHtml(messaggio)}`);
+</div>${LIVE_JS('/admin/uscita')}${COPIA_JS}${CONFERMA_JS}${messaggioHtml(messaggio)}`);
 }
 
 
@@ -707,7 +709,7 @@ ${modo('uscita', `/a/${esc(a.token)}`)}
 ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 8px"><b>Prova pronta.</b> Apri il link e fai la parte della persona chiamata.</p><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${ico('mic')}Apri la prova</a></div>` : ''}
 ${cr && s < TARIFFE.uscita.standard ? '<div class="avviso" role="alert">Crediti insufficienti per far partire chiamate. Chiedi una ricarica.</div>' : ''}
 ${a.numero ? '' : a.proprietario ? `<div class="avviso" role="alert">Per chiamare serve il numero virtuale: le chiamate escono dal tuo numero. <a href="/a/${esc(a.token)}#numero-sez">Attivalo dalla tua scheda</a>. Intanto puoi scrivere qui le istruzioni.</div>` : '<div class="avviso" role="alert">Manca il numero di telefono dell\'attività: le chiamate escono dal tuo numero, quindi chi ti ha dato questo link deve prima collegarlo.</div>'}
-<form method="post" class="card" id="fu" style="margin-bottom:24px"><input type="hidden" name="nonce" value="${Math.random().toString(36).slice(2)}${Date.now().toString(36)}">
+<form method="post" class="card" id="fu" style="margin-bottom:24px" onsubmit="return confermaChiamata(this,event)"><input type="hidden" name="conferma" value=""><input type="hidden" name="nonce" value="${Math.random().toString(36).slice(2)}${Date.now().toString(36)}">
 <h2>Cosa deve fare</h2>
 <label for="is">Istruzioni per la chiamata</label><span class="aiuto">Scrivi come lo spiegheresti a un collaboratore: perché chiama, cosa deve ottenere (per esempio fissare un appuntamento), cosa chiedere, cosa fare se la persona non può parlare (proporre di richiamare) e cosa non deve dire. Esempio: "Chiama i clienti che hanno disdetto e proponi un nuovo appuntamento questa settimana."</span><textarea id="is" name="istruzioni" required rows="7" maxlength="20000" placeholder="Chiamo per ricordare l'appuntamento di domani e chiedere se confermano.">${esc(v.istruzioni)}</textarea>
 <label for="dq">Domande da fare (facoltative)</label><span class="aiuto">Una per riga, al massimo 20, per esempio "Preferisce mattina o pomeriggio?". Sono le informazioni che l'assistente deve raccogliere e riportarti nell'esito della chiamata. Se lasci vuoto, sceglie da solo le più adatte.</span><textarea id="dq" name="domande" rows="3" maxlength="4000">${esc(v.domande)}</textarea>
@@ -732,7 +734,7 @@ ${a.numero ? '' : a.proprietario ? `<div class="avviso" role="alert">Per chiamar
 <div id="live" aria-live="polite"></div>
 <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Ultime chiamate</h2>${righe.some((r) => !['in_coda', 'in_corso'].includes(r.stato)) ? `<form method="post" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutte le chiamate dall\\'elenco?')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutte</button></form>` : ''}</div>
 ${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
-</div>${LIVE_JS('/a/' + a.token + '/uscita')}${COPIA_JS}${messaggioHtml(messaggio)}`);
+</div>${LIVE_JS('/a/' + a.token + '/uscita')}${COPIA_JS}${CONFERMA_JS}${messaggioHtml(messaggio)}`);
 }
 
 export function paginaAzienda(a, { admin = false, messaggio = '', utente = null, linkReset = '' } = {}) {

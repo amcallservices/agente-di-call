@@ -249,6 +249,7 @@ export async function gestisciPannello(req, res, url) {
       }
       if (!comune.da) { await mostra({ valori, messaggio: 'Errore: inserisci il numero da cui chiamare, con il prefisso (+39…).' }); return true; }
       if (p.azione === 'mio') {
+        if (p.conferma !== '1') { await mostra({ valori, messaggio: 'Chiamata non avviata: serve la tua conferma. Premi di nuovo il pulsante e conferma.' }); return true; }
         if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const numero = leggiNumero(valori.mio);
         if (!numero) { await mostra({ valori, messaggio: 'Errore: inserisci il tuo numero con il prefisso (+39…).' }); return true; }
@@ -259,6 +260,7 @@ export async function gestisciPannello(req, res, url) {
         return true;
       }
       if (p.azione === 'avvia') {
+        if (p.conferma !== '1') { await mostra({ valori, messaggio: 'Chiamata non avviata: serve la tua conferma. Premi di nuovo il pulsante e conferma.' }); return true; }
         if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const { ok, scartati } = leggiContatti(p.contatti);
         if (p.consenso !== '1') { await mostra({ valori, messaggio: 'Errore: spunta la conferma sul consenso delle persone da chiamare.' }); return true; }
@@ -409,6 +411,7 @@ export async function gestisciPannello(req, res, url) {
       }
       if (!comune.da) { await mostra({ valori, messaggio: 'Errore: l\'attività non ha ancora un numero di telefono collegato.' }); return true; }
       if (p.azione === 'mio') {
+        if (p.conferma !== '1') { await mostra({ valori, messaggio: 'Chiamata non avviata: serve la tua conferma. Premi di nuovo il pulsante e conferma.' }); return true; }
         if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const numero = leggiNumero(valori.mio);
         if (!numero) { await mostra({ valori, messaggio: 'Errore: inserisci il tuo numero con il prefisso (+39…).' }); return true; }
@@ -419,6 +422,7 @@ export async function gestisciPannello(req, res, url) {
         return true;
       }
       if (p.azione === 'avvia') {
+        if (p.conferma !== '1') { await mostra({ valori, messaggio: 'Chiamata non avviata: serve la tua conferma. Premi di nuovo il pulsante e conferma.' }); return true; }
         if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const { ok, scartati } = leggiContatti(p.contatti);
         if (p.consenso !== '1') { await mostra({ valori, messaggio: 'Errore: spunta la conferma sul consenso delle persone da chiamare.' }); return true; }
