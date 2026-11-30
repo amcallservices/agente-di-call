@@ -613,7 +613,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal((await perId(senza.id)).emailCliente, 'mario@esempio.it');
   // il pulsante compare sotto ogni trascrizione finita, con il campo dell'indirizzo
   const rr = await perId(r.id), ss = await creaUscita({ riga: 'uscita', stato: 'finita', trascrizione: 'Persona: Ciao' }).then((x) => perId(x.id));
-  const h1 = paginaDiretta([rr, ss]); assert.equal((h1.match(/value="invia_email"/g) || []).length, 2); assert.ok(h1.includes('m@esempio.it') && h1.includes('Invia email') && h1.includes('name="email"'));
+  const h1 = paginaDiretta([rr, ss]); assert.equal((h1.match(/name="azione" value="invia_email"/g) || []).length, 2); assert.ok(!/<button[^>]*name="azione" value="invia_email"/.test(h1)); // l'azione sta in un campo nascosto: il pulsante si disattiva e non verrebbe inviato assert.ok(h1.includes('m@esempio.it') && h1.includes('Invia email') && h1.includes('name="email"'));
   assert.ok(h1.includes('Nessuna email dettata'));
   assert.ok(paginaUscita([rr], {}).includes('value="invia_email"'));
   assert.ok(paginaDiretta([{ ...rr, emailInviata: true }]).includes('Rimanda email'));
