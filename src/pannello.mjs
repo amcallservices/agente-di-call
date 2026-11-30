@@ -367,11 +367,11 @@ const modo = (dir, link) => dir === 'entrata'
   ? `<div class="modo" role="note"><b>In entrata</b><span>Stai impostando le chiamate che <u>ricevi</u>: quando un cliente telefona al tuo numero risponde l'assistente.</span>${link ? `<a href="${link}">Vai alle chiamate in uscita</a>` : ''}</div>`
   : `<div class="modo" role="note"><b>In uscita</b><span>Stai impostando le chiamate che <u>fa</u> l'assistente: telefona ai numeri che gli dai. Le impostazioni delle chiamate che ricevi sono nella scheda.</span>${link ? `<a href="${link}">Vai alle chiamate in entrata</a>` : ''}</div>`;
 
-// Se in quella chiamata la persona ha dettato la sua email: stato dell'invio e pulsante per mandarla (o rimandarla), con il testo scritto ora nel pannello
+// Sotto la trascrizione di ogni chiamata finita: stato dell'invio e pulsante per mandare (o rimandare) l'email. L'indirizzo è quello dettato in chiamata, se c'è, oppure si scrive a mano.
 const emailChiamataHtml = (r, azione = '') => {
-  if (!r.emailCliente || r.stato === 'in_corso') return '';
-  const stato = r.emailInviata ? `Email inviata a ${esc(r.emailCliente)}` : `Email non ancora inviata a ${esc(r.emailCliente)}${r.emailErrore ? ` (${esc(r.emailErrore)})` : ''}`;
-  return `<form method="post"${azione ? ` action="${azione}"` : ''} style="margin:10px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Invio…'"><input type="hidden" name="id" value="${esc(r.id)}"><span class="sub" style="margin:0">${stato}</span><button name="azione" value="invia_email" class="sec">${r.emailInviata ? 'Rimanda email' : 'Invia email'}</button></form>`;
+  if (['in_corso', 'in_coda'].includes(r.stato) || !r.trascrizione) return '';
+  const stato = r.emailCliente ? (r.emailInviata ? `Email inviata a ${esc(r.emailCliente)}` : `Email non ancora inviata${r.emailErrore ? ` (${esc(r.emailErrore)})` : ''}`) : (r.dopo && !r.dopo.email ? 'L\'opzione email non era attiva in questa chiamata. Scrivi l\'indirizzo per mandarla ora.' : 'Nessuna email dettata in questa chiamata. Scrivi l\'indirizzo per mandarla ora.');
+  return `<form method="post"${azione ? ` action="${azione}"` : ''} style="margin:10px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Invio…'"><input type="hidden" name="id" value="${esc(r.id)}"><span class="sub" style="margin:0;flex-basis:100%">${stato}</span><input type="email" name="email" value="${esc(r.emailCliente || '')}" placeholder="nome@esempio.it" required maxlength="120" aria-label="Indirizzo email" style="flex:1;min-width:200px;margin:0"><button name="azione" value="invia_email" class="sec">${r.emailInviata ? 'Rimanda email' : 'Invia email'}</button></form>`;
 };
 const messaggioHtml = (m, alto = false) => (m ? `<script>mostraToast(${JSON.stringify(m).replace(/</g, '\\u003c')},${/^Errore|già assegnato|non riuscito/.test(m)},${alto})</script>` : '');
 

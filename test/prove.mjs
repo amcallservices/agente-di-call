@@ -605,12 +605,18 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.match(await rimandaEmail(r.id), /email non inviata: email non configurata/);
   assert.equal((await perId(r.id)).emailInviata, false);
   assert.equal(await rimandaEmail('nonesiste'), 'chiamata non trovata');
+  // chiamata senza email dettata: serve scriverla a mano; indirizzi sbagliati rifiutati; "chiocciola" e "punto" capiti
   const senza = await creaUscita({ riga: 'uscita', stato: 'finita', trascrizione: 'Persona: Ciao' });
-  assert.match(await rimandaEmail(senza.id), /nessuna email/);
-  // il pulsante compare solo dove c'è un'email dettata
-  const rr = await perId(r.id), ss = await perId(senza.id);
-  const h1 = paginaDiretta([rr, ss]); assert.equal((h1.match(/value="invia_email"/g) || []).length, 1); assert.ok(h1.includes('m@esempio.it') && h1.includes('Invia email'));
+  assert.match(await rimandaEmail(senza.id), /scrivi l'indirizzo/);
+  assert.match(await rimandaEmail(senza.id, 'non-una-email'), /non è valido/);
+  assert.match(await rimandaEmail(senza.id, 'mario chiocciola esempio punto it'), /email non inviata: email non configurata/);
+  assert.equal((await perId(senza.id)).emailCliente, 'mario@esempio.it');
+  // il pulsante compare sotto ogni trascrizione finita, con il campo dell'indirizzo
+  const rr = await perId(r.id), ss = await creaUscita({ riga: 'uscita', stato: 'finita', trascrizione: 'Persona: Ciao' }).then((x) => perId(x.id));
+  const h1 = paginaDiretta([rr, ss]); assert.equal((h1.match(/value="invia_email"/g) || []).length, 2); assert.ok(h1.includes('m@esempio.it') && h1.includes('Invia email') && h1.includes('name="email"'));
+  assert.ok(h1.includes('Nessuna email dettata'));
   assert.ok(paginaUscita([rr], {}).includes('value="invia_email"'));
   assert.ok(paginaDiretta([{ ...rr, emailInviata: true }]).includes('Rimanda email'));
+  assert.ok(!paginaDiretta([{ ...rr, stato: 'in_corso' }]).includes('invia_email'));
   console.log('✅ pulsante invio email ok');
 }

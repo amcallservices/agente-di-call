@@ -4,7 +4,7 @@ import { CONFIG } from './config.mjs';
 import { elencaUscite, elencaRighe, creaUscita, aggiorna, perId, perRiga, normalizza, elimina } from './db.mjs';
 import { oraLocale, parti, pad } from './tempo.mjs';
 import { puòChiamare, qualitaDa } from './crediti.mjs';
-import { inviaDopoChiamata } from './dopo.mjs';
+import { inviaDopoChiamata, emailPulita, emailValida } from './dopo.mjs';
 
 const FUSO = 'Europe/Rome';
 const ORA_DA = 0, ORA_A = 24; // fascia consentita per le chiamate vere (non per le prove)
@@ -272,18 +272,25 @@ export function nuovaDiretta(azienda, chi, sidDi = () => '') {
 // Email al cliente: cosa è successo a fine chiamata, salvato sulla riga così il pannello può mostrare il pulsante
 export const esitoDopo = (c) => (c.emailCliente ? { emailCliente: c.emailCliente, nomeCliente: c.nomeCliente || '', emailInviata: Boolean(c.dopoEsito?.ok), emailErrore: c.dopoEsito?.errore || '', emailQuando: c.dopoEsito ? new Date().toISOString() : '' } : null);
 
-// Pulsante del pannello: manda (o rimanda) la email di quella conversazione, con il testo che il titolare ha scritto ora
-export async function rimandaEmail(id) {
+// Pulsante del pannello: manda (o rimanda) la email di quella conversazione, con il testo che il titolare ha scritto nel pannello.
+// L'indirizzo è quello dettato in chiamata oppure quello scritto a mano accanto al pulsante.
+export async function rimandaEmail(id, indirizzo = '') {
   const r = await perId(id);
   if (!r || !['uscita', 'diretta'].includes(r.riga)) return 'chiamata non trovata';
-  if (!r.emailCliente) return 'in questa chiamata nessuna email è stata dettata';
-  const a = r.riga === 'uscita' ? aziendaUscita(r) : await perId(r.proprietario || '');
-  if (!a?.dopo?.email) return 'l\'invio della email non è attivo per questa attività';
-  const chiamata = { emailCliente: r.emailCliente, nomeCliente: r.nomeCliente || '' };
+  const email = emailPulita(indirizzo || r.emailCliente || '');
+  if (!email) return 'scrivi l\'indirizzo email a cui mandarla';
+  if (!emailValida(email)) return 'l\'indirizzo email non è valido';
+  const prop = r.proprietario ? await perId(r.proprietario) : null;
+  const a = r.riga === 'uscita' ? aziendaUscita(r) : prop;
+  if (!a) return 'attività non trovata';
+  // il testo è quello della chiamata se lo aveva, altrimenti quello salvato nelle impostazioni dell'attività
+  const pieno = (d) => d && (d.testo || d.oggetto || d.firma || (d.link || []).length);
+  const dopo = { ...(pieno(r.dopo) ? r.dopo : pieno(prop?.dopo) ? prop.dopo : {}), email: true };
+  const chiamata = { emailCliente: email, nomeCliente: r.nomeCliente || '' };
   const ops = [];
-  await inviaDopoChiamata(a, chiamata, ops);
+  await inviaDopoChiamata({ ...a, dopo }, chiamata, ops);
   const o = ops[0];
-  await aggiorna(id, { emailInviata: Boolean(o?.ok), emailErrore: o?.errore || '', emailQuando: new Date().toISOString() }).catch(() => {});
+  await aggiorna(id, { emailCliente: email, emailInviata: Boolean(o?.ok), emailErrore: o?.errore || '', emailQuando: new Date().toISOString() }).catch(() => {});
   return o?.ok ? 'ok' : `email non inviata: ${o?.errore || 'errore sconosciuto'}`;
 }
 

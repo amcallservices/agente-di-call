@@ -82,7 +82,7 @@ const server = http.createServer(async (req, res) => {
       return risposta(res, 200, 'text/plain; charset=utf-8', await riagganciaChiamata(url.searchParams.get('id') || ''));
     }
     if (req.method === 'POST' && url.pathname === `/uscita/${CONFIG.segreto}/email`) {
-      return risposta(res, 200, 'text/plain; charset=utf-8', await rimandaEmail(url.searchParams.get('id') || ''));
+      return risposta(res, 200, 'text/plain; charset=utf-8', await rimandaEmail(url.searchParams.get('id') || '', url.searchParams.get('email') || ''));
     }
     // Twilio: la persona ha risposto
     const mpu = url.pathname.match(new RegExp(`^/twilio/${CONFIG.segreto}/uscita/([a-f0-9]+)$`));
