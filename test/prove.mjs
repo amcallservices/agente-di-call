@@ -493,6 +493,8 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(!/Accesso amministratore|\/admin/.test(h.replace(/<script[\s\S]*?<\/script>/g, '')), 'home senza link admin');
   assert.ok(!h.includes('Richiedi una prova') && h.includes('href="/registrati"'));
   assert.ok(h.includes('data-tour') && h.includes('preparaTour'));
+  assert.ok(h.includes('https://wa.me/393282693777?text=Sto%20scrivendo%20da%20Agente%20di%20call') && h.includes('Chiamate in uscita') && h.includes('Chiamate in entrata'), 'home: WhatsApp e slide entrata/uscita');
+  assert.equal((h.match(/class="h-sl-s"/g) || []).length, 8);
   const { crea: creaAz } = await import('../src/db.mjs');
   const az = await creaAz({ nome: 'T', numero: '', tipo: 'personalizzato' }); az.proprietario = 'u1';
   const u = paginaAzienda(az, { admin: false, utente: { email: 'a@b.it', verificata: true } });

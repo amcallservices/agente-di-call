@@ -8,7 +8,7 @@ import { leggiContatti, leggiNumero, metti, calendarioUscita, orariDa } from './
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
 import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, sincronizzaAbbonamento, sincronizzaSessioneNumero, cambiaDisdetta } from './pagamenti.mjs';
-import { utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, inviaEmail, ipDa, limite } from './account.mjs';
+import { avvisaAdmin, utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, inviaEmail, ipDa, limite } from './account.mjs';
 import { FILE_MARCHIO } from './marchio.mjs';
 import { baseUrl, robotsTxt, sitemapXml, llmsTxt, manifestJson } from './seo.mjs';
 import { regola, impostaPiano, bloccoUso, bloccoProva, MOTIVI, aCrediti, saldo, tariffa } from './crediti.mjs';
@@ -272,6 +272,7 @@ export async function gestisciPannello(req, res, url) {
       if (p.consenso !== '1') throw new Error('devi accettare i Termini e la Privacy');
       if (p.password !== p.password2) throw new Error('le due password non coincidono');
       const { utente, verificaRichiesta } = await registraUtente({ email: p.email, password: p.password, nomeAttivita: p.nome });
+      await avvisaAdmin('Nuova registrazione', `Si è registrato un nuovo utente.\n\nAttività: ${valori.nome || '(senza nome)'}\nEmail: ${utente.email}\nData: ${new Date().toLocaleString('it-IT', { timeZone: 'Europe/Rome' })}\n\nPannello admin: ${process.env.URL_PUBBLICO || ''}/admin`).catch(() => {});
       if (verificaRichiesta) html(res, paginaAccesso('avviso', { titolo: 'Controlla la tua email', testo: `Ti abbiamo scritto a ${utente.email}: apri il link per confermare l'indirizzo e attivare l'account.` }));
       else vai(res, `/a/${utente.attivitaToken}`, { 'Set-Cookie': [cookieSessione(utente), SCADE_ADMIN] });
     } catch (e) { html(res, paginaAccesso('registrati', { errore: e.message.charAt(0).toUpperCase() + e.message.slice(1), valori })); }

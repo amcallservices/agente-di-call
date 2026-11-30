@@ -3,7 +3,7 @@ import { CONFIG } from './config.mjs';
 import { PACCHETTI, NUMERO, TARIFFE } from './crediti.mjs';
 
 export const NOME_SITO = 'Agente di call';
-export const DESCRIZIONE = 'Assistente vocale con intelligenza artificiale per studi medici, parrucchieri, ristoranti, officine, palestre, agenzie immobiliari, call center e altre attività: risponde al telefono, prende gli appuntamenti su Google Calendar e risponde ai clienti in italiano.';
+export const DESCRIZIONE = 'Assistente vocale con intelligenza artificiale per studi medici, parrucchieri, ristoranti, officine, palestre, agenzie immobiliari, call center e altre attività: risponde alle chiamate in entrata, fa chiamate in uscita ai tuoi clienti, prende gli appuntamenti su Google Calendar e parla in italiano.';
 export const PAGINE_PUBBLICHE = ['/', '/registrati', '/privacy', '/termini'];
 
 export const baseUrl = (req) => CONFIG.urlPubblico || (req?.headers?.host ? `https://${req.headers.host}` : '');
@@ -18,7 +18,8 @@ export const FAQ = [
   ['Quanto costa?', `Servono un numero di telefono dedicato, ${NUMERO.euro} € al mese, e i crediti, che compri a pacchetti da ${PACCHETTI[0].euro} € (${PACCHETTI[0].crediti} crediti, circa ${minuti} minuti di chiamata in entrata). I crediti si consumano solo quando l'assistente parla.`],
   ['Posso provarlo prima di attivare il numero?', 'Sì. Dopo la registrazione e l\'acquisto dei crediti puoi parlare con il tuo assistente dal browser, come farebbe un cliente, anche prima di avere il numero.'],
   ['Come prende gli appuntamenti?', 'Collegando il tuo Google Calendar. L\'assistente legge i tuoi impegni solo per proporre gli orari liberi e crea l\'evento quando il cliente conferma.'],
-  ['Può chiamare lui i clienti?', 'Sì. Le chiamate in uscita servono, per esempio, a ricordare un appuntamento: scegli le istruzioni e le domande da fare.'],
+  ['Fa chiamate in entrata e in uscita?', 'Sì, entrambe. In entrata risponde ai clienti che chiamano il tuo numero. In uscita chiama lui: conferma o ricorda un appuntamento, richiama chi ha disdetto, fa un sondaggio. Scegli tu le istruzioni e le domande, poi nel registro trovi l\'esito di ogni chiamata. Anche le chiamate in uscita si provano dal browser.'],
+  ['Come ricevo assistenza?', 'Scrivici su WhatsApp al +39 328 269 3777 dal pulsante "Assistenza WhatsApp" presente nel sito.'],
 ];
 
 export function datiStrutturati(base) {

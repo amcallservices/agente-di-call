@@ -222,6 +222,11 @@ main>*,.colmain>.card,.colmain>form>.card,.app>.card,.duecol>.card,.perc{animati
 .tour-fab{position:fixed;right:16px;bottom:16px;z-index:7;min-height:44px;padding:0 16px;border-radius:999px;background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:0 8px 24px rgba(15,31,61,.25)}
 @media(hover:hover){.tour-fab:hover{background:#1a2d52;border-color:#1a2d52}}
 .tour-fab.su{bottom:88px}
+.wa-fab{position:fixed;left:16px;bottom:16px;z-index:7;min-height:44px;padding:0 16px;border-radius:999px;background:#128c4a;color:#fff;display:inline-flex;align-items:center;gap:8px;font-weight:600;text-decoration:none;box-shadow:0 8px 24px rgba(15,31,61,.25)}
+.wa-fab.su{bottom:88px}
+@media(hover:hover){.wa-fab:hover{background:#0e7440}}
+.wa-fab:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+@media(max-width:560px){.wa-fab .et{display:none}.wa-fab{width:48px;padding:0;justify-content:center}}
 @media(max-width:560px){.tour-fab .et{display:none}.tour-fab{width:48px;padding:0}}
 .tv-blocco{position:fixed;inset:0;z-index:40;background:transparent}
 .tv-ev{position:fixed;z-index:41;border-radius:14px;box-shadow:0 0 0 9999px rgba(15,31,61,.58);outline:3px solid #fff;pointer-events:none;transition:top .3s cubic-bezier(.22,1,.36,1),left .3s cubic-bezier(.22,1,.36,1),width .3s cubic-bezier(.22,1,.36,1),height .3s cubic-bezier(.22,1,.36,1)}
@@ -556,7 +561,7 @@ export function paginaAccesso(tipo, { errore = '', ok = '', valori = {}, token =
     avviso: { h: titolo, s: testo, corpo: `${msg}<div class="azioni"><a class="btn" style="width:100%;text-align:center" href="/accedi">Vai all'accesso</a></div>` },
   };
   const f = forme[tipo] || forme.accedi;
-  return pagina(f.h, `<div class="accesso"><div class="card"><header><div class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</div><h1 style="margin-top:12px">${esc(f.h)}</h1><p class="sub">${esc(f.s)}</p></header>${f.corpo}</div></div>${tipo === 'registrati' ? `<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>${tour('tour-registrati', PASSI_REGISTRATI, false)}` : ''}`, tipo === 'registrati' ? { pubblica: true, percorso: '/registrati', descrizione: 'Crea il tuo account su Agente di call: compri i crediti, descrivi la tua attività e provi subito l\'assistente telefonico dal browser.' } : {});
+  return pagina(f.h, `${WA_BTN(false)}<div class="accesso"><div class="card"><header><div class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</div><h1 style="margin-top:12px">${esc(f.h)}</h1><p class="sub">${esc(f.s)}</p></header>${f.corpo}</div></div>${tipo === 'registrati' ? `<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>${tour('tour-registrati', PASSI_REGISTRATI, false)}` : ''}`, tipo === 'registrati' ? { pubblica: true, percorso: '/registrati', descrizione: 'Crea il tuo account su Agente di call: compri i crediti, descrivi la tua attività e provi subito l\'assistente telefonico dal browser.' } : {});
 }
 
 // Percorso dell'utente: cosa fare, in ordine, con il prossimo passo evidenziato
@@ -661,7 +666,7 @@ ${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.ric
   const costo = `Costa ${TARIFFE.uscita.standard} crediti al minuto con il modello economico e ${TARIFFE.uscita.alta} con il più preciso.${cr ? ` Hai ${s} crediti: bastano per ${Math.floor(s / TARIFFE.uscita.standard)} minuti di chiamata.` : ''}`;
   return pagina('Chiamate in uscita', `<div class="app med">
 <div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><span style="display:flex;gap:8px">${BTN_TOUR()}<a class="btn sec pic" href="/a/${esc(a.token)}">${ico('back')}${esc(a.nome)}</a></span></div>
-<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
+<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>${WA_BTN(false)}
 ${tour('tour-uscita-utente', PASSI_USCITA(false), false)}
 <div class="titolo"><div><h1>Chiamate in uscita</h1><p class="sub">L'assistente chiama i numeri che gli dai e fa le domande che vuoi, a nome di ${esc(a.nome)}. ${esc(costo)}</p></div></div>
 ${modo('uscita', `/a/${esc(a.token)}`)}
@@ -814,7 +819,7 @@ if(!daHash()){var m=mem(),k=m&&m.getItem('scheda');vai(T.some(function(b){return
 })();
 </script>
 ${COPIA_JS}${messaggioHtml(messaggio, true)}
-<button type="button" class="tour-fab su" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
+<button type="button" class="tour-fab su" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>${WA_BTN(true)}
 ${tour(admin ? 'tour-scheda-admin' : 'tour-utente', admin ? PASSI_SCHEDA_ADMIN : PASSI_UTENTE(admin), !admin && Boolean(a.proprietario))}
 <script>
 (function(){
@@ -899,7 +904,11 @@ f.addEventListener('input',pv);f.addEventListener('change',pv);pv();
 
 // ── Pagine pubbliche (richieste anche da Google per la schermata di consenso) ──
 const paginaPubblica = (titolo, corpo, percorso) => pagina(titolo, `<article class="testo">${corpo}</article>`, { pubblica: true, percorso, descrizione: `${titolo} di Agente di call, assistente telefonico con intelligenza artificiale per le attività.` });
-const PIEDE = '<nav class="piede"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/termini">Termini di servizio</a></nav>';
+const WA_NUMERO = '393282693777';
+const WA_LINK = `https://wa.me/${WA_NUMERO}?text=${encodeURIComponent('Sto scrivendo da Agente di call, ho bisogno di assistenza: ')}`;
+const WA_ICO = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.9L2 22l5.25-1.38A9.9 9.9 0 1 0 12.04 2Zm0 18.1a8.2 8.2 0 0 1-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 1 1 7 3.86Zm4.5-6.14c-.25-.12-1.46-.72-1.69-.8-.23-.09-.39-.12-.56.12-.17.25-.64.8-.78.97-.14.17-.29.19-.54.06a6.7 6.7 0 0 1-3.3-2.88c-.25-.43.25-.4.72-1.33.08-.17.04-.31-.02-.43-.06-.12-.56-1.35-.76-1.85-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.57c.12.17 1.75 2.67 4.24 3.75 1.58.68 2.2.74 2.99.62.48-.07 1.46-.6 1.67-1.17.2-.58.2-1.07.14-1.17-.06-.1-.23-.17-.48-.29Z"/></svg>';
+const WA_BTN = (su) => `<a class="wa-fab${su ? ' su' : ''}" href="${WA_LINK}" target="_blank" rel="noopener" aria-label="Assistenza su WhatsApp">${WA_ICO}<span class="et">Assistenza WhatsApp</span></a>`;
+const PIEDE = '<nav class="piede"><a href="/">Home</a><a href="'+WA_LINK+'" target="_blank" rel="noopener">Assistenza WhatsApp</a><a href="/privacy">Privacy</a><a href="/termini">Termini di servizio</a></nav>';
 
 export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico per la tua attività', `
 <style>
@@ -945,6 +954,7 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 .h-sl-s{flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center;background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);padding:32px;min-height:300px}
 .h-sl-s h3{font-size:1.5rem;line-height:1.2;margin:0 0 10px;letter-spacing:-.01em;text-wrap:balance}
 .h-sl-s p{margin:0;color:var(--mu);max-width:44ch}
+.h-sl-k{display:inline-block;margin-bottom:12px;padding:4px 12px;border-radius:999px;background:var(--acs);color:var(--ach);font-weight:700;font-size:.82rem}
 .h-sl-n{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--acs);color:var(--ach);font-weight:700;margin-bottom:14px}
 .h-sl-v{display:grid;gap:10px}
 .h-sl-v .b{max-width:92%;padding:10px 14px;border-radius:14px;background:var(--acs);color:var(--ach);font-size:.95rem}
@@ -1002,7 +1012,7 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 <main>
 <section class="h-w h-hero" id="inizio">
 <div><h1>Chi chiama trova sempre risposta.</h1>
-<p class="sub">Un assistente vocale risponde al telefono della tua attività, prende gli appuntamenti nel tuo Google Calendar e risponde alle domande dei clienti.</p>
+<p class="sub">Un assistente vocale risponde al telefono della tua attività e può anche chiamare i tuoi clienti: prende appuntamenti nel tuo Google Calendar, risponde alle domande, conferma e ricorda gli appuntamenti.</p>
 <div class="azioni"><a class="btn" href="/registrati">Registrati</a><a class="btn sec" href="#demo">Guarda una chiamata</a></div></div>
 <div class="h-demo" id="demo" aria-label="Esempio di conversazione">
 <div class="h-tabs" id="h-tabs" role="tablist" aria-label="Tipo di attività"></div>
@@ -1013,17 +1023,20 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 </section>
 
 <section class="h-w h-sec h-sl" id="slide" aria-roledescription="carosello" aria-label="Cosa fa l'assistente">
-<div class="h-sl-top"><h2 style="max-width:18ch;margin:0">Guarda cosa fa, un passo alla volta</h2>
+<div class="h-sl-top"><h2 style="max-width:18ch;margin:0">Risponde alle chiamate e chiama i tuoi clienti</h2>
 <div class="h-sl-ctl"><button type="button" class="sec" id="sl-ind" aria-label="Slide precedente">${ico('back')}</button><button type="button" class="sec" id="sl-av" aria-label="Slide successiva" style="transform:none">${ico('arrow')}</button><button type="button" class="ghost" id="sl-pausa" aria-pressed="false" aria-label="Metti in pausa le slide">Pausa</button></div></div>
 <div class="h-sl-pista" id="sl-pista" tabindex="0" aria-live="off">
-<article class="h-sl-s" aria-roledescription="slide" aria-label="1 di 5"><div><span class="h-sl-n">1</span><h3>Risponde a ogni chiamata</h3><p>Anche quando sei occupato o chiuso. Si presenta subito come assistente virtuale e parla in italiano, senza fretta.</p></div><div class="h-sl-v"><div class="b">Studio Rossi, buongiorno! Sono Giulia, l&#39;assistente virtuale. Come posso aiutarla?</div><div class="b c">Vorrei sapere gli orari di domani.</div><div class="b">Domani siamo aperti dalle 9 alle 18.</div></div></article>
-<article class="h-sl-s" aria-roledescription="slide" aria-label="2 di 5"><div><span class="h-sl-n">2</span><h3>Prende gli appuntamenti nel tuo calendario</h3><p>Controlla i tuoi impegni su Google Calendar, propone solo orari liberi e scrive l&#39;appuntamento: niente doppie prenotazioni.</p></div><div class="h-sl-v"><div class="ev">${ico('calendar')}<div><b>Taglio e piega, Maria B.</b><span>Martedì 1 dicembre, 17:30</span></div></div><div class="ev">${ico('calendar')}<div><b>Controllo annuale, Luca V.</b><span>Mercoledì 2 dicembre, 10:00</span></div></div></div></article>
-<article class="h-sl-s" aria-roledescription="slide" aria-label="3 di 5"><div><span class="h-sl-n">3</span><h3>Dice solo quello che hai scritto tu</h3><p>Indirizzo, prezzi, regole e risposte alle domande frequenti. Per quello che non sa, non inventa: te lo segna da richiamare.</p></div><div class="h-sl-v"><div class="pr"><span>Taglio uomo</span><b>20 €</b></div><div class="pr"><span>Colore</span><b>da 45 €</b></div><div class="b">Per i trattamenti speciali la richiama il titolare.</div></div></article>
-<article class="h-sl-s" aria-roledescription="slide" aria-label="4 di 5"><div><span class="h-sl-n">4</span><h3>Può chiamare lui i tuoi clienti</h3><p>Per ricordare un appuntamento o fare un sondaggio: scegli le istruzioni e le domande, e l&#39;assistente ti riassume le risposte.</p></div><div class="h-sl-v"><div class="b">Buonasera, la chiamo per confermare l&#39;appuntamento di domani alle 17:30. Va ancora bene?</div><div class="b c">Sì, confermo.</div><div class="ev">${ico('check')}<div><b>Confermato</b><span>Riepilogo salvato nel registro</span></div></div></div></article>
-<article class="h-sl-s" aria-roledescription="slide" aria-label="5 di 5"><div><span class="h-sl-n">5</span><h3>Lo provi prima, dal browser</h3><p>Dopo la registrazione parli con il tuo assistente come farebbe un cliente, anche prima di attivare il numero. Paghi solo i minuti usati.</p></div><div class="h-sl-v"><div class="pr"><span>Numero dedicato</span><b>${NUMERO.euro} € al mese</b></div><div class="pr"><span>Crediti</span><b>da ${PACCHETTI[0].euro} €</b></div><a class="btn" href="/registrati" style="justify-self:start">Registrati</a></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="1 di 8"><div><span class="h-sl-k">Chiamate in entrata</span><h3>Risponde a ogni chiamata</h3><p>Anche quando sei occupato o chiuso. Si presenta subito come assistente virtuale e parla in italiano, senza fretta.</p></div><div class="h-sl-v"><div class="b">Studio Rossi, buongiorno! Sono Giulia, l&#39;assistente virtuale. Come posso aiutarla?</div><div class="b c">Vorrei sapere gli orari di domani.</div><div class="b">Domani siamo aperti dalle 9 alle 18.</div></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="2 di 8"><div><span class="h-sl-k">Chiamate in entrata</span><h3>Prende gli appuntamenti nel tuo calendario</h3><p>Controlla i tuoi impegni su Google Calendar, propone solo orari liberi e scrive l&#39;appuntamento: niente doppie prenotazioni.</p></div><div class="h-sl-v"><div class="ev">${ico('calendar')}<div><b>Taglio e piega, Maria B.</b><span>Martedì 1 dicembre, 17:30</span></div></div><div class="ev">${ico('calendar')}<div><b>Controllo annuale, Luca V.</b><span>Mercoledì 2 dicembre, 10:00</span></div></div></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="3 di 8"><div><span class="h-sl-k">Chiamate in entrata</span><h3>Dice solo quello che hai scritto tu</h3><p>Indirizzo, prezzi, regole e risposte alle domande frequenti. Per quello che non sa, non inventa: dice che lo farai richiamare.</p></div><div class="h-sl-v"><div class="pr"><span>Taglio uomo</span><b>20 €</b></div><div class="pr"><span>Colore</span><b>da 45 €</b></div><div class="b">Per i trattamenti speciali la richiama il titolare.</div></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="4 di 8"><div><span class="h-sl-k">Chiamate in entrata</span><h3>Funziona per tanti tipi di attività</h3><p>Studio medico, parrucchiere, ristorante, palestra, agenzia immobiliare, call center per la presa appuntamenti e altri: scegli il tuo tipo e parti da servizi e regole già pronti.</p></div><div class="h-sl-v"><div class="pr"><span>Agenzia immobiliare</span><b>Visite</b></div><div class="pr"><span>Palestra</span><b>Prove gratuite</b></div><div class="pr"><span>Call center</span><b>Appuntamenti</b></div></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="5 di 8"><div><span class="h-sl-k">Chiamate in uscita</span><h3>Chiama lui i tuoi clienti</h3><p>Per confermare o ricordare un appuntamento, richiamare chi ha disdetto o fare un sondaggio. Gli dici tu cosa deve ottenere.</p></div><div class="h-sl-v"><div class="b">Buonasera, la chiamo per confermare l&#39;appuntamento di domani alle 17:30. Va ancora bene?</div><div class="b c">Sì, confermo.</div></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="6 di 8"><div><span class="h-sl-k">Chiamate in uscita</span><h3>Fa le domande che scegli tu</h3><p>Fino a 20 domande, nell&#39;ordine giusto. Poi puoi caricare un elenco di contatti: le chiamate partono una alla volta, tra le 9 e le 20.</p></div><div class="h-sl-v"><div class="pr"><span>Preferisce mattina o pomeriggio?</span><b>Domanda 1</b></div><div class="pr"><span>Ha un recapito email?</span><b>Domanda 2</b></div><div class="pr"><span>Contatti in elenco</span><b>fino a 50</b></div></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="7 di 8"><div><span class="h-sl-k">Chiamate in uscita</span><h3>Ti riporta l&#39;esito di ogni chiamata</h3><p>Al termine trovi nel registro il riepilogo di cosa ha risposto la persona, la durata e il costo.</p></div><div class="h-sl-v"><div class="ev">${ico('check')}<div><b>Confermato</b><span>Riepilogo salvato nel registro</span></div></div><div class="ev">${ico('phone')}<div><b>Da richiamare</b><span>Preferisce giovedì pomeriggio</span></div></div></div></article>
+<article class="h-sl-s" aria-roledescription="slide" aria-label="8 di 8"><div><span class="h-sl-k">Per iniziare</span><h3>Lo provi prima, dal browser</h3><p>Dopo la registrazione parli con il tuo assistente, in entrata e in uscita, anche prima di attivare il numero. Paghi solo i minuti usati.</p></div><div class="h-sl-v"><div class="pr"><span>Numero dedicato</span><b>${NUMERO.euro} € al mese</b></div><div class="pr"><span>Crediti</span><b>da ${PACCHETTI[0].euro} €</b></div><a class="btn" href="/registrati" style="justify-self:start">Registrati</a></div></article>
 </div>
 <div class="h-bar" aria-hidden="true"><i id="sl-bar"></i></div>
-<div class="h-sl-pt" role="tablist" aria-label="Scegli la slide" id="sl-pt">${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="tab" aria-selected="${n === 1}" aria-label="Slide ${n}" data-n="${n - 1}"><i></i></button>`).join('')}</div>
+<div class="h-sl-pt" role="tablist" aria-label="Scegli la slide" id="sl-pt">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<button type="button" role="tab" aria-selected="${n === 1}" aria-label="Slide ${n}" data-n="${n - 1}"><i></i></button>`).join('')}</div>
 </section>
 
 <section class="h-w h-sec rev" id="attivita" style="padding-top:0"><h2 style="max-width:22ch">Per ogni tipo di attività</h2>
@@ -1061,11 +1074,11 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 <p class="h-g" style="margin-top:28px">Se colleghi il tuo Google Calendar, il servizio legge i tuoi impegni solo per proporre orari liberi e crea gli eventi degli appuntamenti. Non vende né condivide questi dati. Dettagli nell&#39;<a href="/privacy">informativa sulla privacy</a>.</p></section>
 </main>
 <footer class="h-foot">${PIEDE}</footer>
-<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
+<button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>${WA_BTN(false)}
 ${tour('tour-home', [
   { t: 'Benvenuto', d: 'Ti mostriamo in pochi passaggi cosa fa Agente di call e come si parte. Puoi usare le frecce della tastiera e chiudere quando vuoi.' },
   { s: '#demo', t: 'Una chiamata di esempio', d: 'Scegli un tipo di attività (scorri le etichette per vederle tutte) e guarda come risponde l\'assistente. Con "Rivedi" la conversazione riparte da capo.' },
-  { s: '#slide', t: 'Le slide', d: 'Cinque schermate scorrono da sole: risponde, prende appuntamenti, dice i tuoi prezzi, chiama i clienti e si prova dal browser. Con le frecce o i puntini scegli tu, con Pausa le fermi.' },
+  { s: '#slide', t: 'Le slide', d: 'Le slide mostrano prima le chiamate in entrata (risponde, prende appuntamenti, dice i tuoi prezzi) e poi quelle in uscita (chiama i clienti, fa le domande, ti riporta l\'esito). Con le frecce o i puntini scegli tu, con Pausa le fermi.' },
   { s: '#attivita', t: 'Per ogni attività', d: 'Studi medici, parrucchieri, ristoranti, palestre, agenzie immobiliari, call center e tanti altri: scegli il tuo tipo e parti con servizi e regole già pronti, poi li adatti.' },
   { s: '#funzioni', t: 'Cosa sa fare', d: 'Prende gli appuntamenti nel tuo Google Calendar, fa le domande che scegli tu, dice i prezzi e può anche insegnare.' },
   { s: '#come', t: 'Si parte in pochi minuti', d: 'Ti registri, descrivi la tua attività, provi l\'assistente dal browser e poi attivi il numero per ricevere le chiamate.' },
@@ -1222,6 +1235,15 @@ callcenter:{etichetta:'Call center',nome:'Call center di esempio',r:[
 ['c','Anna, tre tre tre uno due tre quattro cinque sei sette.'],
 ['a','Fatto, Anna: appuntamento lunedì alle nove e mezza.']],
 ev:['Preventivo - Anna','Lunedì alle 9:30']},
+uscita:{etichetta:'Chiamata in uscita',nome:'Studio di esempio (chiama lui)',r:[
+['a','Buonasera, sono Giulia, l\\'assistente virtuale dello Studio di esempio. La chiamo per confermare l\\'appuntamento di domani alle 17:30. Va ancora bene?'],
+['c','Veramente devo spostarlo.'],
+['a','Nessun problema. Preferisce giovedì pomeriggio o venerdì mattina?'],
+['c','Giovedì pomeriggio.'],
+['a','Giovedì alle 16 è libero. Glielo segno?'],
+['c','Sì, grazie.'],
+['a','Fatto: appuntamento spostato a giovedì alle 16. Buona serata!']],
+ev:['Appuntamento spostato','Giovedì alle 16:00, esito nel registro']},
 formazione:{etichetta:'Formazione',nome:'Scuola di esempio',r:[
 ['a','Scuola di chitarra, buonasera! Sono Giulia, l\\'assistente virtuale. Cosa le piacerebbe imparare?'],
 ['c','I primi accordi.'],
@@ -1232,7 +1254,7 @@ formazione:{etichetta:'Formazione',nome:'Scuola di esempio',r:[
 ['a','Può darsi che una corda sia schiacciata. Alzi un po\\' le dita e riprovi: come suona adesso?']],
 ev:['Lezione a piccoli passi','Con domande e correzioni']}
 };
-var ordine=['parrucchiere','medico','ristorante','officina','palestra','estetico','veterinario','studio','tecnico','immobiliare','callcenter','formazione'];
+var ordine=['parrucchiere','medico','ristorante','officina','palestra','estetico','veterinario','studio','tecnico','immobiliare','callcenter','uscita','formazione'];
 var tabs=document.getElementById('h-tabs'),chat=document.getElementById('h-chat'),ev=document.getElementById('h-ev'),nome=document.getElementById('h-nome'),rip=document.getElementById('h-rip');
 var corrente=ordine[0],gettone=0,ridotto=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 ordine.forEach(function(k){var b=document.createElement('button');b.type='button';b.className='h-tab';b.setAttribute('role','tab');b.textContent=D[k].etichetta;b.dataset.k=k;b.onclick=function(){vai(k)};tabs.appendChild(b)});
