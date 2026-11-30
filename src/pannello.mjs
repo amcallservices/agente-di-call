@@ -194,7 +194,7 @@ const STILE_EXTRA = `
 .schede .scheda[aria-selected=true]{color:var(--ac);border-bottom-color:var(--ac)}
 .schede a.scheda{text-decoration:none}.schede .scheda[aria-current=page]{color:var(--ac);border-bottom-color:var(--ac)}
 .schede .scheda:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
-.pannello[hidden]{display:none!important}.pannello{animation:entra .25s cubic-bezier(.22,1,.36,1) both}
+.pannello[hidden]{display:none!important}.pannello{animation:entra .25s cubic-bezier(.22,1,.36,1) backwards}
 .modo{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:12px 14px;margin:0 0 16px;border-radius:var(--rc);background:var(--acs);color:#1e3a8a}
 .modo b{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--ac);color:#fff;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase}
 .modo span{flex:1 1 260px}.modo a{font-weight:600;white-space:nowrap}
@@ -202,7 +202,7 @@ const STILE_EXTRA = `
 .skip{position:absolute;left:-999px;top:8px;z-index:60;background:#fff;color:var(--ink);padding:10px 14px;border-radius:var(--rc);font-weight:600}.skip:focus{left:8px}
 .card{transition:box-shadow .2s,border-color .2s}
 @media(hover:hover){.card:hover{border-color:#c4cde0;box-shadow:0 8px 24px rgba(15,31,61,.06)}}
-main>*,.colmain>.card,.colmain>form>.card,.app>.card,.duecol>.card,.perc{animation:entra .4s cubic-bezier(.22,1,.36,1) both}
+main>*,.colmain>.card,.colmain>form>.card,.app>.card,.duecol>.card,.perc{animation:entra .4s cubic-bezier(.22,1,.36,1) backwards}
 .top .btn,.titolo .btn{white-space:nowrap}
 .perc{margin:0 0 20px}
 .perc-t{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
