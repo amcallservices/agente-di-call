@@ -130,6 +130,32 @@ async function chiama(r) {
   return j.sid;
 }
 
+// Si guarda lo stato della chiamata ogni 4 secondi finché non finisce, poi si salvano stato e durata
+async function attendiFine(id, sid) {
+  let fine = null;
+  for (let i = 0; i < 120 && !fine; i++) {
+    await new Promise((ok) => setTimeout(ok, 4000));
+    const s = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls/${sid}.json`, { headers: { Authorization: auth() } }).then((x) => x.json()).catch(() => ({}));
+    if (['completed', 'busy', 'no-answer', 'failed', 'canceled'].includes(s.status)) fine = s;
+  }
+  const dopo = await perId(id);
+  const mappa = { 'no-answer': 'senza_risposta', busy: 'senza_risposta', failed: 'fallita', canceled: 'fallita' };
+  const durataS = Number(fine?.duration) || 0;
+  // la durata si salva sempre, anche se l'esito è già stato scritto dall'assistente durante la chiamata
+  if (dopo?.stato === 'in_corso') await aggiorna(id, { stato: mappa[fine?.status] || 'finita', durataS });
+  else if (durataS) await aggiorna(id, { durataS });
+}
+
+// All'avvio del server: le chiamate rimaste "in corso" per un riavvio si chiudono guardando lo stato su Twilio
+export async function recuperaInterrotte() {
+  if (!twilioPronto()) return;
+  for (const r of await elencaUscite(100).catch(() => [])) {
+    if (r.stato !== 'in_corso') continue;
+    if (r.sid) attendiFine(r.id, r.sid).catch(() => {});
+    else await aggiorna(r.id, { stato: 'fallita', esito: { ...(r.esito || {}), riepilogo: 'Interrotta da un riavvio del server.' } }).catch(() => {});
+  }
+}
+
 export async function avviaCoda() {
   if (inCorso) return 'già in corso';
   if (!twilioPronto()) return 'mancano le chiavi Twilio sul server';
@@ -145,6 +171,7 @@ export async function avviaCoda() {
           const o = await perId(r.proprietario);
           if (!o || !puòChiamare(o, 'uscita', r.qualita === 'alta' ? 'alta' : qualitaDa('mini'))) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: 'Numero virtuale o crediti non disponibili: controlla la tua scheda.' } }); continue; }
         }
+        if (Date.now() - Date.parse(r.creataIl || 0) > 15 * 60000) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: 'Richiesta scaduta: era in coda da più di 15 minuti, non l\'ho chiamata.' } }); continue; }
         const h = oraLocale(FUSO);
         if (!r.prova && (h < ORA_DA || h >= ORA_A)) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: `Fuori orario: le chiamate partono tra le ${ORA_DA} e le ${ORA_A}.` } }); continue; }
         if (!r.prova && oggi >= MAX_GIORNO) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: `Limite di ${MAX_GIORNO} chiamate al giorno raggiunto.` } }); continue; }
@@ -152,19 +179,8 @@ export async function avviaCoda() {
         try {
           const sid = await chiama(r);
           console.log(`📤 uscita ${r.id}: ${r.da} → ${r.destinatario} (${sid})`);
-          // si guarda lo stato della chiamata ogni 4 secondi finché non finisce
-          let fine = null;
-          for (let i = 0; i < 120 && !fine; i++) {
-            await new Promise((ok) => setTimeout(ok, 4000));
-            const s = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls/${sid}.json`, { headers: { Authorization: auth() } }).then((x) => x.json()).catch(() => ({}));
-            if (['completed', 'busy', 'no-answer', 'failed', 'canceled'].includes(s.status)) fine = s;
-          }
-          const dopo = await perId(r.id);
-          const mappa = { 'no-answer': 'senza_risposta', busy: 'senza_risposta', failed: 'fallita', canceled: 'fallita' };
-          const durataS = Number(fine?.duration) || 0;
-          // la durata si salva sempre, anche se l'esito è già stato scritto dall'assistente durante la chiamata
-          if (dopo?.stato === 'in_corso') await aggiorna(r.id, { stato: mappa[fine?.status] || 'finita', durataS });
-          else if (durataS) await aggiorna(r.id, { durataS });
+          await aggiorna(r.id, { sid }).catch(() => {});
+          await attendiFine(r.id, sid);
         } catch (e) {
           console.error('uscita fallita', e.message);
           await aggiorna(r.id, { stato: 'fallita', esito: { riepilogo: String(e.message).slice(0, 200) } });

@@ -104,7 +104,7 @@ async function salvaDalForm(a, p, admin) {
 }
 
 const risposta = (res, codice, tipo, testo, extra = {}) => { res.writeHead(codice, { 'Content-Type': tipo, 'Cache-Control': 'no-store', ...extra }); res.end(testo); };
-const inDiretta = (righe) => JSON.stringify({ chiamate: righe.filter((r) => r.stato === 'in_corso' && (r.riga !== 'diretta' || Date.now() - (r.ultimoAgg || 0) < 300000)).map((r) => ({ id: r.id, chi: r.riga === 'diretta' ? `${r.nome || 'Chiamata'}${r.chi ? ` · da ${r.chi}` : ''} (in entrata)` : (r.contatto || r.destinatario || 'Prova'), trascrizione: r.trascrizione || '' })) });
+const inDiretta = (righe) => JSON.stringify({ chiamate: righe.filter((r) => r.stato === 'in_corso' && (r.riga === 'diretta' ? Date.now() - (r.ultimoAgg || 0) < 300000 : Date.now() - (Date.parse(r.chiamataIl || r.creataIl) || 0) < 20 * 60000)).map((r) => ({ id: r.id, chi: r.riga === 'diretta' ? `${r.nome || 'Chiamata'}${r.chi ? ` · da ${r.chi}` : ''} (in entrata)` : (r.contatto || r.destinatario || 'Prova'), trascrizione: r.trascrizione || '' })) });
 const html = (res, testo, extra) => risposta(res, 200, 'text/html; charset=utf-8', testo, extra);
 const vai = (res, dove, extra = {}) => { res.writeHead(303, { Location: dove, 'Cache-Control': 'no-store', ...extra }); res.end(); };
 const numeroUsato = (e) => e.codice === '23505' || /già usato/.test(e.message);
