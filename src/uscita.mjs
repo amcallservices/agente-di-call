@@ -67,7 +67,25 @@ export async function salvaEsito(id, esito) {
   if (!r) return;
   await aggiorna(id, { esito: { ...(r.esito || {}), ...esito }, stato: 'finita' });
 }
-export async function salvaTrascrizione(id, testo) { if (id && testo) await aggiorna(id, { trascrizione: String(testo).slice(0, 20000) }).catch(() => {}); }
+export async function salvaTrascrizione(id, testo) {
+  if (!id || !testo) return;
+  await aggiorna(id, { trascrizione: String(testo).slice(0, 20000) }).catch(() => {});
+  await mandaTrascrizione(id, String(testo).slice(0, 20000)).catch((e) => console.error('trascrizione per email:', e.message));
+}
+// A fine chiamata in uscita manda la trascrizione per email: al proprietario dell'attività, o all'amministratore se la gestisce lui
+async function mandaTrascrizione(id, testo) {
+  const r = await perId(id);
+  if (!r || r.stato === 'prova_browser' || r.trascrizioneInviata) return;
+  const { emailAttiva, inviaEmail, utentePerId } = await import('./account.mjs');
+  if (!emailAttiva()) return;
+  const a = r.proprietario ? (await utentePerId(r.proprietario))?.email : process.env.EMAIL_ADMIN;
+  if (!a) return;
+  const e = r.esito || {};
+  const risp = (e.risposte || []).map((x) => `- ${x.domanda}: ${x.risposta}`).join('\n');
+  const chi = r.contatto || r.destinatario || 'la persona chiamata';
+  await inviaEmail(a, `Trascrizione della chiamata a ${chi}`, `Chiamata in uscita a ${chi}${r.destinatario ? ` (${r.destinatario})` : ''}.\n${e.esito ? `Esito: ${e.esito}\n` : ''}${e.riepilogo ? `Riepilogo: ${e.riepilogo}\n` : ''}${risp ? `\nRisposte:\n${risp}\n` : ''}\nTrascrizione:\n${testo}\n`);
+  await aggiorna(id, { trascrizioneInviata: true }).catch(() => {});
+}
 
 // ── Coda (gira sul server voce) ──
 const aspettaFine = new Map(); // id riga → funzione che sblocca la coda
