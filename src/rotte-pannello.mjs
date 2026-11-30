@@ -173,6 +173,15 @@ export async function gestisciPannello(req, res, url) {
     vai(res, `/admin/registro?tolte=${n}`);
     return true;
   }
+  if (req.method === 'POST' && percorso === '/admin/diretta') {
+    if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+    const p = await corpo(req);
+    // si cancellano solo righe di chiamata già concluse; quelle in corso o in coda restano
+    const righe = p.azione === 'elimina' ? [await perId(taglia(p.id, 30))] : [...(await elencaUscite(300)), ...(await elencaRighe('diretta', 100))];
+    let n = 0;
+    for (const r of righe) if (r && ['uscita', 'diretta'].includes(r.riga) && !['in_corso', 'in_coda'].includes(r.stato)) { await elimina(r.id).catch(() => {}); n++; }
+    vai(res, '/admin/diretta'); return true;
+  }
   if (req.method === 'GET' && percorso === '/admin/diretta') {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
     html(res, paginaDiretta([...(await elencaUscite(100)), ...(await elencaRighe('diretta', 100))]));
@@ -241,18 +250,20 @@ export async function gestisciPannello(req, res, url) {
       await mostra({ messaggio: p.azione === 'scollega_calendario' ? 'Google Calendar scollegato.' : 'Impostazioni salvate.' });
       return true;
     }
-    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 20000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' ? '1' : '', domande: String(p.domande || '').slice(0, 4000), da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
+    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 20000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' ? '1' : '', domande: String(p.domande || '').slice(0, 4000), da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000), giorniApp: ['lunven', 'lunsab', 'tutti'].includes(p.giorniApp) ? p.giorniApp : 'lunven', fasce: taglia(p.fasce, 200), durataApp: String(intero(p.durataApp, 5, 240, 30)) };
     if (p.azione === 'salva_dati' || p.azione === 'reset_dati') {
       try { const cal = await calendarioUscita(true); await aggiorna(cal.id, { bozzaUscita: p.azione === 'salva_dati' ? valori : null }); } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
       await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
       return true;
     }
+    if (valori.appuntamenti && valori.fasce && !leggiFasce(valori.fasce).length && p.azione !== 'browser') { await mostra({ valori, messaggio: 'Errore: scrivi gli orari da proporre così: 09:00-13:00, 15:00-18:00.' }); return true; }
     const comune = { nonce: p.nonce || '', domande: leggiDomande(valori.domande), mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(valori.da) };
     if (!valori.mittente || !valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi a nome di chi chiami e le istruzioni.' }); return true; }
     if (valori.appuntamenti) {
       const cal = await calendarioUscita();
       if (!cal || !collegato(cal)) { await mostra({ valori, messaggio: 'Errore: collega prima Google Calendar per poter fissare appuntamenti.' }); return true; }
       comune.agenda = cal.id;
+      Object.assign(comune, { giorniApp: valori.giorniApp, fasce: valori.fasce, durataApp: valori.durataApp });
     }
     const avvisa = () => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/avvia`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'errore');
     try {
@@ -416,14 +427,15 @@ export async function gestisciPannello(req, res, url) {
       return true;
     }
     const a = a0;
-    const valori = { istruzioni: taglia(p.istruzioni, 20000), domande: String(p.domande || '').slice(0, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'alta' ? 'alta' : 'standard', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' && collegato(a) ? '1' : '', mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
+    const valori = { istruzioni: taglia(p.istruzioni, 20000), domande: String(p.domande || '').slice(0, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'alta' ? 'alta' : 'standard', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' && collegato(a) ? '1' : '', mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000), giorniApp: ['lunven', 'lunsab', 'tutti'].includes(p.giorniApp) ? p.giorniApp : 'lunven', fasce: taglia(p.fasce, 200), durataApp: String(intero(p.durataApp, 5, 240, 30)) };
     if (p.azione === 'salva_dati' || p.azione === 'reset_dati') {
       try { await aggiorna(a.id, { bozzaUscita: p.azione === 'salva_dati' ? valori : null }); } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
       await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
       return true;
     }
+    if (valori.appuntamenti && valori.fasce && !leggiFasce(valori.fasce).length && p.azione !== 'browser') { await mostra({ valori, messaggio: 'Errore: scrivi gli orari da proporre così: 09:00-13:00, 15:00-18:00.' }); return true; }
     const comune = { nonce: p.nonce || '', proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(a.numero) };
-    if (valori.appuntamenti) comune.agenda = a.id;
+    if (valori.appuntamenti) { comune.agenda = a.id; Object.assign(comune, { giorniApp: valori.giorniApp, fasce: valori.fasce, durataApp: valori.durataApp }); }
     if (!valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi le istruzioni per la chiamata.' }); return true; }
     // la prova nel browser non usa il numero: bastano i crediti; per le chiamate vere serve anche il numero
     const blocco = p.azione === 'browser' ? bloccoProva(a, 'uscita', valori.qualita) : bloccoUso(a, 'uscita', valori.qualita);
