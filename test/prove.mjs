@@ -659,3 +659,18 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   globalThis.fetch = orig; delete process.env.BREVO_API_KEY; delete process.env.EMAIL_DA;
   console.log('✅ rinvio con testo aggiornato ok');
 }
+
+// ── Calendario: controllo disponibilità e prenotazione funzionano anche con l'email dopo la chiamata attiva ──
+{
+  const { controllaDisponibilita, prenota } = await import('../src/strumenti.mjs');
+  const { nuovaAzienda } = await import('../src/modelli.mjs');
+  for (const dopo of [null, { email: true, testo: 'Ciao', link: [], firma: '' }]) {
+    const a = { ...nuovaAzienda({ nome: 'X', tipo: 'medico' }), ...(dopo ? { dopo } : {}) };
+    const r = await controllaDisponibilita(a, { servizio: a.servizi[0].nome, data: '2030-01-07' });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const chiamata = { log: () => {}, chiamante: '+393331234567' };
+    await prenota(a, { servizio: a.servizi[0].nome, data: '2030-01-07', ora: '10:00', nome: 'Mario', telefono: '3331234567', email: 'mario chiocciola esempio punto it' }, chiamata).catch(() => {});
+    assert.equal(chiamata.emailCliente, dopo ? 'mario@esempio.it' : undefined);
+  }
+  console.log('✅ calendario con email dopo la chiamata ok');
+}

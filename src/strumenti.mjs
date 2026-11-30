@@ -21,7 +21,6 @@ async function slotDelGiorno(a, servizio, data) {
 }
 
 export async function controllaDisponibilita(a, args) {
-  if (email && a.dopo?.email) { chiamata.emailCliente = email; chiamata.nomeCliente ||= String(args.nome || '').trim().slice(0, 60); } // la stessa email serve per la mail dopo la chiamata
   if (!dataValida(args.data)) return { ok: false, errore: 'data non valida: serve il formato AAAA-MM-GG' };
   const s = trovaServizio(a, args.servizio);
   if (!s) return { ok: false, errore: 'servizio non trovato', servizi: a.servizi.map((x) => x.nome) };
@@ -53,6 +52,7 @@ export async function prenota(a, args, chiamata) {
   const email = emailPulita(args.email);
   if (!email && !args.email_rifiutata && !chiamata.emailChiesta) { chiamata.emailChiesta = true; return { ok: false, errore: 'manca l\'email: chiedila alla persona (falla dettare, di\' tu "chiocciola" e "punto", ripetila per conferma) e richiama prenota. Se non vuole darla, richiama prenota con email_rifiutata=true' }; }
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, errore: 'l\'email non sembra valida: chiedi di dirla di nuovo lettera per lettera, oppure se preferisce non darla, e richiama prenota' };
+  if (email && a.dopo?.email) { chiamata.emailCliente = email; chiamata.nomeCliente ||= String(args.nome || '').trim().slice(0, 60); } // la stessa email serve per la mail dopo la chiamata
   if (!dataValida(args.data)) return { ok: false, errore: 'data non valida: serve il formato AAAA-MM-GG' };
   const s = trovaServizio(a, args.servizio);
   if (!s) return { ok: false, errore: 'servizio non trovato', servizi: a.servizi.map((x) => x.nome) };
