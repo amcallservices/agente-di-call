@@ -924,6 +924,7 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 .h-hero .sub{font-size:1.1rem;max-width:34em;margin-top:16px}
 .h-hero .azioni{margin-top:28px}
 .h-demo{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);overflow:hidden}
+.h-dir{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 12px 0;background:#f6f8fc}.h-dir button{min-height:44px;border-radius:12px;border:1px solid var(--ln);background:var(--sf);color:var(--mu);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px}.h-dir button[aria-selected=true]{background:var(--ink);border-color:var(--ink);color:#fff}@media(hover:hover){.h-dir button[aria-selected=false]:hover{background:#e6ecf6;color:var(--ink)}}
 .h-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;gap:6px;padding:12px;background:#f6f8fc}.h-tab{flex:0 0 auto;white-space:nowrap}
 .h-att{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0;padding:0;list-style:none}.h-att li{padding:10px 16px;border:1px solid var(--ln);border-radius:999px;background:var(--sf);font-weight:600;font-size:.95rem}
 .h-tab{min-height:40px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--mu);font-weight:600;font-size:.92rem}
@@ -1015,6 +1016,7 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 <p class="sub">Un assistente vocale risponde al telefono della tua attività e può anche chiamare i tuoi clienti: prende appuntamenti nel tuo Google Calendar, risponde alle domande, conferma e ricorda gli appuntamenti.</p>
 <div class="azioni"><a class="btn" href="/registrati">Registrati</a><a class="btn sec" href="#demo">Guarda una chiamata</a></div></div>
 <div class="h-demo" id="demo" aria-label="Esempio di conversazione">
+<div class="h-dir" role="tablist" aria-label="Tipo di chiamata"><button type="button" role="tab" id="d-in" aria-selected="true">${ico('phone')}Chiamate in entrata</button><button type="button" role="tab" id="d-out" aria-selected="false">${ico('arrow')}Chiamate in uscita</button></div>
 <div class="h-tabs" id="h-tabs" role="tablist" aria-label="Tipo di attività"></div>
 <div class="h-tag">${ico('mic')}<span>Conversazione di esempio con <b id="h-nome"></b></span></div>
 <div class="h-chat" id="h-chat" aria-live="polite"></div>
@@ -1077,7 +1079,7 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 <button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>${WA_BTN(false)}
 ${tour('tour-home', [
   { t: 'Benvenuto', d: 'Ti mostriamo in pochi passaggi cosa fa Agente di call e come si parte. Puoi usare le frecce della tastiera e chiudere quando vuoi.' },
-  { s: '#demo', t: 'Una chiamata di esempio', d: 'Scegli un tipo di attività (scorri le etichette per vederle tutte) e guarda come risponde l\'assistente. Con "Rivedi" la conversazione riparte da capo.' },
+  { s: '#demo', t: 'Una chiamata di esempio', d: 'Scegli tra chiamate in entrata (risponde lui) e in uscita (chiama lui), poi un esempio e guarda la conversazione. Con "Rivedi" la conversazione riparte da capo.' },
   { s: '#slide', t: 'Le slide', d: 'Le slide mostrano prima le chiamate in entrata (risponde, prende appuntamenti, dice i tuoi prezzi) e poi quelle in uscita (chiama i clienti, fa le domande, ti riporta l\'esito). Con le frecce o i puntini scegli tu, con Pausa le fermi.' },
   { s: '#attivita', t: 'Per ogni attività', d: 'Studi medici, parrucchieri, ristoranti, palestre, agenzie immobiliari, call center e tanti altri: scegli il tuo tipo e parti con servizi e regole già pronti, poi li adatti.' },
   { s: '#funzioni', t: 'Cosa sa fare', d: 'Prende gli appuntamenti nel tuo Google Calendar, fa le domande che scegli tu, dice i prezzi e può anche insegnare.' },
@@ -1235,8 +1237,8 @@ callcenter:{etichetta:'Call center',nome:'Call center di esempio',r:[
 ['c','Anna, tre tre tre uno due tre quattro cinque sei sette.'],
 ['a','Fatto, Anna: appuntamento lunedì alle nove e mezza.']],
 ev:['Preventivo - Anna','Lunedì alle 9:30']},
-uscita:{etichetta:'Chiamata in uscita',nome:'Studio di esempio (chiama lui)',r:[
-['a','Buonasera, sono Giulia, l\\'assistente virtuale dello Studio di esempio. La chiamo per confermare l\\'appuntamento di domani alle 17:30. Va ancora bene?'],
+u_conferma:{etichetta:'Conferma appuntamento',nome:'Salone di esempio (chiama lui)',r:[
+['a','Buonasera, sono Giulia, l\\'assistente virtuale del Salone di esempio. La chiamo per confermare l\\'appuntamento di domani alle 17:30. Va ancora bene?'],
 ['c','Veramente devo spostarlo.'],
 ['a','Nessun problema. Preferisce giovedì pomeriggio o venerdì mattina?'],
 ['c','Giovedì pomeriggio.'],
@@ -1244,6 +1246,43 @@ uscita:{etichetta:'Chiamata in uscita',nome:'Studio di esempio (chiama lui)',r:[
 ['c','Sì, grazie.'],
 ['a','Fatto: appuntamento spostato a giovedì alle 16. Buona serata!']],
 ev:['Appuntamento spostato','Giovedì alle 16:00, esito nel registro']},
+u_promemoria:{etichetta:'Promemoria visita',nome:'Studio di esempio (chiama lui)',r:[
+['a','Buongiorno, sono Giulia, l\\'assistente virtuale dello Studio di esempio. La chiamo per ricordarle la visita di lunedì alle nove e venti.'],
+['c','Grazie, me n\\'ero dimenticato.'],
+['a','Si ricordi di portare la tessera sanitaria. Può confermare la sua presenza?'],
+['c','Sì, confermo.'],
+['a','Perfetto, la aspettiamo lunedì. Buona giornata!']],
+ev:['Presenza confermata','Visita di lunedì, esito nel registro']},
+u_disdetta:{etichetta:'Richiamo chi ha disdetto',nome:'Palestra di esempio (chiama lui)',r:[
+['a','Buonasera, sono Giulia, l\\'assistente virtuale della Palestra di esempio. Ho visto che ha disdetto la lezione di martedì: vuole fissarne un\\'altra questa settimana?'],
+['c','Sì, ma di sera.'],
+['a','Giovedì alle diciannove c\\'è posto. Va bene?'],
+['c','Perfetto.'],
+['a','Fatto: lezione giovedì alle diciannove. A presto!']],
+ev:['Nuova lezione fissata','Giovedì alle 19:00']},
+u_sondaggio:{etichetta:'Sondaggio clienti',nome:'Ristorante di esempio (chiama lui)',r:[
+['a','Buongiorno, sono Giulia, l\\'assistente virtuale del Ristorante di esempio. Posso farle due domande sulla serata di sabato?'],
+['c','Certo.'],
+['a','Da uno a cinque, che voto dà al servizio?'],
+['c','Quattro.'],
+['a','E tornerebbe da noi?'],
+['c','Sì, volentieri.'],
+['a','Grazie mille, buona giornata!']],
+ev:['Sondaggio completato','Voto 4/5, tornerebbe. Esito nel registro']},
+u_richiamo:{etichetta:'Richiamo contatto',nome:'Agenzia di esempio (chiama lui)',r:[
+['a','Buongiorno, sono Giulia, l\\'assistente virtuale dell\\'Agenzia di esempio. Mi aveva chiesto informazioni sull\\'appartamento di via Garibaldi: le va di fissare una visita?'],
+['c','Sì, sabato mattina.'],
+['a','Sabato ho posto alle dieci o alle undici. Quale preferisce?'],
+['c','Alle dieci.'],
+['a','Fatto: visita sabato alle dieci. La aspettiamo!']],
+ev:['Visita fissata','Sabato alle 10:00, via Garibaldi']},
+u_tavolo:{etichetta:'Conferma prenotazione',nome:'Ristorante di esempio (chiama lui)',r:[
+['a','Buonasera, sono Giulia, l\\'assistente virtuale del Ristorante di esempio. La chiamo per confermare il tavolo per quattro di sabato alle venti.'],
+['c','Confermo, ma saremo in cinque.'],
+['a','Nessun problema, modifico per cinque persone. Ci sono allergie da segnalare?'],
+['c','No, nessuna.'],
+['a','Perfetto, tavolo per cinque sabato alle venti. A presto!']],
+ev:['Tavolo per 5 confermato','Sabato alle 20:00, esito nel registro']},
 formazione:{etichetta:'Formazione',nome:'Scuola di esempio',r:[
 ['a','Scuola di chitarra, buonasera! Sono Giulia, l\\'assistente virtuale. Cosa le piacerebbe imparare?'],
 ['c','I primi accordi.'],
@@ -1254,10 +1293,13 @@ formazione:{etichetta:'Formazione',nome:'Scuola di esempio',r:[
 ['a','Può darsi che una corda sia schiacciata. Alzi un po\\' le dita e riprovi: come suona adesso?']],
 ev:['Lezione a piccoli passi','Con domande e correzioni']}
 };
-var ordine=['parrucchiere','medico','ristorante','officina','palestra','estetico','veterinario','studio','tecnico','immobiliare','callcenter','uscita','formazione'];
+var ORD={in:['parrucchiere','medico','ristorante','officina','palestra','estetico','veterinario','studio','tecnico','immobiliare','callcenter','formazione'],out:['u_conferma','u_promemoria','u_disdetta','u_sondaggio','u_richiamo','u_tavolo']};var dir='in',ordine=ORD.in;
 var tabs=document.getElementById('h-tabs'),chat=document.getElementById('h-chat'),ev=document.getElementById('h-ev'),nome=document.getElementById('h-nome'),rip=document.getElementById('h-rip');
 var corrente=ordine[0],gettone=0,ridotto=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-ordine.forEach(function(k){var b=document.createElement('button');b.type='button';b.className='h-tab';b.setAttribute('role','tab');b.textContent=D[k].etichetta;b.dataset.k=k;b.onclick=function(){vai(k)};tabs.appendChild(b)});
+function costruisci(){tabs.innerHTML='';ordine.forEach(function(k){var b=document.createElement('button');b.type='button';b.className='h-tab';b.setAttribute('role','tab');b.textContent=D[k].etichetta;b.dataset.k=k;b.onclick=function(){vai(k)};tabs.appendChild(b)})}
+function direzione(d){dir=d;ordine=ORD[d];document.getElementById('d-in').setAttribute('aria-selected',d==='in'?'true':'false');document.getElementById('d-out').setAttribute('aria-selected',d==='out'?'true':'false');costruisci();vai(ordine[0])}
+document.getElementById('d-in').onclick=function(){direzione('in')};document.getElementById('d-out').onclick=function(){direzione('out')};
+costruisci();
 function bolla(t,x){var d=document.createElement('div');d.className='b '+t;var s=document.createElement('small');s.textContent=t==='a'?'Assistente':'Cliente';d.appendChild(s);d.appendChild(document.createTextNode(x));chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
 function punti(){var d=document.createElement('div');d.className='pun';d.innerHTML='<i></i><i></i><i></i>';chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
 function attendi(ms){return new Promise(function(r){setTimeout(r,ms)})}
