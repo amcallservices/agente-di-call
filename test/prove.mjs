@@ -583,7 +583,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(istruzioni(base).includes('non puoi mandare email')); // senza l'opzione l'assistente non promette email
   const conDopo = { ...base, dopo: d };
   assert.ok(istruzioni(conDopo).includes('salva_email_cliente') && istruzioni(conDopo).includes('non scrivere, non leggere'));
-  assert.ok(istruzioni(conDopo).includes('la prima cosa da chiedere') && istruzioni(conDopo).includes('PRIMA di qualsiasi altra proposta') && istruzioni(conDopo).includes('Solo dopo aver salvato l\'email'));
+  assert.ok(istruzioni(conDopo).includes('prima entra in sintonia') && istruzioni(conDopo).includes('prima di qualsiasi proposta') && istruzioni(conDopo).includes('Solo dopo aver salvato l\'email'));
   assert.ok(strumenti(conDopo).some((t) => t.name === 'salva_email_cliente'));
   assert.ok(campiDopoHtml({ dopoLink: 'A | https://a.it' }).includes('name="dopoLink"'));
   // dettatura a voce: "at" e "punto" solo se sono parole a sé, i nomi restano intatti; la rilettura è fatta dal codice
