@@ -3,7 +3,7 @@ import { CONFIG } from './config.mjs';
 import { PACCHETTI, NUMERO, TARIFFE } from './crediti.mjs';
 
 export const NOME_SITO = 'Agente di call';
-export const DESCRIZIONE = 'Assistente vocale con intelligenza artificiale per studi medici, parrucchieri, ristoranti e officine: risponde al telefono, prende gli appuntamenti su Google Calendar e risponde ai clienti in italiano.';
+export const DESCRIZIONE = 'Assistente vocale con intelligenza artificiale per studi medici, parrucchieri, ristoranti, officine, palestre, agenzie immobiliari, call center e altre attività: risponde al telefono, prende gli appuntamenti su Google Calendar e risponde ai clienti in italiano.';
 export const PAGINE_PUBBLICHE = ['/', '/registrati', '/privacy', '/termini'];
 
 export const baseUrl = (req) => CONFIG.urlPubblico || (req?.headers?.host ? `https://${req.headers.host}` : '');
@@ -13,7 +13,7 @@ const minuti = Math.floor(PACCHETTI[0].crediti / TARIFFE.entrata.standard);
 // Le stesse domande compaiono nella pagina e nei dati strutturati: devono coincidere
 export const FAQ = [
   ['Che cos\'è Agente di call?', 'È un assistente telefonico con intelligenza artificiale per le piccole attività. Risponde alle chiamate dei clienti, dà le informazioni che hai scritto tu (orari, prezzi, indirizzo) e prende gli appuntamenti nel tuo Google Calendar.'],
-  ['Per quali attività va bene?', 'Studi medici, parrucchieri, ristoranti, officine e centri di formazione. Con il tipo "personalizzato" puoi descrivere tu cosa deve dire o insegnare l\'assistente.'],
+  ['Per quali attività va bene?', 'Studi medici, parrucchieri, centri estetici, ristoranti, officine, palestre, veterinari, studi professionali, tecnici a domicilio, agenzie immobiliari, call center per la presa appuntamenti e centri di formazione. Con il tipo "personalizzato" puoi descrivere tu cosa deve dire o insegnare l\'assistente.'],
   ['Il cliente capisce di parlare con un\'intelligenza artificiale?', 'Sì. L\'assistente si presenta subito come assistente virtuale e parla in italiano in modo naturale.'],
   ['Quanto costa?', `Servono un numero di telefono dedicato, ${NUMERO.euro} € al mese, e i crediti, che compri a pacchetti da ${PACCHETTI[0].euro} € (${PACCHETTI[0].crediti} crediti, circa ${minuti} minuti di chiamata in entrata). I crediti si consumano solo quando l'assistente parla.`],
   ['Posso provarlo prima di attivare il numero?', 'Sì. Dopo la registrazione e l\'acquisto dei crediti puoi parlare con il tuo assistente dal browser, come farebbe un cliente, anche prima di avere il numero.'],

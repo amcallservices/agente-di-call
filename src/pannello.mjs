@@ -324,7 +324,7 @@ const PASSI_SCHEDA_ADMIN = [
   { s: '#crediti', tab: 'numero', t: 'Gestione crediti', d: 'Sotto il saldo trovi i comandi per aggiungere o togliere crediti e per rendere illimitata l\'attività. L\'utente non vede questi comandi.' },
   { s: '#numero-sez', tab: 'numero', t: 'Stato del numero', d: 'Se il cliente ha pagato il numero virtuale, qui vedi che è da attivare. Dopo averlo acquistato su Twilio scrivilo nella scheda "Il tuo assistente".' },
   { s: '#numero', tab: 'assistente', t: 'Il numero Twilio', d: 'Scrivi qui il numero con il prefisso (+39…) e salva: al cliente arriva un\'email che il numero è attivo.' },
-  { s: '#attivita', tab: 'assistente', t: 'Le informazioni', d: 'Le informazioni che usa l\'assistente: le scrive di solito il cliente, ma puoi modificarle anche tu.' },
+  { s: '#attivita', tab: 'assistente', t: 'Tipo e informazioni', d: 'Il tipo di attività imposta servizi, orari e regole di partenza; le informazioni sono ciò che usa l\'assistente: le scrive di solito il cliente, ma puoi modificarle anche tu.' },
   { s: '.salva', tab: 'assistente', t: 'Salva', d: 'Ogni modifica diventa attiva solo dopo "Salva modifiche".' },
   { s: '#vai-uscita', tab: 'inizio', t: 'Chiamate in uscita', d: 'Le chiamate in uscita di questa attività si impostano da qui.' },
 ];
@@ -589,7 +589,7 @@ const PASSI_UTENTE = (admin) => [
   { s: '#sez-inizio', tab: 'inizio', t: 'Il tuo percorso', d: 'I passaggi in ordine. Quello evidenziato è il prossimo da fare, e il pulsante in alto ti ci porta.' },
   { s: '#crediti', tab: 'numero', t: 'I crediti', d: 'Ogni minuto di prova o di chiamata consuma crediti. Qui vedi il saldo, i minuti usati e i pacchetti da acquistare con carta.' },
   { s: '#numero-sez', tab: 'numero', t: 'Il numero di telefono', d: `Serve per ricevere le chiamate dei clienti e per chiamare tu. Costa ${NUMERO.euro} € al mese e lo disdici da qui quando vuoi.` },
-  { s: '#attivita', tab: 'assistente', t: 'Le informazioni sulla tua attività', d: 'Indirizzo, prezzi, regole e risposte alle domande frequenti: l\'assistente risponde solo con quello che scrivi qui.' },
+  { s: '#attivita', tab: 'assistente', t: 'Nome, tipo e informazioni', d: 'Scegli il tipo di attività (studio medico, palestra, agenzia immobiliare, call center…): imposta servizi, orari e regole di partenza. Poi scrivi indirizzo, prezzi e risposte alle domande frequenti: l\'assistente risponde solo con quello che scrivi qui.' },
   { s: '#sez-assistente', tab: 'assistente', t: 'Nome e voce', d: 'Scegli come si chiama, la voce e il modello. Il modello economico costa meno al minuto, quello preciso capisce meglio i nomi.' },
   { s: '.salva', tab: 'assistente', t: 'Salva le modifiche', d: 'Dopo ogni cambiamento premi Salva: finché non lo fai, l\'assistente usa le impostazioni precedenti.' },
   { s: '#vai-prova', tab: 'inizio', t: 'Provalo subito', d: 'Con i crediti puoi parlare con il tuo assistente dal browser, come farebbe un cliente, anche prima di avere il numero.' },
@@ -915,7 +915,8 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 .h-hero .sub{font-size:1.1rem;max-width:34em;margin-top:16px}
 .h-hero .azioni{margin-top:28px}
 .h-demo{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);overflow:hidden}
-.h-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px;background:#f6f8fc}
+.h-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;gap:6px;padding:12px;background:#f6f8fc}.h-tab{flex:0 0 auto;white-space:nowrap}
+.h-att{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0;padding:0;list-style:none}.h-att li{padding:10px 16px;border:1px solid var(--ln);border-radius:999px;background:var(--sf);font-weight:600;font-size:.95rem}
 .h-tab{min-height:40px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--mu);font-weight:600;font-size:.92rem}
 @media(hover:hover){.h-tab:hover{background:#e6ecf6;color:var(--ink);border-color:transparent}}
 .h-tab[aria-selected=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
@@ -1025,6 +1026,10 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 <div class="h-sl-pt" role="tablist" aria-label="Scegli la slide" id="sl-pt">${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="tab" aria-selected="${n === 1}" aria-label="Slide ${n}" data-n="${n - 1}"><i></i></button>`).join('')}</div>
 </section>
 
+<section class="h-w h-sec rev" id="attivita" style="padding-top:0"><h2 style="max-width:22ch">Per ogni tipo di attività</h2>
+<p class="sub" style="max-width:56ch">Scegli il tipo e parti già con servizi, orari e regole adatti: poi cambi tutto come vuoi. Con "Personalizzato" scrivi tu cosa deve dire o insegnare.</p>
+<ul class="h-att">${Object.values(TIPI).map((t) => `<li>${esc(t.etichetta.replace(/ \(.*\)$/, ''))}</li>`).join('')}</ul></section>
+
 <section class="h-w h-sec rev" id="funzioni"><div class="h-split">
 <div><h2>Tutto quello che serve a un&#39;attività</h2><p>Lo configuri da solo da un link riservato: orari, servizi, prezzi e domande da fare. Nessun programma da installare.</p></div>
 <div class="h-list">
@@ -1059,8 +1064,9 @@ export const paginaHome = () => pagina('Agente di call: l\'assistente telefonico
 <button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
 ${tour('tour-home', [
   { t: 'Benvenuto', d: 'Ti mostriamo in pochi passaggi cosa fa Agente di call e come si parte. Puoi usare le frecce della tastiera e chiudere quando vuoi.' },
-  { s: '#demo', t: 'Una chiamata di esempio', d: 'Scegli un tipo di attività e guarda come risponde l\'assistente. Con "Rivedi" la conversazione riparte da capo.' },
+  { s: '#demo', t: 'Una chiamata di esempio', d: 'Scegli un tipo di attività (scorri le etichette per vederle tutte) e guarda come risponde l\'assistente. Con "Rivedi" la conversazione riparte da capo.' },
   { s: '#slide', t: 'Le slide', d: 'Cinque schermate scorrono da sole: risponde, prende appuntamenti, dice i tuoi prezzi, chiama i clienti e si prova dal browser. Con le frecce o i puntini scegli tu, con Pausa le fermi.' },
+  { s: '#attivita', t: 'Per ogni attività', d: 'Studi medici, parrucchieri, ristoranti, palestre, agenzie immobiliari, call center e tanti altri: scegli il tuo tipo e parti con servizi e regole già pronti, poi li adatti.' },
   { s: '#funzioni', t: 'Cosa sa fare', d: 'Prende gli appuntamenti nel tuo Google Calendar, fa le domande che scegli tu, dice i prezzi e può anche insegnare.' },
   { s: '#come', t: 'Si parte in pochi minuti', d: 'Ti registri, descrivi la tua attività, provi l\'assistente dal browser e poi attivi il numero per ricevere le chiamate.' },
   { s: '#prezzi', t: 'Quanto costa', d: `Il numero di telefono dedicato costa ${NUMERO.euro} € al mese, disdicibile quando vuoi. Le chiamate si pagano a minuti con pacchetti di crediti, da ${PACCHETTI[0].euro} €.` },
@@ -1139,6 +1145,83 @@ officina:{etichetta:'Officina',nome:'Officina di esempio',r:[
 ['c','Giorgio.'],
 ['a','Fatto, Giorgio: tagliando della Panda giovedì alle otto e mezza.']],
 ev:['Tagliando - Panda 2018','Giovedì alle 8:30']},
+palestra:{etichetta:'Palestra',nome:'Palestra di esempio',r:[
+['a','Palestra di esempio, buongiorno! Sono Giulia, l\\'assistente virtuale. Come posso aiutarla?'],
+['c','Vorrei provare un corso.'],
+['a','Volentieri, la prova è gratuita. Ha già esperienza di allenamento?'],
+['c','Poca, ho smesso da un anno.'],
+['a','Va benissimo. Posso proporle martedì alle diciotto o giovedì alle diciannove.'],
+['c','Martedì alle diciotto.'],
+['a','Perfetto. A che nome?'],
+['c','Chiara.'],
+['a','Fatto, Chiara: prova gratuita martedì alle diciotto.']],
+ev:['Prova gratuita - Chiara','Martedì alle 18:00']},
+estetico:{etichetta:'Centro estetico',nome:'Centro estetico di esempio',r:[
+['a','Centro estetico di esempio, buongiorno! Sono Giulia, l\\'assistente virtuale. Come posso aiutarla?'],
+['c','Vorrei un massaggio e una manicure.'],
+['a','Certo. Per il massaggio ci sono allergie a oli o prodotti?'],
+['c','No, nessuna.'],
+['a','Bene. Venerdì alle quindici ho posto per entrambi. Va bene?'],
+['c','Sì.'],
+['a','A che nome la segno?'],
+['c','Elena.'],
+['a','Fatto, Elena: massaggio e manicure venerdì alle quindici.']],
+ev:['Massaggio e manicure - Elena','Venerdì alle 15:00']},
+veterinario:{etichetta:'Veterinario',nome:'Studio veterinario di esempio',r:[
+['a','Studio veterinario di esempio, buongiorno! Sono Giulia, l\\'assistente virtuale. Come posso aiutarla?'],
+['c','Devo fare il vaccino al mio cane.'],
+['a','Certo. Come si chiama e di che razza è?'],
+['c','Si chiama Birba, è un beagle.'],
+['a','Ho posto mercoledì alle diciassette. Le va bene?'],
+['c','Sì, perfetto.'],
+['a','A che nome la segno?'],
+['c','Paolo.'],
+['a','Fatto, Paolo: vaccino di Birba mercoledì alle diciassette.']],
+ev:['Vaccino - Birba (beagle)','Mercoledì alle 17:00']},
+studio:{etichetta:'Studio professionale',nome:'Studio di esempio',r:[
+['a','Studio di esempio, buongiorno! Sono Giulia, l\\'assistente virtuale. Come posso aiutarla?'],
+['c','Vorrei una consulenza per aprire una partita IVA.'],
+['a','Certo. È già nostro cliente?'],
+['c','No, è la prima volta.'],
+['a','Allora le propongo una prima consulenza: giovedì alle dieci o venerdì alle sedici.'],
+['c','Giovedì alle dieci.'],
+['a','A che nome e numero la segno?'],
+['c','Sara Bianchi, tre tre tre uno due tre quattro cinque sei sette.'],
+['a','Fatto, Sara: prima consulenza giovedì alle dieci.']],
+ev:['Prima consulenza - Sara Bianchi','Giovedì alle 10:00']},
+tecnico:{etichetta:'Tecnico a domicilio',nome:'Idraulico di esempio',r:[
+['a','Idraulico di esempio, buongiorno! Sono Giulia, l\\'assistente virtuale. Come posso aiutarla?'],
+['c','Mi perde il rubinetto della cucina.'],
+['a','Capito. Mi dice l\\'indirizzo dell\\'intervento?'],
+['c','Via Roma 10.'],
+['a','Posso mandare un tecnico domani mattina alle nove. Va bene?'],
+['c','Sì.'],
+['a','A che nome e numero la segno?'],
+['c','Franco, tre tre tre uno due tre quattro cinque sei sette.'],
+['a','Fatto, Franco: domani alle nove in via Roma 10.']],
+ev:['Rubinetto cucina - via Roma 10','Domani alle 9:00']},
+immobiliare:{etichetta:'Immobiliare',nome:'Agenzia di esempio',r:[
+['a','Agenzia di esempio, buongiorno! Sono Giulia, l\\'assistente virtuale. Come posso aiutarla?'],
+['c','Chiamo per l\\'appartamento in via Garibaldi.'],
+['a','Volentieri. Vuole fissare una visita?'],
+['c','Sì, sabato mattina.'],
+['a','Sabato ho posto alle dieci o alle undici. Quale preferisce?'],
+['c','Alle dieci.'],
+['a','A che nome e numero la segno?'],
+['c','Davide, tre tre tre uno due tre quattro cinque sei sette.'],
+['a','Fatto, Davide: visita in via Garibaldi sabato alle dieci.']],
+ev:['Visita via Garibaldi - Davide','Sabato alle 10:00']},
+callcenter:{etichetta:'Call center',nome:'Call center di esempio',r:[
+['a','Servizio clienti di esempio, buongiorno! Sono Giulia, l\\'assistente virtuale. Come posso aiutarla?'],
+['c','Vorrei parlare con un consulente.'],
+['a','Certo, le fisso un appuntamento. Qual è il motivo della richiesta?'],
+['c','Un preventivo.'],
+['a','Ho posto lunedì alle nove e mezza o martedì alle quindici. Quale preferisce?'],
+['c','Lunedì.'],
+['a','Mi dice nome e numero per le conferme?'],
+['c','Anna, tre tre tre uno due tre quattro cinque sei sette.'],
+['a','Fatto, Anna: appuntamento lunedì alle nove e mezza.']],
+ev:['Preventivo - Anna','Lunedì alle 9:30']},
 formazione:{etichetta:'Formazione',nome:'Scuola di esempio',r:[
 ['a','Scuola di chitarra, buonasera! Sono Giulia, l\\'assistente virtuale. Cosa le piacerebbe imparare?'],
 ['c','I primi accordi.'],
@@ -1149,7 +1232,7 @@ formazione:{etichetta:'Formazione',nome:'Scuola di esempio',r:[
 ['a','Può darsi che una corda sia schiacciata. Alzi un po\\' le dita e riprovi: come suona adesso?']],
 ev:['Lezione a piccoli passi','Con domande e correzioni']}
 };
-var ordine=['parrucchiere','medico','ristorante','officina','formazione'];
+var ordine=['parrucchiere','medico','ristorante','officina','palestra','estetico','veterinario','studio','tecnico','immobiliare','callcenter','formazione'];
 var tabs=document.getElementById('h-tabs'),chat=document.getElementById('h-chat'),ev=document.getElementById('h-ev'),nome=document.getElementById('h-nome'),rip=document.getElementById('h-rip');
 var corrente=ordine[0],gettone=0,ridotto=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 ordine.forEach(function(k){var b=document.createElement('button');b.type='button';b.className='h-tab';b.setAttribute('role','tab');b.textContent=D[k].etichetta;b.dataset.k=k;b.onclick=function(){vai(k)};tabs.appendChild(b)});

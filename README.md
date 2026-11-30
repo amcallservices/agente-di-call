@@ -1,6 +1,6 @@
 # Agente di call
 
-Receptionist AI telefonico generico (OpenAI Realtime + Twilio) configurabile da pannello per studi medici, parrucchieri, ristoranti, officine. Gli appuntamenti vanno sul Google Calendar del cliente.
+Receptionist AI telefonico generico (OpenAI Realtime + Twilio) configurabile da pannello per studi medici, parrucchieri, ristoranti, officine, palestre, agenzie immobiliari, call center e altre attività. Gli appuntamenti vanno sul Google Calendar del cliente.
 
 - `/admin`: l'amministratore crea le attività (nome, tipo, numero Twilio) e dà a ogni cliente il suo link.
 - `/a/<token>`: il cliente imposta servizi, orari, voce, saluto e collega Google Calendar.
