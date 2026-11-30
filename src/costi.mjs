@@ -60,7 +60,7 @@ function datiStorico(r) {
   const direzione = r.destinatario ? 'uscita' : 'prova'; // senza numero era una prova nel browser
   const operazioni = r.esito?.esito ? [{ nome: 'salva_esito', ok: true, quando: t, dettaglio: r.esito.esito }] : [];
   const openai = costoOpenAI(modello, conto), twilio = costoTwilio(direzione, r.destinatario, durataS);
-  return { quando: t, azienda: `${r.nome || 'Chiamate'} (chiamate in uscita)`, direzione, numero: r.destinatario || '', modello, durataS, operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio };
+  return { quando: t, azienda: `${r.mittente || r.nome || 'Chiamate'} (chiamate in uscita)`, aziendaId: r.proprietario || '', direzione, numero: r.destinatario || '', modello, durataS, operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio };
 }
 export async function importaStorico() {
   const { elencaUscite, elencaRighe, aggiorna } = await import('./db.mjs');
@@ -68,9 +68,9 @@ export async function importaStorico() {
   const perOrigine = new Map(reg.filter((r) => r.origine).map((r) => [r.origine, r]));
   let n = 0;
   for (const r of uscite) {
-    if (r.fuoriRegistro || r.proprietario || !['finita', 'senza_risposta', 'fallita', 'prova_browser'].includes(r.stato)) continue;
+    if (r.fuoriRegistro || !['finita', 'senza_risposta', 'fallita', 'prova_browser'].includes(r.stato)) continue;
     const t = r.chiamataIl || r.creataIl;
-    if (!t || Date.now() - new Date(t) < 10 * 60000) continue; // chiamata appena finita: la salva già il server
+    if (!t || Date.now() - new Date(t) < 2 * 60000) continue; // chiamata appena finita: la salva già il server
     const esistente = perOrigine.get(r.id);
     try {
       if (esistente) { // riga stimata importata prima con durata 0: si rifà con i dati migliori
