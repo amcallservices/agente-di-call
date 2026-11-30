@@ -22,10 +22,17 @@ export function controllaHash(password, salvato) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-// ── Posta: Resend (RESEND_API_KEY + EMAIL_DA) oppure SMTP (SMTP_URL, per esempio Gmail con password per app) ──
-export const emailAttiva = () => Boolean((process.env.RESEND_API_KEY && process.env.EMAIL_DA) || (process.env.SMTP_URL && process.env.EMAIL_DA));
+// ── Posta: Brevo (BREVO_API_KEY + EMAIL_DA, via HTTPS), Resend (RESEND_API_KEY + EMAIL_DA) oppure SMTP (SMTP_URL).
+// Su Railway le porte SMTP sono spesso bloccate: con una chiave API la posta passa da HTTPS e funziona sempre.
+export const emailAttiva = () => Boolean(process.env.EMAIL_DA && (process.env.BREVO_API_KEY || process.env.RESEND_API_KEY || process.env.SMTP_URL));
+const daParti = (da) => { const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(da); return m ? { name: m[1].trim() || undefined, email: m[2].trim() } : { email: String(da).trim() }; };
 export async function inviaEmail(a, oggetto, testo, { html = '', replyTo = '' } = {}) {
   const da = process.env.EMAIL_DA;
+  if (process.env.BREVO_API_KEY && da) {
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ sender: daParti(da), to: [{ email: a }], subject: oggetto, textContent: testo, ...(html ? { htmlContent: html } : {}), ...(replyTo ? { replyTo: { email: replyTo } } : {}) }) });
+    if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error(`invio email non riuscito (${r.status}${t ? `: ${t.replace(/\s+/g, ' ').slice(0, 100)}` : ''})`); }
+    return;
+  }
   if (process.env.RESEND_API_KEY && da) {
     const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: da, to: [a], subject: oggetto, text: testo, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}) }), signal: AbortSignal.timeout(10000) });
     if (!r.ok) throw new Error(`invio email non riuscito (${r.status})`);
@@ -33,7 +40,7 @@ export async function inviaEmail(a, oggetto, testo, { html = '', replyTo = '' } 
   }
   if (process.env.SMTP_URL && da) {
     const { default: nodemailer } = await import('nodemailer');
-    await nodemailer.createTransport(process.env.SMTP_URL).sendMail({ from: da, to: a, subject: oggetto, text: testo, ...(html ? { html } : {}), ...(replyTo ? { replyTo } : {}) });
+    await nodemailer.createTransport(process.env.SMTP_URL, { connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 }).sendMail({ from: da, to: a, subject: oggetto, text: testo, ...(html ? { html } : {}), ...(replyTo ? { replyTo } : {}) });
     return;
   }
   throw new Error('email non configurata');

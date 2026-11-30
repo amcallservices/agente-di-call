@@ -620,3 +620,22 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(!paginaDiretta([{ ...rr, stato: 'in_corso' }]).includes('invia_email'));
   console.log('✅ pulsante invio email ok');
 }
+
+// ── Posta via Brevo (HTTPS) ──
+{
+  const { inviaEmail, emailAttiva } = await import('../src/account.mjs');
+  delete process.env.RESEND_API_KEY; delete process.env.SMTP_URL; delete process.env.EMAIL_DA; delete process.env.BREVO_API_KEY;
+  assert.equal(emailAttiva(), false);
+  process.env.BREVO_API_KEY = 'k'; process.env.EMAIL_DA = 'Agente di Call <amcall.services@gmail.com>';
+  assert.equal(emailAttiva(), true);
+  const orig = globalThis.fetch; let ch;
+  globalThis.fetch = async (u, o) => { ch = { u, o, b: JSON.parse(o.body) }; return { ok: true, status: 201 }; };
+  await inviaEmail('mario@esempio.it', 'Oggetto', 'Testo', { html: '<p>Ciao</p>', replyTo: 'tit@esempio.it' });
+  assert.equal(ch.u, 'https://api.brevo.com/v3/smtp/email'); assert.equal(ch.o.headers['api-key'], 'k');
+  assert.deepEqual(ch.b.sender, { name: 'Agente di Call', email: 'amcall.services@gmail.com' }); assert.deepEqual(ch.b.to, [{ email: 'mario@esempio.it' }]);
+  assert.equal(ch.b.htmlContent, '<p>Ciao</p>'); assert.deepEqual(ch.b.replyTo, { email: 'tit@esempio.it' });
+  globalThis.fetch = async () => ({ ok: false, status: 400, text: async () => '{"message":"sender not valid"}' });
+  await assert.rejects(inviaEmail('a@b.it', 'o', 't'), /400.*sender not valid/);
+  globalThis.fetch = orig; delete process.env.BREVO_API_KEY; delete process.env.EMAIL_DA;
+  console.log('✅ posta Brevo ok');
+}
