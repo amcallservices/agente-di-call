@@ -202,7 +202,8 @@ export async function gestisciPannello(req, res, url) {
       let twilio = true;
       try { const j = await (await fetch(`${CONFIG.urlVoce}/salute`, { signal: AbortSignal.timeout(4000) })).json(); twilio = j.twilio !== false; } catch {}
       const q = url.searchParams;
-      html(res, paginaUscita((await elencaUscite()).filter((r) => !r.proprietario), { twilio, calendario: await calendarioUscita(), messaggio: q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Errore: collegamento di Google non riuscito, riprova.' : '', ...extra }));
+      const cal0 = await calendarioUscita();
+      html(res, paginaUscita((await elencaUscite()).filter((r) => !r.proprietario), { twilio, calendario: cal0, valori: cal0?.bozzaUscita || {}, messaggio: q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Errore: collegamento di Google non riuscito, riprova.' : '', ...extra }));
     };
     if (req.method === 'GET' && url.searchParams.get('live')) { risposta(res, 200, 'application/json; charset=utf-8', inDiretta([...(await elencaUscite(300)), ...(await elencaRighe('diretta', 50))]), { 'Cache-Control': 'no-store' }); return true; }
     if (req.method !== 'POST') { await mostra(); return true; }
@@ -233,6 +234,11 @@ export async function gestisciPannello(req, res, url) {
       return true;
     }
     const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 20000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' ? '1' : '', domande: String(p.domande || '').slice(0, 4000), da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
+    if (p.azione === 'salva_dati' || p.azione === 'reset_dati') {
+      try { const cal = await calendarioUscita(true); await aggiorna(cal.id, { bozzaUscita: p.azione === 'salva_dati' ? valori : null }); } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
+      await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
+      return true;
+    }
     const comune = { domande: leggiDomande(valori.domande), mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(valori.da) };
     if (!valori.mittente || !valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi a nome di chi chiami e le istruzioni.' }); return true; }
     if (valori.appuntamenti) {
@@ -382,7 +388,7 @@ export async function gestisciPannello(req, res, url) {
     const a0 = await perToken(mu[1]);
     if (!a0 || a0.riga) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
     if (a0.proprietario && !èAdmin(req) && (await utenteDa(req))?.id !== a0.proprietario) { vai(res, '/accedi'); return true; }
-    const mostra = async (extra = {}) => { const a = await perToken(mu[1]); html(res, paginaUscitaUtente(a, (await elencaUscite(300)).filter((r) => r.proprietario === a.id), extra)); };
+    const mostra = async (extra = {}) => { const a = await perToken(mu[1]); html(res, paginaUscitaUtente(a, (await elencaUscite(300)).filter((r) => r.proprietario === a.id), { valori: a.bozzaUscita || {}, ...extra })); };
     if (req.method === 'GET' && url.searchParams.get('live')) { risposta(res, 200, 'application/json; charset=utf-8', inDiretta([...(await elencaUscite(300)), ...(await elencaRighe('diretta', 50))].filter((r) => r.proprietario === a0.id)), { 'Cache-Control': 'no-store' }); return true; }
     if (req.method !== 'POST') { await mostra(); return true; }
     const p = await corpo(req);
@@ -396,6 +402,11 @@ export async function gestisciPannello(req, res, url) {
     }
     const a = a0;
     const valori = { istruzioni: taglia(p.istruzioni, 20000), domande: String(p.domande || '').slice(0, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'alta' ? 'alta' : 'standard', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' && collegato(a) ? '1' : '', mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000) };
+    if (p.azione === 'salva_dati' || p.azione === 'reset_dati') {
+      try { await aggiorna(a.id, { bozzaUscita: p.azione === 'salva_dati' ? valori : null }); } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
+      await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
+      return true;
+    }
     const comune = { proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(a.numero) };
     if (valori.appuntamenti) comune.agenda = a.id;
     if (!valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi le istruzioni per la chiamata.' }); return true; }
