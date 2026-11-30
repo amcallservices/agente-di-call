@@ -52,6 +52,71 @@ export const TIPI = {
 - Raccogli nome, cognome, numero di telefono e, per chi cerca, zona, budget e se è affitto o acquisto, e scrivili nelle note.
 - Non prometti prezzi, trattative, disponibilità di un immobile o valutazioni: di' che ne parlerà l'agente durante l'appuntamento.`,
   },
+  palestra: {
+    etichetta: 'Palestra / centro fitness / personal trainer',
+    suggerimenti: ['Ha già esperienza di allenamento?', 'Qual è il suo obiettivo?', 'Preferisce la mattina o la sera?', 'Ha qualche limitazione fisica da segnalare?'],
+    esempioPrezzo: '10',
+    parola: 'prenotazione',
+    capacita: 10,
+    passo: 30,
+    servizi: [{ nome: 'Prova gratuita', durata: 60 }, { nome: 'Lezione con personal trainer', durata: 60 }, { nome: 'Consulenza iscrizione', durata: 30 }],
+    orari: orari([['07:00', '21:00']], [['09:00', '13:00']]),
+    regole: `- Se la persona non è ancora iscritta proponi la prova gratuita o la consulenza di iscrizione, se sono tra i servizi.
+- Non dai consigli di allenamento, di dieta o di salute: se te li chiedono di' che ne parlerà l'istruttore.
+- Se segnala una limitazione fisica o un problema di salute scrivilo nelle note, senza chiedere dettagli.`,
+  },
+  estetico: {
+    etichetta: 'Centro estetico / spa / massaggi',
+    suggerimenti: ['È la prima volta che viene da noi?', 'Ha allergie a prodotti o oli?', 'Preferisce un\'operatrice in particolare?', 'È un regalo?'],
+    esempioPrezzo: '50',
+    parola: 'appuntamento',
+    capacita: 2,
+    passo: 15,
+    servizi: [{ nome: 'Pulizia del viso', durata: 60 }, { nome: 'Massaggio rilassante', durata: 50 }, { nome: 'Manicure', durata: 45 }, { nome: 'Epilazione', durata: 45 }],
+    orari: orari([['09:30', '13:00'], ['14:30', '19:30']], [['09:30', '17:00']]),
+    regole: `- Se il cliente elenca più trattamenti, scegli il servizio che li comprende meglio o prenota il più lungo e scrivi il resto nelle note.
+- Chiedi di eventuali allergie solo per massaggi e trattamenti sul corpo e scrivile nelle note.
+- Non dai consigli medici o dermatologici: di' che ne parlerà l'estetista durante il trattamento.`,
+  },
+  veterinario: {
+    etichetta: 'Studio veterinario',
+    suggerimenti: ['Che animale è e di che razza?', 'Come si chiama e quanti anni ha?', 'È già stato da noi?', 'Qual è il motivo della visita?'],
+    esempioPrezzo: '50',
+    parola: 'visita',
+    capacita: 1,
+    passo: 15,
+    servizi: [{ nome: 'Visita', durata: 30 }, { nome: 'Vaccino', durata: 20 }, { nome: 'Controllo', durata: 20 }],
+    orari: orari([['09:00', '12:30'], ['15:00', '19:00']], [['09:00', '12:00']]),
+    regole: `- Chiedi sempre che animale è, il nome e il motivo della visita in poche parole, e scrivili nelle note.
+- Non dai mai diagnosi né consigli su farmaci o cure: di' che ne parlerà il veterinario.
+- Se descrive un'emergenza (avvelenamento, incidente, difficoltà a respirare, convulsioni, forte sanguinamento, animale che non reagisce), interrompi il resto e digli di andare subito allo studio o al pronto soccorso veterinario più vicino. Non fissare appuntamenti in quel caso.`,
+  },
+  studio: {
+    etichetta: 'Studio professionale (commercialista, avvocato, notaio, consulente)',
+    suggerimenti: ['È già nostro cliente?', 'Di cosa ha bisogno, in poche parole?', 'Preferisce incontrarci in studio o in videochiamata?', 'Ha una scadenza urgente?'],
+    esempioPrezzo: '100',
+    parola: 'appuntamento',
+    capacita: 1,
+    passo: 30,
+    servizi: [{ nome: 'Prima consulenza', durata: 45 }, { nome: 'Appuntamento per clienti', durata: 30 }],
+    orari: orari([['09:00', '13:00'], ['15:00', '18:30']]),
+    regole: `- Del motivo basta una frase breve: non chiedere dettagli riservati e non dare consigli legali, fiscali o professionali. Di' che ne parlerà il professionista nell'incontro.
+- Distingui chi è già cliente da chi chiama per la prima volta e scegli il servizio di conseguenza.
+- Se la persona segnala una scadenza imminente, scrivilo chiaramente nelle note.`,
+  },
+  tecnico: {
+    etichetta: 'Tecnico a domicilio (idraulico, elettricista, caldaista)',
+    suggerimenti: ['Qual è l\'indirizzo dell\'intervento?', 'Cosa non funziona, in poche parole?', 'È urgente?', 'Come si chiama e qual è il suo numero?'],
+    esempioPrezzo: 'da 60',
+    parola: 'intervento',
+    capacita: 2,
+    passo: 60,
+    servizi: [{ nome: 'Sopralluogo e preventivo', durata: 60 }, { nome: 'Intervento di riparazione', durata: 120 }, { nome: 'Manutenzione', durata: 60 }],
+    orari: orari([['08:00', '12:00'], ['14:00', '18:00']], [['08:00', '12:00']]),
+    regole: `- Chiedi sempre indirizzo completo, cosa non funziona e un numero per essere richiamati, e scrivili nelle note.
+- Se descrive un pericolo (odore di gas, scintille, allagamento in corso, fumo), interrompi il resto: digli di chiudere gas, acqua o corrente se può farlo in sicurezza, di allontanarsi e di chiamare subito il 112 o i vigili del fuoco. Non fissare appuntamenti in quel caso.
+- Non dai prezzi se non sono scritti nei servizi, e non dai istruzioni per ripararsi da soli: di' che ne parlerà il tecnico.`,
+  },
   medico: {
     etichetta: 'Studio medico / dentistico',
     suggerimenti: ['È la prima volta che viene nel nostro studio?', 'Preferisce la mattina o il pomeriggio?', 'Ha un recapito email per le comunicazioni?'],
