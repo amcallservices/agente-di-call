@@ -11,7 +11,7 @@ import { modelloDi } from './volume.mjs';
 import { elenca, perNumero, perToken, conSupabase } from './db.mjs';
 import { paginaProvaBrowser } from './prova-browser.mjs';
 import { gestisciPannello } from './rotte-pannello.mjs';
-import { aziendaDaRiga, avviaCoda, fineChiamata, twilioPronto, recuperaInterrotte, riagganciaChiamata } from './uscita.mjs';
+import { aziendaDaRiga, avviaCoda, fineChiamata, twilioPronto, recuperaInterrotte, riprendiCoda, riagganciaChiamata } from './uscita.mjs';
 import { perId, aggiorna } from './db.mjs';
 
 if (CONFIG.urlPubblico && !process.env.SEGRETO) console.warn('⚠️ Manca SEGRETO: il webhook ha un indirizzo facile da indovinare.');
@@ -165,4 +165,4 @@ server.on('upgrade', (req, socket, head) => {
 });
 setInterval(() => { for (const [g, v] of gettoni) if (v.scade < Date.now()) gettoni.delete(g); }, 60000).unref();
 
-server.listen(CONFIG.porta, () => { console.log(`Receptionist in ascolto sulla porta ${CONFIG.porta}`); recuperaInterrotte().catch(() => {}); setInterval(() => recuperaInterrotte().catch(() => {}), 15000); });
+server.listen(CONFIG.porta, () => { console.log(`Receptionist in ascolto sulla porta ${CONFIG.porta}`); recuperaInterrotte().catch(() => {}); riprendiCoda().catch(() => {}); setInterval(() => { recuperaInterrotte().catch(() => {}); riprendiCoda().catch(() => {}); }, 15000); });

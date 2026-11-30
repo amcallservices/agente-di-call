@@ -257,3 +257,10 @@ export async function riagganciaChiamata(id) {
   if (r.riga === 'uscita') await aggiorna(id, { esito: { ...(r.esito || {}), riepilogo: r.esito?.riepilogo || 'Chiamata terminata dal pannello.' } }).catch(() => {});
   return 'ok';
 }
+
+// Se il server si riavvia mentre ci sono chiamate in coda, il ciclo che le fa partire si perde: qui lo si riprende.
+// Le richieste più vecchie di 15 minuti vengono comunque annullate da avviaCoda, non partono mai in ritardo.
+export async function riprendiCoda() {
+  if (!twilioPronto()) return;
+  if ((await elencaUscite(100)).some((r) => r.stato === 'in_coda')) await avviaCoda();
+}
