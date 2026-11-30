@@ -56,8 +56,22 @@ export async function aziendaDaRiga(riga) {
   return a;
 }
 
+// Ogni modulo porta un codice usa-e-getta: se la pagina viene ricaricata o il pulsante premuto due volte, la richiesta non si ripete
+const usati = new Map();
+export function giàInviata(codice) {
+  if (!codice) return false;
+  const ora = Date.now();
+  for (const [k, t] of usati) if (ora - t > 6 * 3600000) usati.delete(k);
+  if (usati.has(codice)) return true;
+  usati.set(codice, ora);
+  return false;
+}
+
 export async function metti(richieste, comune) {
   const fatte = [];
+  // un numero già in coda o in chiamata non si mette in coda una seconda volta
+  const attive = new Set((await elencaUscite(300)).filter((x) => ['in_coda', 'in_corso'].includes(x.stato) && (x.proprietario || '') === (comune.proprietario || '')).map((x) => x.destinatario));
+  richieste = richieste.filter((c) => !attive.has(c.numero));
   for (const c of richieste) fatte.push(await creaUscita({ ...comune, contatto: c.nome, destinatario: c.numero, stato: 'in_coda', creataIl: new Date().toISOString() }));
   return fatte;
 }

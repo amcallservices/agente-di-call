@@ -4,7 +4,7 @@ import { importaStorico, csvChiamate, csvOperazioni, csvRiepilogo, csvTutto } fr
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita, elencaRighe } from './db.mjs';
-import { leggiContatti, leggiNumero, metti, calendarioUscita, orariDa } from './uscita.mjs';
+import { leggiContatti, leggiNumero, metti, giàInviata, calendarioUscita, orariDa } from './uscita.mjs';
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
 import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, sincronizzaAbbonamento, sincronizzaSessioneNumero, cambiaDisdetta } from './pagamenti.mjs';
@@ -240,6 +240,7 @@ export async function gestisciPannello(req, res, url) {
       }
       if (!comune.da) { await mostra({ valori, messaggio: 'Errore: inserisci il numero da cui chiamare, con il prefisso (+39…).' }); return true; }
       if (p.azione === 'mio') {
+        if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const numero = leggiNumero(valori.mio);
         if (!numero) { await mostra({ valori, messaggio: 'Errore: inserisci il tuo numero con il prefisso (+39…).' }); return true; }
         if (numero === comune.da) { await mostra({ valori, messaggio: 'Errore: il numero da cui chiama deve essere il numero Twilio, diverso dal tuo cellulare.' }); return true; }
@@ -249,6 +250,7 @@ export async function gestisciPannello(req, res, url) {
         return true;
       }
       if (p.azione === 'avvia') {
+        if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const { ok, scartati } = leggiContatti(p.contatti);
         if (p.consenso !== '1') { await mostra({ valori, messaggio: 'Errore: spunta la conferma sul consenso delle persone da chiamare.' }); return true; }
         if (!ok.length) { await mostra({ valori, messaggio: 'Errore: nessun numero valido nell\'elenco.' }); return true; }
@@ -396,6 +398,7 @@ export async function gestisciPannello(req, res, url) {
       }
       if (!comune.da) { await mostra({ valori, messaggio: 'Errore: l\'attività non ha ancora un numero di telefono collegato.' }); return true; }
       if (p.azione === 'mio') {
+        if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const numero = leggiNumero(valori.mio);
         if (!numero) { await mostra({ valori, messaggio: 'Errore: inserisci il tuo numero con il prefisso (+39…).' }); return true; }
         if (numero === comune.da) { await mostra({ valori, messaggio: 'Errore: il tuo cellulare deve essere diverso dal numero dell\'attività.' }); return true; }
@@ -405,6 +408,7 @@ export async function gestisciPannello(req, res, url) {
         return true;
       }
       if (p.azione === 'avvia') {
+        if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const { ok, scartati } = leggiContatti(p.contatti);
         if (p.consenso !== '1') { await mostra({ valori, messaggio: 'Errore: spunta la conferma sul consenso delle persone da chiamare.' }); return true; }
         if (!ok.length) { await mostra({ valori, messaggio: 'Errore: nessun numero valido nell\'elenco.' }); return true; }
