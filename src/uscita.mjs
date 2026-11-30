@@ -4,7 +4,7 @@ import { CONFIG } from './config.mjs';
 import { elencaUscite, elencaRighe, creaUscita, aggiorna, perId, perRiga, normalizza, elimina } from './db.mjs';
 import { oraLocale, parti, pad } from './tempo.mjs';
 import { puòChiamare, qualitaDa } from './crediti.mjs';
-import { inviaDopoChiamata, emailPulita, emailValida } from './dopo.mjs';
+import { inviaDopoChiamata, emailPulita, emailValida, leggiDopo } from './dopo.mjs';
 
 const FUSO = 'Europe/Rome';
 const ORA_DA = 0, ORA_A = 24; // fascia consentita per le chiamate vere (non per le prove)
@@ -283,9 +283,11 @@ export async function rimandaEmail(id, indirizzo = '') {
   const prop = r.proprietario ? await perId(r.proprietario) : null;
   const a = r.riga === 'uscita' ? aziendaUscita(r) : prop;
   if (!a) return 'attività non trovata';
-  // il testo è quello della chiamata se lo aveva, altrimenti quello salvato nelle impostazioni dell'attività
+  // il testo è sempre quello più recente scritto nel pannello: prima i dati salvati nel modulo delle chiamate in uscita, poi le impostazioni dell'attività, infine quello con cui era partita la chiamata
   const pieno = (d) => d && (d.testo || d.oggetto || d.firma || (d.link || []).length);
-  const dopo = { ...(pieno(r.dopo) ? r.dopo : pieno(prop?.dopo) ? prop.dopo : {}), email: true };
+  const bozza = prop ? prop.bozzaUscita : (await calendarioUscita().catch(() => null))?.bozzaUscita;
+  const dBozza = bozza ? leggiDopo(bozza) : null;
+  const dopo = { ...(pieno(dBozza) ? dBozza : pieno(prop?.dopo) && r.riga === 'diretta' ? prop.dopo : pieno(r.dopo) ? r.dopo : pieno(prop?.dopo) ? prop.dopo : {}), email: true };
   const chiamata = { emailCliente: email, nomeCliente: r.nomeCliente || '' };
   const ops = [];
   await inviaDopoChiamata({ ...a, dopo }, chiamata, ops);

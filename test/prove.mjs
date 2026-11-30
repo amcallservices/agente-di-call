@@ -639,3 +639,23 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   globalThis.fetch = orig; delete process.env.BREVO_API_KEY; delete process.env.EMAIL_DA;
   console.log('✅ posta Brevo ok');
 }
+
+// ── Il rinvio usa il testo e i link più recenti salvati nel pannello ──
+{
+  const { creaUscita, aggiorna } = await import('../src/db.mjs');
+  const { rimandaEmail } = await import('../src/uscita.mjs');
+  const dopoVecchio = { email: true, testo: 'Ciao', link: [{ t: 'Vecchio', u: 'https://vecchio.it' }], firma: '', oggetto: '' };
+  const catturato = [];
+  process.env.BREVO_API_KEY = 'k'; process.env.EMAIL_DA = 'Prova <prova@esempio.it>';
+  const orig = globalThis.fetch; globalThis.fetch = async (u, o) => { catturato.push(JSON.parse(o.body)); return { ok: true, status: 201 }; };
+  const u = await creaUscita({ riga: 'utente', email: 'tit@esempio.it', hash: 'x' });
+  const r = await creaUscita({ riga: 'uscita', proprietario: u.id, mittente: 'Studio', stato: 'finita', trascrizione: 'Persona: ciao', dopo: dopoVecchio });
+  assert.equal(await rimandaEmail(r.id, 'a@esempio.it'), 'ok');
+  assert.ok(catturato.at(-1).textContent.includes('https://vecchio.it'));
+  // il titolare cambia il link e salva i dati del modulo: il rinvio usa quello nuovo
+  await aggiorna(u.id, { bozzaUscita: { dopoEmail: '1', dopoTesto: 'Ciao', dopoLink: 'Nuovo | https://nuovo.it' } });
+  assert.equal(await rimandaEmail(r.id, 'a@esempio.it'), 'ok');
+  const t = catturato.at(-1).textContent; assert.ok(t.includes('https://nuovo.it') && !t.includes('vecchio.it'));
+  globalThis.fetch = orig; delete process.env.BREVO_API_KEY; delete process.env.EMAIL_DA;
+  console.log('✅ rinvio con testo aggiornato ok');
+}
