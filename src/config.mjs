@@ -23,7 +23,7 @@ export const CONFIG = {
     modello: process.env.V1_MODELLO || 'gpt-realtime',
     ragionamento: process.env.V1_RAGIONAMENTO || 'minimal', // solo modelli 2.x
     velocita: numero(process.env.V1_VELOCITA, 1.0),
-    silenzioMs: numero(process.env.V1_SILENZIO_MS, 350),
+    silenzioMs: numero(process.env.V1_SILENZIO_MS, 600),
     soglia: numero(process.env.V1_SOGLIA, 0.6),
     rumore: process.env.V1_RUMORE || 'near_field',
   },

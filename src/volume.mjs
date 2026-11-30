@@ -35,8 +35,8 @@ export function amplifica(base64, guadagno) {
 // per considerarlo voce (soglia), più silenzio prima di rispondere e, nel caso peggiore, niente interruzioni.
 export const AMBIENTI = {
   normale: { soglia: null, silenzioMs: null, interrompi: true },
-  rumoroso: { soglia: 0.8, silenzioMs: 450, interrompi: true },
-  molto: { soglia: 0.9, silenzioMs: 550, interrompi: false },
+  rumoroso: { soglia: 0.8, silenzioMs: 700, interrompi: true },
+  molto: { soglia: 0.9, silenzioMs: 800, interrompi: false },
 };
 export const ambienteDi = (a) => AMBIENTI[a?.ambiente] || AMBIENTI.normale;
 

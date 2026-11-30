@@ -36,7 +36,7 @@ function configurazioneSessione(azienda, chiamante) {
     audio: {
       input: {
         format: { type: 'audio/pcmu' },
-        turn_detection: { type: 'server_vad', threshold: amb.soglia ?? v.soglia, prefix_padding_ms: 300, silence_duration_ms: amb.silenzioMs ?? v.silenzioMs, create_response: true, interrupt_response: amb.interrompi },
+        turn_detection: { type: 'server_vad', threshold: amb.soglia ?? v.soglia, prefix_padding_ms: 400, silence_duration_ms: amb.silenzioMs ?? v.silenzioMs, create_response: true, interrupt_response: amb.interrompi },
         ...(v.rumore !== 'off' ? { noise_reduction: { type: v.rumore } } : {}),
         transcription: { model: 'gpt-4o-transcribe', language: 'it' }, // solo per i log
       },
