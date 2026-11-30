@@ -583,6 +583,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(istruzioni(base).includes('non puoi mandare email')); // senza l'opzione l'assistente non promette email
   const conDopo = { ...base, dopo: d };
   assert.ok(istruzioni(conDopo).includes('salva_email_cliente') && istruzioni(conDopo).includes('non scrivere, non leggere'));
+  assert.ok(istruzioni(conDopo).includes('la prima cosa da chiedere') && istruzioni(conDopo).includes('PRIMA di qualsiasi altra proposta') && istruzioni(conDopo).includes('Solo dopo aver salvato l\'email'));
   assert.ok(strumenti(conDopo).some((t) => t.name === 'salva_email_cliente'));
   assert.ok(campiDopoHtml({ dopoLink: 'A | https://a.it' }).includes('name="dopoLink"'));
   console.log('✅ dopo la chiamata ok');
@@ -672,5 +673,10 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
     await prenota(a, { servizio: a.servizi[0].nome, data: '2030-01-07', ora: '10:00', nome: 'Mario', telefono: '3331234567', email: 'mario chiocciola esempio punto it' }, chiamata).catch(() => {});
     assert.equal(chiamata.emailCliente, dopo ? 'mario@esempio.it' : undefined);
   }
+  // email già salvata all'inizio della chiamata: la prenotazione non la richiede
+  const b = { ...nuovaAzienda({ nome: 'X', tipo: 'medico' }), dopo: { email: true, testo: '', link: [], firma: '' } };
+  const c2 = { log: () => {}, chiamante: '+393331234567', emailCliente: 'gia@esempio.it' };
+  const r2 = await prenota(b, { servizio: b.servizi[0].nome, data: '2030-01-07', ora: '10:00', nome: 'Mario', telefono: '3331234567' }, c2).catch((e) => ({ errore: e.message }));
+  assert.ok(!/manca l'email/.test(r2.errore || ''), r2.errore);
   console.log('✅ calendario con email dopo la chiamata ok');
 }

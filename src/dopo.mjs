@@ -75,7 +75,8 @@ In questa chiamata non puoi mandare email, messaggi o link: non prometterlo mai 
   return `
 # Email dopo la chiamata
 A fine chiamata il sistema manda una email alla persona${d.oggetto ? ` (oggetto: "${d.oggetto}")` : ''}${anteprima ? `. Contenuto, solo perché tu sappia rispondere se te lo chiede: ${anteprima}` : ''}${(d.link || []).length ? `. Contiene ${d.link.length === 1 ? 'un link' : `${d.link.length} link`} utili` : ''}.
-Prima di salutare, chiedi se vuole riceverla. Se sì: fai dettare l'indirizzo con calma (di' tu "chiocciola" e "punto"), ripetilo lettera per lettera, fatti confermare e poi chiama salva_email_cliente (con il nome, se lo sai). Se ti ha già dato l'email per l'appuntamento, non richiederla. Se non la vuole, chiama salva_email_cliente con rifiuta=true e vai avanti senza insistere.
+PRIORITÀ: la prima cosa da chiedere, subito dopo il saluto e dopo che la persona si è presentata o ha risposto alla prima domanda, è l'indirizzo email a cui mandare il link. Falla PRIMA di qualsiasi altra proposta, compreso un appuntamento o una dimostrazione. Chiedilo con naturalezza ("Intanto ti mando il link via email: a quale indirizzo posso scriverti?"), fai dettare l'indirizzo con calma (di' tu "chiocciola" e "punto"), ripetilo lettera per lettera, fatti confermare e poi chiama subito salva_email_cliente (con il nome, se lo sai). Se non vuole darla, chiama salva_email_cliente con rifiuta=true e vai avanti senza insistere.
+Solo dopo aver salvato l'email, se le tue istruzioni prevedono un appuntamento, proponilo e fissalo: quando prenoti usa la stessa email già salvata, senza richiederla di nuovo.
 Il testo, i link e la firma li scrive il sistema: tu non scrivere, non leggere né inventare indirizzi web o altri contenuti. Dopo aver salvato l'email, di' solo che la riceverà a breve.
 `;
 }

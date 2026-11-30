@@ -49,7 +49,7 @@ export async function prenota(a, args, chiamata) {
     else if (reale && !telefono) telefono = reale;
     else { chiamata.telefonoChiesto = true; return { ok: false, errore: 'il numero detto non è valido o manca: non inventarlo mai. Chiedi il recapito telefonico vero, fallo ripetere a gruppi di cifre e richiama prenota' }; }
   }
-  const email = emailPulita(args.email);
+  const email = emailPulita(args.email || chiamata.emailCliente); // se l'ha già detta all'inizio della chiamata non la richiede
   if (!email && !args.email_rifiutata && !chiamata.emailChiesta) { chiamata.emailChiesta = true; return { ok: false, errore: 'manca l\'email: chiedila alla persona (falla dettare, di\' tu "chiocciola" e "punto", ripetila per conferma) e richiama prenota. Se non vuole darla, richiama prenota con email_rifiutata=true' }; }
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, errore: 'l\'email non sembra valida: chiedi di dirla di nuovo lettera per lettera, oppure se preferisce non darla, e richiama prenota' };
   if (email && a.dopo?.email) { chiamata.emailCliente = email; chiamata.nomeCliente ||= String(args.nome || '').trim().slice(0, 60); } // la stessa email serve per la mail dopo la chiamata
