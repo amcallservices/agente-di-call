@@ -6,7 +6,7 @@ import { oraLocale, parti, pad } from './tempo.mjs';
 import { puòChiamare, qualitaDa } from './crediti.mjs';
 
 const FUSO = 'Europe/Rome';
-const ORA_DA = 9, ORA_A = 20; // fascia consentita per le chiamate vere (non per le prove)
+const ORA_DA = 0, ORA_A = 24; // fascia consentita per le chiamate vere (non per le prove)
 const MAX_GIORNO = Number(process.env.USCITA_MAX_GIORNO || 40);
 export const STATI = { in_coda: 'In coda', in_corso: 'In corso', finita: 'Finita', senza_risposta: 'Senza risposta', fallita: 'Non riuscita', annullata: 'Annullata' };
 
