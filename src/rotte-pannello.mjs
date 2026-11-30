@@ -4,7 +4,7 @@ import { importaStorico, csvChiamate, csvOperazioni, csvRiepilogo, csvTutto } fr
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita, elencaRighe } from './db.mjs';
-import { leggiContatti, leggiNumero, metti, giàInviata, calendarioUscita, orariDa } from './uscita.mjs';
+import { fasceDa, leggiContatti, leggiNumero, metti, giàInviata, calendarioUscita, orariDa } from './uscita.mjs';
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
 import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, sincronizzaAbbonamento, sincronizzaSessioneNumero, cambiaDisdetta } from './pagamenti.mjs';
@@ -256,7 +256,7 @@ export async function gestisciPannello(req, res, url) {
       await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
       return true;
     }
-    if (valori.appuntamenti && valori.fasce && !leggiFasce(valori.fasce).length && p.azione !== 'browser') { await mostra({ valori, messaggio: 'Errore: scrivi gli orari da proporre così: 09:00-13:00, 15:00-18:00.' }); return true; }
+    if (valori.appuntamenti && valori.fasce && !fasceDa(valori.fasce).length && p.azione !== 'browser') { await mostra({ valori, messaggio: 'Errore: scrivi gli orari da proporre così: 09:00-13:00, 15:00-18:00.' }); return true; }
     const comune = { nonce: p.nonce || '', domande: leggiDomande(valori.domande), mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(valori.da) };
     if (!valori.mittente || !valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi a nome di chi chiami e le istruzioni.' }); return true; }
     if (valori.appuntamenti) {
@@ -433,7 +433,7 @@ export async function gestisciPannello(req, res, url) {
       await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
       return true;
     }
-    if (valori.appuntamenti && valori.fasce && !leggiFasce(valori.fasce).length && p.azione !== 'browser') { await mostra({ valori, messaggio: 'Errore: scrivi gli orari da proporre così: 09:00-13:00, 15:00-18:00.' }); return true; }
+    if (valori.appuntamenti && valori.fasce && !fasceDa(valori.fasce).length && p.azione !== 'browser') { await mostra({ valori, messaggio: 'Errore: scrivi gli orari da proporre così: 09:00-13:00, 15:00-18:00.' }); return true; }
     const comune = { nonce: p.nonce || '', proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(a.numero) };
     if (valori.appuntamenti) { comune.agenda = a.id; Object.assign(comune, { giorniApp: valori.giorniApp, fasce: valori.fasce, durataApp: valori.durataApp }); }
     if (!valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi le istruzioni per la chiamata.' }); return true; }

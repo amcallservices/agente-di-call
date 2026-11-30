@@ -51,10 +51,19 @@ export async function calendarioUscita(crea = false) {
 
 // "09:00-13:00, 15:00-19:00" → fasce (le stesse del pannello)
 export function fasceDa(testo) {
+  const ok = (h1, m1, h2, m2) => h1 < 24 && h2 <= 24 && m1 < 60 && m2 < 60 && h1 * 60 + m1 < h2 * 60 + m2;
+  const p = (n) => String(n).padStart(2, '0');
   const out = [];
   for (const m of String(testo || '').matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)) {
     const [h1, m1, h2, m2] = m.slice(1).map(Number);
-    if (h1 < 24 && h2 <= 24 && m1 < 60 && m2 < 60 && h1 * 60 + m1 < h2 * 60 + m2) { const p = (n) => String(n).padStart(2, '0'); out.push([`${p(h1)}:${p(m1)}`, `${p(h2)}:${p(m2)}`]); }
+    if (ok(h1, m1, h2, m2)) out.push([`${p(h1)}:${p(m1)}`, `${p(h2)}:${p(m2)}`]);
+  }
+  if (out.length) return out;
+  // forme più libere: "08:00,21:00", "8 21", "dalle 8 alle 21", "9-13, 15-18": si leggono gli orari a coppie
+  const ore = [...String(testo || '').matchAll(/(\d{1,2})(?::(\d{2}))?/g)].map((m) => [Number(m[1]), Number(m[2] || 0)]);
+  for (let i = 0; i + 1 < ore.length; i += 2) {
+    const [h1, m1] = ore[i], [h2, m2] = ore[i + 1];
+    if (ok(h1, m1, h2, m2)) out.push([`${p(h1)}:${p(m1)}`, `${p(h2)}:${p(m2)}`]);
   }
   return out;
 }
