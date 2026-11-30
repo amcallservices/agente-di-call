@@ -98,7 +98,15 @@ export async function crea({ nome, numero, tipo }) {
 }
 
 // patch = campi di primo livello da cambiare (nome, servizi, google, numero…)
-export async function aggiorna(id, patch) {
+const codaAgg = new Map();
+export function aggiorna(id, patch) {
+  const prima = codaAgg.get(id) || Promise.resolve();
+  const ora = prima.catch(() => {}).then(() => aggiornaOra(id, patch));
+  codaAgg.set(id, ora);
+  ora.catch(() => {}).finally(() => { if (codaAgg.get(id) === ora) codaAgg.delete(id); });
+  return ora;
+}
+async function aggiornaOra(id, patch) {
   if ('numero' in patch) patch = { ...patch, numero: normalizza(patch.numero) };
   if (!conSupabase) {
     const a = locali.find((x) => x.id === id);

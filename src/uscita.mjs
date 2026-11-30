@@ -4,6 +4,7 @@ import { CONFIG } from './config.mjs';
 import { elencaUscite, elencaRighe, creaUscita, aggiorna, perId, perRiga, normalizza, elimina } from './db.mjs';
 import { oraLocale, parti, pad } from './tempo.mjs';
 import { puòChiamare, qualitaDa } from './crediti.mjs';
+import { inviaDopoChiamata } from './dopo.mjs';
 
 const FUSO = 'Europe/Rome';
 const ORA_DA = 0, ORA_A = 24; // fascia consentita per le chiamate vere (non per le prove)
@@ -254,6 +255,7 @@ export function nuovaDiretta(azienda, chi, sidDi = () => '') {
   };
   return {
     aggiorna(testo) { testoFinale = testo; clearTimeout(timer); const attesa = id ? 1500 - (Date.now() - ultimo) : 0; const vai = () => { ultimo = Date.now(); scrivi(String(testoFinale).slice(-20000)); }; if (attesa <= 0) vai(); else timer = setTimeout(vai, attesa); },
+    async dopo(patch) { try { await creando; if (id && patch) await aggiorna(id, patch); } catch {} },
     async fine() {
       try {
         clearTimeout(timer); await creando;
@@ -265,6 +267,24 @@ export function nuovaDiretta(azienda, chi, sidDi = () => '') {
       } catch {}
     },
   };
+}
+
+// Email al cliente: cosa è successo a fine chiamata, salvato sulla riga così il pannello può mostrare il pulsante
+export const esitoDopo = (c) => (c.emailCliente ? { emailCliente: c.emailCliente, nomeCliente: c.nomeCliente || '', emailInviata: Boolean(c.dopoEsito?.ok), emailErrore: c.dopoEsito?.errore || '', emailQuando: c.dopoEsito ? new Date().toISOString() : '' } : null);
+
+// Pulsante del pannello: manda (o rimanda) la email di quella conversazione, con il testo che il titolare ha scritto ora
+export async function rimandaEmail(id) {
+  const r = await perId(id);
+  if (!r || !['uscita', 'diretta'].includes(r.riga)) return 'chiamata non trovata';
+  if (!r.emailCliente) return 'in questa chiamata nessuna email è stata dettata';
+  const a = r.riga === 'uscita' ? aziendaUscita(r) : await perId(r.proprietario || '');
+  if (!a?.dopo?.email) return 'l\'invio della email non è attivo per questa attività';
+  const chiamata = { emailCliente: r.emailCliente, nomeCliente: r.nomeCliente || '' };
+  const ops = [];
+  await inviaDopoChiamata(a, chiamata, ops);
+  const o = ops[0];
+  await aggiorna(id, { emailInviata: Boolean(o?.ok), emailErrore: o?.errore || '', emailQuando: new Date().toISOString() }).catch(() => {});
+  return o?.ok ? 'ok' : `email non inviata: ${o?.errore || 'errore sconosciuto'}`;
 }
 
 // Riaggancia una chiamata in corso (in uscita o in entrata) dal pannello: la chiede Twilio stessa

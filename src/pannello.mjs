@@ -367,6 +367,12 @@ const modo = (dir, link) => dir === 'entrata'
   ? `<div class="modo" role="note"><b>In entrata</b><span>Stai impostando le chiamate che <u>ricevi</u>: quando un cliente telefona al tuo numero risponde l'assistente.</span>${link ? `<a href="${link}">Vai alle chiamate in uscita</a>` : ''}</div>`
   : `<div class="modo" role="note"><b>In uscita</b><span>Stai impostando le chiamate che <u>fa</u> l'assistente: telefona ai numeri che gli dai. Le impostazioni delle chiamate che ricevi sono nella scheda.</span>${link ? `<a href="${link}">Vai alle chiamate in entrata</a>` : ''}</div>`;
 
+// Se in quella chiamata la persona ha dettato la sua email: stato dell'invio e pulsante per mandarla (o rimandarla), con il testo scritto ora nel pannello
+const emailChiamataHtml = (r, azione = '') => {
+  if (!r.emailCliente || r.stato === 'in_corso') return '';
+  const stato = r.emailInviata ? `Email inviata a ${esc(r.emailCliente)}` : `Email non ancora inviata a ${esc(r.emailCliente)}${r.emailErrore ? ` (${esc(r.emailErrore)})` : ''}`;
+  return `<form method="post"${azione ? ` action="${azione}"` : ''} style="margin:10px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Invio…'"><input type="hidden" name="id" value="${esc(r.id)}"><span class="sub" style="margin:0">${stato}</span><button name="azione" value="invia_email" class="sec">${r.emailInviata ? 'Rimanda email' : 'Invia email'}</button></form>`;
+};
 const messaggioHtml = (m, alto = false) => (m ? `<script>mostraToast(${JSON.stringify(m).replace(/</g, '\\u003c')},${/^Errore|già assegnato|non riuscito/.test(m)},${alto})</script>` : '');
 
 export const paginaLogin = (errore = '') => pagina('Accesso', `
@@ -479,7 +485,7 @@ export function paginaUscita(righe, { messaggio = '', link = '', valori = {}, tw
     const dettaglio = (risp || r.trascrizione) ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Risposte e trascrizione</summary>${risp ? `<ul style="padding-left:1.1em;margin:8px 0">${risp}</ul>` : ''}${r.trascrizione ? `<pre style="white-space:pre-wrap;font:inherit;margin:8px 0;color:var(--mu)">${esc(r.trascrizione)}</pre>` : ''}</details>` : '';
     return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(r.contatto || r.destinatario || 'Prova nel browser')}</b>${r.destinatario ? `<span class="sub" style="margin:0">${esc(r.destinatario)}</span>` : ''}<span class="chip ${CHIP_STATO[r.stato] || ''}" style="margin-left:auto">${esc(NOMI_STATO[r.stato] || r.stato)}</span>${['in_coda', 'in_corso'].includes(r.stato) ? '' : `<form method="post" action="/admin/uscita" style="margin:0"><input type="hidden" name="id" value="${esc(r.id)}"><button name="azione" value="elimina" class="ghost" aria-label="Elimina questa chiamata" title="Elimina">${ico('trash')}</button></form>`}</div>
 <p class="sub" style="margin:6px 0 0">${esc(quando(r))}${e.esito ? ` · ` : ''}${e.esito ? esc(ETICHETTE_ESITO[e.esito] || e.esito) : ''}${r.durataS ? ` · ${Math.round(r.durataS / 6) / 10} min` : ''}</p>
-${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.richiamare_quando ? `<p class="sub" style="margin:4px 0 0">Richiamare: ${esc(e.richiamare_quando)}</p>` : ''}${dettaglio}</article>`;
+${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.richiamare_quando ? `<p class="sub" style="margin:4px 0 0">Richiamare: ${esc(e.richiamare_quando)}</p>` : ''}${dettaglio}${emailChiamataHtml(r)}</article>`;
   }).join('');
   return pagina('Chiamate in uscita', `<div class="app med">
 <div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><span style="display:flex;gap:8px">${BTN_TOUR()}<a class="btn sec pic" href="/">Vai al sito</a></span></div>
@@ -543,7 +549,7 @@ const durataTxt = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.round((s ||
 
 
 // Tutto ciò che accade, in un posto solo: chiamate in corso e ultime conversazioni, in entrata e in uscita, di ogni attività
-export function paginaDiretta(righe) {
+export function paginaDiretta(righe, { messaggio = '' } = {}) {
   const ET = { in_corso: 'In corso', finita: 'Finita', senza_risposta: 'Senza risposta', fallita: 'Fallita', annullata: 'Annullata', in_coda: 'In coda', prova_browser: 'Prova nel browser' };
   const q = (r) => Date.parse(r.chiamataIl || r.creataIl || '') || 0;
   const lista = righe.filter((r) => r.stato !== 'in_coda' && (r.trascrizione || r.esito || r.stato !== 'prova_browser')).sort((a, b) => q(b) - q(a)).slice(0, 60);
@@ -553,7 +559,7 @@ export function paginaDiretta(righe) {
     const chi = entrata ? `${r.nome || 'Chiamata'}${r.chi ? ` · da ${r.chi}` : ''}` : `${r.contatto || r.destinatario || 'Prova'}${r.mittente ? ` · per ${r.mittente}` : ''}`;
     const e = r.esito || {};
     const righeT = String(r.trascrizione || '').split('\n').filter(Boolean).map((l) => `<p style="margin:6px 0"><b>${/^Assistente:/.test(l) ? 'Assistente' : 'Persona'}:</b> ${esc(l.replace(/^(Assistente|Persona):\s*/, ''))}</p>`).join('');
-    return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="chip">${entrata ? 'In entrata' : 'In uscita'}</span><b>${esc(chi)}</b><span class="sub">${esc(quando(r))}${r.durataS ? `, ${(r.durataS / 60).toFixed(1)} min` : ''}</span><span class="stato" style="margin-left:auto">${esc(ET[r.stato] || r.stato || '')}</span>${r.stato === 'in_corso' ? '' : `<form method="post" action="/admin/diretta" style="margin:0" onsubmit="return confirm(\'Eliminare questa conversazione?\')"><input type="hidden" name="id" value="${esc(r.id)}"><button name="azione" value="elimina" class="ghost" aria-label="Elimina questa conversazione" title="Elimina">${ico('trash')}</button></form>`}</div>${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${righeT ? `<details style="margin-top:8px"${r.stato === 'in_corso' ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">Trascrizione</summary>${righeT}</details>` : ''}</article>`;
+    return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="chip">${entrata ? 'In entrata' : 'In uscita'}</span><b>${esc(chi)}</b><span class="sub">${esc(quando(r))}${r.durataS ? `, ${(r.durataS / 60).toFixed(1)} min` : ''}</span><span class="stato" style="margin-left:auto">${esc(ET[r.stato] || r.stato || '')}</span>${r.stato === 'in_corso' ? '' : `<form method="post" action="/admin/diretta" style="margin:0" onsubmit="return confirm(\'Eliminare questa conversazione?\')"><input type="hidden" name="id" value="${esc(r.id)}"><button name="azione" value="elimina" class="ghost" aria-label="Elimina questa conversazione" title="Elimina">${ico('trash')}</button></form>`}</div>${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${righeT ? `<details style="margin-top:8px"${r.stato === 'in_corso' ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">Trascrizione</summary>${righeT}</details>` : ''}${emailChiamataHtml(r, '/admin/diretta')}</article>`;
   }).join('');
   return pagina('In diretta', `<div class="app med">
 <div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><span style="display:flex;gap:8px"><a class="btn sec pic" href="/">Vai al sito</a></span></div>
@@ -562,7 +568,7 @@ ${navAdmin('diretta')}
 <div id="live" aria-live="polite"></div>
 <div style="display:flex;align-items:center;gap:12px;margin:24px 0 8px"><h2 style="margin:0">Ultime conversazioni</h2>${lista.some((r) => r.stato !== 'in_corso') ? `<form method="post" action="/admin/diretta" style="margin:0 0 0 auto" onsubmit="return confirm(\'Eliminare tutte le conversazioni finite dall\\'elenco?\')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutte</button></form>` : ''}</div>
 ${elenco || '<div class="card vuoto">Ancora nessuna conversazione.</div>'}
-</div>${LIVE_JS('/admin/uscita')}${COPIA_JS}`);
+</div>${LIVE_JS('/admin/uscita')}${COPIA_JS}${messaggioHtml(messaggio)}`);
 }
 
 export function paginaRegistro(righe, messaggio = '') {
@@ -715,7 +721,7 @@ export function paginaUscitaUtente(a, righe, { messaggio = '', link = '', valori
     const dett = (risp || r.trascrizione) ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Risposte e trascrizione</summary>${risp ? `<ul style="padding-left:1.1em;margin:8px 0">${risp}</ul>` : ''}${r.trascrizione ? `<pre style="white-space:pre-wrap;font:inherit;margin:8px 0;color:var(--mu)">${esc(r.trascrizione)}</pre>` : ''}</details>` : '';
     return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(r.contatto || r.destinatario || 'Prova nel browser')}</b>${r.destinatario ? `<span class="sub" style="margin:0">${esc(r.destinatario)}</span>` : ''}<span class="chip ${CHIP_STATO[r.stato] || ''}" style="margin-left:auto">${esc(NOMI_STATO[r.stato] || r.stato)}</span>${['in_coda', 'in_corso'].includes(r.stato) ? '' : `<form method="post" style="margin:0"><input type="hidden" name="id" value="${esc(r.id)}"><button name="azione" value="elimina" class="ghost" aria-label="Elimina questa chiamata" title="Elimina">${ico('trash')}</button></form>`}</div>
 <p class="sub" style="margin:6px 0 0">${esc(quando(r))}${e.esito ? `, ${esc(ETICHETTE_ESITO[e.esito] || e.esito)}` : ''}${r.durataS ? `, ${minTxt(r.durataS)} min` : ''}</p>
-${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.richiamare_quando ? `<p class="sub" style="margin:4px 0 0">Richiamare: ${esc(e.richiamare_quando)}</p>` : ''}${dett}</article>`;
+${e.riepilogo ? `<p style="margin:8px 0 0">${esc(e.riepilogo)}</p>` : ''}${e.richiamare_quando ? `<p class="sub" style="margin:4px 0 0">Richiamare: ${esc(e.richiamare_quando)}</p>` : ''}${dett}${emailChiamataHtml(r)}</article>`;
   }).join('');
   const costo = `Costa ${TARIFFE.uscita.standard} crediti al minuto con il modello economico e ${TARIFFE.uscita.alta} con il più preciso.${cr ? ` Hai ${s} crediti: bastano per ${Math.floor(s / TARIFFE.uscita.standard)} minuti di chiamata.` : ''}`;
   return pagina('Chiamate in uscita', `<div class="app med">

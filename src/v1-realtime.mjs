@@ -5,10 +5,11 @@ import { CONFIG } from './config.mjs';
 import { istruzioni, saluto, strumenti } from './persona.mjs';
 import { amplifica, guadagnoDi, ambienteDi, modelloDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
-import { salvaEsito, salvaTrascrizione, trascrizioneLive, nuovaDiretta, recuperaInterrotte } from './uscita.mjs';
+import { salvaEsito, salvaTrascrizione, trascrizioneLive, nuovaDiretta, recuperaInterrotte, esitoDopo } from './uscita.mjs';
 import { nuovoConto, aggiungiUso, registra } from './costi.mjs';
 import { salvaEmailCliente, inviaDopoChiamata } from './dopo.mjs';
 import { secondiMassimi, qualitaDa } from './crediti.mjs';
+import { aggiorna } from './db.mjs';
 
 // Connessioni a OpenAI aperte in anticipo, mentre il telefono squilla: il saluto è già pronto
 // quando il cliente risponde. Chiave = callSid.
@@ -135,7 +136,10 @@ export function gestisciV1(chiamata, azienda) {
         modello, durataS, operazioni, conto, callSid: chiamata.callSid, origine: azienda.uscita?.id,
       });
       // prima la email al cliente (se prevista), così compare tra le operazioni del registro
-      inviaDopoChiamata(azienda, chiamata, operazioni).catch((e) => console.error('dopo la chiamata:', e.message)).finally(salva);
+      inviaDopoChiamata(azienda, chiamata, operazioni).catch((e) => console.error('dopo la chiamata:', e.message)).then(() => {
+        const e = esitoDopo(chiamata);
+        if (e) { if (azienda.uscita) aggiorna(azienda.uscita.id, e).catch(() => {}); else diretta?.dopo(e); }
+      }).finally(salva);
     }
     if (azienda.uscita) salvaTrascrizione(azienda.uscita.id, trascrizione.join('\n'));
     diretta?.fine();

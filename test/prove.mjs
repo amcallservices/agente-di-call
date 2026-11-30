@@ -586,3 +586,30 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(campiDopoHtml({ dopoLink: 'A | https://a.it' }).includes('name="dopoLink"'));
   console.log('✅ dopo la chiamata ok');
 }
+
+// ── Pulsante "Invia email" nella trascrizione ──
+{
+  const { creaUscita, perId, aggiorna } = await import('../src/db.mjs');
+  const { rimandaEmail, esitoDopo } = await import('../src/uscita.mjs');
+  const { paginaDiretta, paginaUscita } = await import('../src/pannello.mjs');
+  delete process.env.RESEND_API_KEY; delete process.env.SMTP_URL;
+  assert.equal(esitoDopo({}), null);
+  const e = esitoDopo({ emailCliente: 'm@esempio.it', nomeCliente: 'Mario', dopoEsito: { ok: false, errore: 'x' } });
+  assert.equal(e.emailInviata, false); assert.equal(e.emailErrore, 'x');
+  const r = await creaUscita({ riga: 'uscita', mittente: 'Studio Rossi', stato: 'finita', chiamataIl: new Date().toISOString(), trascrizione: 'Assistente: Buongiorno\nPersona: Ciao', dopo: { email: true, testo: 'Ciao {nome}', link: [], firma: '' }, ...e });
+  // due salvataggi quasi insieme non si sovrascrivono
+  await Promise.all([aggiorna(r.id, { a: 1 }), aggiorna(r.id, { b: 2 }), aggiorna(r.id, { emailQuando: 'q' })]);
+  const x = await perId(r.id); assert.ok(x.a === 1 && x.b === 2 && x.emailQuando === 'q' && x.emailCliente === 'm@esempio.it');
+  // senza posta configurata il rinvio dice perché non è partita; senza email dettata o con chiamata inesistente rifiuta
+  assert.match(await rimandaEmail(r.id), /email non inviata: email non configurata/);
+  assert.equal((await perId(r.id)).emailInviata, false);
+  assert.equal(await rimandaEmail('nonesiste'), 'chiamata non trovata');
+  const senza = await creaUscita({ riga: 'uscita', stato: 'finita', trascrizione: 'Persona: Ciao' });
+  assert.match(await rimandaEmail(senza.id), /nessuna email/);
+  // il pulsante compare solo dove c'è un'email dettata
+  const rr = await perId(r.id), ss = await perId(senza.id);
+  const h1 = paginaDiretta([rr, ss]); assert.equal((h1.match(/value="invia_email"/g) || []).length, 1); assert.ok(h1.includes('m@esempio.it') && h1.includes('Invia email'));
+  assert.ok(paginaUscita([rr], {}).includes('value="invia_email"'));
+  assert.ok(paginaDiretta([{ ...rr, emailInviata: true }]).includes('Rimanda email'));
+  console.log('✅ pulsante invio email ok');
+}

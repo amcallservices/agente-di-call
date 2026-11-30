@@ -97,7 +97,7 @@ export async function inviaDopoChiamata(a, chiamata, operazioni) {
   if (!d?.email || !chiamata.emailCliente || chiamata.dopoInviata) return;
   chiamata.dopoInviata = true;
   const quando = new Date().toISOString();
-  const nota = (ok, extra = {}) => operazioni.push({ nome: 'email_cliente', ok, quando, dettaglio: chiamata.emailCliente, ...extra });
+  const nota = (ok, extra = {}) => { chiamata.dopoEsito = { ok, errore: extra.errore || '' }; operazioni.push({ nome: 'email_cliente', ok, quando, dettaglio: chiamata.emailCliente, ...extra }); };
   if (!emailAttiva()) { nota(false, { errore: 'email non configurata sul server' }); return; }
   if (!sotto(a.id || a.uscita?.proprietario || a.nome)) { nota(false, { errore: 'limite giornaliero raggiunto' }); return; }
   try {

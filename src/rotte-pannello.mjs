@@ -107,6 +107,7 @@ async function salvaDalForm(a, p, admin) {
 
 const risposta = (res, codice, tipo, testo, extra = {}) => { res.writeHead(codice, { 'Content-Type': tipo, 'Cache-Control': 'no-store', ...extra }); res.end(testo); };
 const inDiretta = (righe) => JSON.stringify({ chiamate: righe.filter((r) => r.stato === 'in_corso' && (r.riga === 'diretta' ? Date.now() - (r.ultimoAgg || 0) < 300000 : Date.now() - (Date.parse(r.chiamataIl || r.creataIl) || 0) < 20 * 60000)).map((r) => ({ id: r.id, chi: r.riga === 'diretta' ? `${r.nome || 'Chiamata'}${r.chi ? ` · da ${r.chi}` : ''} (in entrata)` : (r.contatto || r.destinatario || 'Prova'), trascrizione: r.trascrizione || '' })) });
+const mandaEmail = async (id) => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/email?id=${encodeURIComponent(id)}`, { method: 'POST', signal: AbortSignal.timeout(20000) }).then((r) => r.text()).catch(() => 'il server delle chiamate non risponde');
 const chiudiChiamata = async (id) => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/chiudi?id=${encodeURIComponent(id)}`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'il server delle chiamate non risponde');
 const html = (res, testo, extra) => risposta(res, 200, 'text/html; charset=utf-8', testo, extra);
 // Dopo un POST riuscito si torna con un redirect (POST/Redirect/GET): ricaricare la pagina non rimanda il modulo, quindi non riparte nessuna chiamata.
@@ -178,6 +179,7 @@ export async function gestisciPannello(req, res, url) {
   if (req.method === 'POST' && percorso === '/admin/diretta') {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
     const p = await corpo(req);
+    if (p.azione === 'invia_email') { const rr = await perId(taglia(p.id, 30)); const esito = rr ? await mandaEmail(rr.id) : 'chiamata non trovata'; vai(res, `/admin/diretta?msg=${encodeURIComponent(esito === 'ok' ? 'Email inviata.' : `Errore: ${esito}`)}`); return true; }
     // si cancellano solo righe di chiamata già concluse; quelle in corso o in coda restano
     const righe = p.azione === 'elimina' ? [await perId(taglia(p.id, 30))] : [...(await elencaUscite(300)), ...(await elencaRighe('diretta', 100))];
     let n = 0;
@@ -186,7 +188,7 @@ export async function gestisciPannello(req, res, url) {
   }
   if (req.method === 'GET' && percorso === '/admin/diretta') {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
-    html(res, paginaDiretta([...(await elencaUscite(100)), ...(await elencaRighe('diretta', 100))]));
+    html(res, paginaDiretta([...(await elencaUscite(100)), ...(await elencaRighe('diretta', 100))], { messaggio: url.searchParams.get('msg') || '' }));
     return true;
   }
   if (req.method === 'GET' && percorso === '/admin/registro') {
@@ -229,6 +231,7 @@ export async function gestisciPannello(req, res, url) {
     const p = await corpo(req);
     // Cancellare chiamate dallo storico: solo righe di chiamata, mai attività; quelle in coda o in corso restano
     if (p.azione === 'riaggancia') { risposta(res, 200, 'text/plain; charset=utf-8', await chiudiChiamata(taglia(p.id, 30))); return true; }
+    if (p.azione === 'invia_email') { const rr = await perId(taglia(p.id, 30)); const esito = rr && rr.riga === 'uscita' && !rr.proprietario ? await mandaEmail(rr.id) : 'chiamata non trovata'; await mostra({ messaggio: esito === 'ok' ? 'Email inviata.' : `Errore: ${esito}` }); return true; }
     if (p.azione === 'elimina' || p.azione === 'pulisci') {
       let n = 0;
       try {
@@ -421,6 +424,7 @@ export async function gestisciPannello(req, res, url) {
     if (req.method !== 'POST') { await mostra(); return true; }
     const p = await corpo(req);
     if (p.azione === 'riaggancia') { const rr = await perId(taglia(p.id, 30)); risposta(res, 200, 'text/plain; charset=utf-8', rr && rr.proprietario === a0.id ? await chiudiChiamata(rr.id) : 'chiamata non trovata'); return true; }
+    if (p.azione === 'invia_email') { const rr = await perId(taglia(p.id, 30)); const esito = rr && rr.riga === 'uscita' && rr.proprietario === a0.id ? await mandaEmail(rr.id) : 'chiamata non trovata'; await mostra({ messaggio: esito === 'ok' ? 'Email inviata.' : `Errore: ${esito}` }); return true; }
     if (p.azione === 'elimina' || p.azione === 'pulisci') {
       let n = 0;
       const righe = p.azione === 'elimina' ? [await perId(taglia(p.id, 30))] : await elencaUscite(300);
