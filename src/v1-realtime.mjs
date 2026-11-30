@@ -5,7 +5,7 @@ import { CONFIG } from './config.mjs';
 import { istruzioni, saluto, strumenti } from './persona.mjs';
 import { amplifica, guadagnoDi, ambienteDi, modelloDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
-import { salvaEsito, salvaTrascrizione } from './uscita.mjs';
+import { salvaEsito, salvaTrascrizione, trascrizioneLive } from './uscita.mjs';
 import { nuovoConto, aggiungiUso, registra } from './costi.mjs';
 import { secondiMassimi, qualitaDa } from './crediti.mjs';
 
@@ -172,11 +172,13 @@ export function gestisciV1(chiamata, azienda) {
       case 'response.audio_transcript.done':
         chiamata.log(`🤖 ${e.transcript}`);
         trascrizione.push(`Assistente: ${e.transcript}`);
+        if (azienda.uscita) trascrizioneLive(azienda.uscita.id, trascrizione.join('\n'));
         break;
 
       case 'conversation.item.input_audio_transcription.completed':
         chiamata.log(`👤 ${e.transcript?.trim()}`);
         trascrizione.push(`Persona: ${e.transcript?.trim()}`);
+        if (azienda.uscita) trascrizioneLive(azienda.uscita.id, trascrizione.join('\n'));
         break;
 
       case 'response.done': {

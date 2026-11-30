@@ -81,6 +81,15 @@ export async function salvaEsito(id, esito) {
   if (!r) return;
   await aggiorna(id, { esito: { ...(r.esito || {}), ...esito }, stato: 'finita' });
 }
+// Durante la chiamata: la trascrizione si aggiorna a ogni battuta, così il pannello la mostra in diretta
+const ultimaLive = new Map();
+export function trascrizioneLive(id, testo) {
+  if (!id || !testo) return;
+  const ora = Date.now();
+  if (ora - (ultimaLive.get(id) || 0) < 1500) return; // al massimo una scrittura ogni secondo e mezzo; la fine chiamata salva tutto
+  ultimaLive.set(id, ora);
+  aggiorna(id, { trascrizione: String(testo).slice(-20000) }).catch(() => {});
+}
 export async function salvaTrascrizione(id, testo) {
   if (!id || !testo) return;
   await aggiorna(id, { trascrizione: String(testo).slice(0, 20000) }).catch(() => {});

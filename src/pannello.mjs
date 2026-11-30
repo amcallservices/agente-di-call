@@ -375,6 +375,14 @@ ${errore ? `<div class="msg er" role="alert">${esc(errore)}. Riprova.</div>` : '
 <label for="pw">Password</label><input id="pw" type="password" name="password" autocomplete="current-password" autofocus required>
 <div class="azioni"><button style="width:100%">Entra</button></div></form></div></div>`);
 
+const LIVE_JS = (percorso) => `<script>(function(){var box=document.getElementById('live');if(!box)return;var vista=false;
+function e(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function giro(){fetch(${JSON.stringify(percorso)}+'?live=1',{cache:'no-store',credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){
+var c=j.chiamate||[];if(!c.length){if(vista){location.reload();return}box.innerHTML='';return}vista=true;
+box.innerHTML=c.map(function(x){var righe=(x.trascrizione||'').split('\\n').filter(Boolean).map(function(l){var a=/^Assistente:/.test(l);return '<p style="margin:6px 0"><b>'+(a?'Assistente':'Persona')+':</b> '+e(l.replace(/^(Assistente|Persona):\\s*/,''))+'</p>'}).join('')||'<p class="sub">Sta squillando o la conversazione deve ancora iniziare.</p>';
+return '<article class="card" style="margin-bottom:12px;border-color:var(--ac,#2563eb)"><div style="display:flex;gap:8px;align-items:center"><b>'+e(x.chi)+'</b><span class="stato" style="margin-left:auto">In diretta</span></div><div class="live-t" style="max-height:320px;overflow:auto;margin-top:8px">'+righe+'</div></article>'}).join('');
+box.querySelectorAll('.live-t').forEach(function(d){d.scrollTop=d.scrollHeight})}).catch(function(){})}
+giro();setInterval(giro,3000)})();</script>`;
 const COPIA_JS = `<script>window.mostraToast=function(t,er,alto){var e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.setAttribute('role','status');document.body.appendChild(e)}e.textContent=t;e.className='toast'+(er?' er':'')+(alto?' alto':'')+' on';clearTimeout(e._t);if(!er)e._t=setTimeout(function(){e.classList.remove('on')},4200)};
 document.addEventListener('click',function(e){var b=e.target.closest('[data-copia]');if(!b)return;var t=b.getAttribute('data-copia');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){mostraToast('Copiato negli appunti')},function(){prompt('Copia questo testo:',t)})});</script>`;
 
@@ -500,9 +508,10 @@ ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px
 <label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" name="consenso" value="1" style="width:auto;margin-top:4px"><span>Confermo che queste persone possono essere chiamate (consenso o rapporto con loro) e che non sono iscritte al Registro delle opposizioni.</span></label>
 <div class="azioni" style="margin-top:18px"><button name="azione" value="avvia">${ico('phone')}Avvia le chiamate</button></div>
 </form>
+<div id="live" aria-live="polite"></div>
 <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Ultime chiamate</h2>${righe.some((r) => !['in_coda', 'in_corso'].includes(r.stato)) ? `<form method="post" action="/admin/uscita" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutte le chiamate dall\\'elenco?')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutte</button></form>` : ''}</div>
 ${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
-</div>${COPIA_JS}${messaggioHtml(messaggio)}`);
+</div>${LIVE_JS('/admin/uscita')}${COPIA_JS}${messaggioHtml(messaggio)}`);
 }
 
 
@@ -695,9 +704,10 @@ ${a.numero ? '' : a.proprietario ? `<div class="avviso" role="alert">Per chiamar
 <label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" name="consenso" value="1" style="width:auto;margin-top:4px"><span>Confermo che queste persone possono essere chiamate (consenso o rapporto con loro) e che non sono iscritte al Registro delle opposizioni.</span></label>
 <div class="azioni" style="margin-top:18px"><button name="azione" value="avvia">${ico('phone')}Avvia le chiamate</button></div>
 </form>
+<div id="live" aria-live="polite"></div>
 <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Ultime chiamate</h2>${righe.some((r) => !['in_coda', 'in_corso'].includes(r.stato)) ? `<form method="post" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutte le chiamate dall\\'elenco?')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutte</button></form>` : ''}</div>
 ${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
-</div>${COPIA_JS}${messaggioHtml(messaggio)}`);
+</div>${LIVE_JS('/a/' + a.token + '/uscita')}${COPIA_JS}${messaggioHtml(messaggio)}`);
 }
 
 export function paginaAzienda(a, { admin = false, messaggio = '', utente = null, linkReset = '' } = {}) {
