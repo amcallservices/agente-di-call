@@ -178,6 +178,10 @@ export function gestisciV1(chiamata, azienda) {
         aggiornaLive();
         break;
 
+      case 'conversation.item.input_audio_transcription.failed':
+        chiamata.log('trascrizione della persona non riuscita', JSON.stringify(e.error || {}));
+        break;
+
       case 'conversation.item.input_audio_transcription.completed':
         chiamata.log(`👤 ${e.transcript?.trim()}`);
         trascrizione.push(`Persona: ${e.transcript?.trim()}`);

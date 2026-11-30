@@ -82,13 +82,14 @@ export async function salvaEsito(id, esito) {
   await aggiorna(id, { esito: { ...(r.esito || {}), ...esito }, stato: 'finita' });
 }
 // Durante la chiamata: la trascrizione si aggiorna a ogni battuta, così il pannello la mostra in diretta
-const ultimaLive = new Map();
+const ultimaLive = new Map(), codaLive = new Map();
 export function trascrizioneLive(id, testo) {
   if (!id || !testo) return;
-  const ora = Date.now();
-  if (ora - (ultimaLive.get(id) || 0) < 1500) return; // al massimo una scrittura ogni secondo e mezzo; la fine chiamata salva tutto
-  ultimaLive.set(id, ora);
-  aggiorna(id, { trascrizione: String(testo).slice(-20000) }).catch(() => {});
+  const scrivi = () => { ultimaLive.set(id, Date.now()); aggiorna(id, { trascrizione: String(testo).slice(-20000) }).catch(() => {}); };
+  const attesa = 1500 - (Date.now() - (ultimaLive.get(id) || 0));
+  clearTimeout(codaLive.get(id));
+  if (attesa <= 0) return scrivi();
+  codaLive.set(id, setTimeout(scrivi, attesa)); // l'ultima battuta non si perde mai: parte appena finisce la pausa
 }
 export async function salvaTrascrizione(id, testo) {
   if (!id || !testo) return;
@@ -196,7 +197,7 @@ export const adesso = () => { const p = parti(new Date(), FUSO); return `${pad(p
 
 // Chiamate in entrata: una riga temporanea mostra la conversazione in diretta nel pannello e sparisce a fine chiamata
 export function nuovaDiretta(azienda, chi) {
-  let id = null, creando = null, ultimo = 0, testoFinale = '';
+  let id = null, creando = null, ultimo = 0, testoFinale = '', timer = null;
   const scrivi = async (testo) => {
     if (!id) {
       creando ||= creaUscita({ riga: 'diretta', nome: azienda.nome, chi: chi || '', proprietario: azienda.id || '', stato: 'in_corso', trascrizione: testo, ultimoAgg: Date.now() }).then((r) => { id = r.id; return r; }).catch(() => null);
@@ -205,7 +206,7 @@ export function nuovaDiretta(azienda, chi) {
     await aggiorna(id, { trascrizione: testo, ultimoAgg: Date.now() }).catch(() => {});
   };
   return {
-    aggiorna(testo) { const ora = Date.now(); testoFinale = testo; if (ora - ultimo < 1500 && id) return; ultimo = ora; scrivi(String(testo).slice(-20000)); },
-    async fine() { try { await creando; if (id) await elimina(id); } catch {} },
+    aggiorna(testo) { testoFinale = testo; clearTimeout(timer); const attesa = id ? 1500 - (Date.now() - ultimo) : 0; const vai = () => { ultimo = Date.now(); scrivi(String(testoFinale).slice(-20000)); }; if (attesa <= 0) vai(); else timer = setTimeout(vai, attesa); },
+    async fine() { try { clearTimeout(timer); await creando; if (id) await elimina(id); } catch {} },
   };
 }
