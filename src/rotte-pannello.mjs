@@ -108,6 +108,8 @@ const inDiretta = (righe) => JSON.stringify({ chiamate: righe.filter((r) => r.st
 const chiudiChiamata = async (id) => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/chiudi?id=${encodeURIComponent(id)}`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'il server delle chiamate non risponde');
 const html = (res, testo, extra) => risposta(res, 200, 'text/html; charset=utf-8', testo, extra);
 // Dopo un POST riuscito si torna con un redirect (POST/Redirect/GET): ricaricare la pagina non rimanda il modulo, quindi non riparte nessuna chiamata.
+// Ogni modulo ha un codice unico: se una chiamata nata da quel codice esiste già (anche dopo un riavvio o su un'altra istanza) la richiesta è un doppione e non riparte.
+const nonceUsato = async (n) => giàInviata(n) || Boolean(n && (await elencaUscite(300)).some((r) => r.nonce === n));
 const esitoRiuscito = (req, extra) => req.method === 'POST' && extra.messaggio && !extra.link && !/^(Errore|Richiesta già|Chiamata non avviata)/.test(extra.messaggio);
 const vai = (res, dove, extra = {}) => { res.writeHead(303, { Location: dove, 'Cache-Control': 'no-store', ...extra }); res.end(); };
 const numeroUsato = (e) => e.codice === '23505' || /già usato/.test(e.message);
@@ -245,7 +247,7 @@ export async function gestisciPannello(req, res, url) {
       await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
       return true;
     }
-    const comune = { domande: leggiDomande(valori.domande), mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(valori.da) };
+    const comune = { nonce: p.nonce || '', domande: leggiDomande(valori.domande), mittente: valori.mittente, istruzioni: valori.istruzioni, assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(valori.da) };
     if (!valori.mittente || !valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi a nome di chi chiami e le istruzioni.' }); return true; }
     if (valori.appuntamenti) {
       const cal = await calendarioUscita();
@@ -262,7 +264,7 @@ export async function gestisciPannello(req, res, url) {
       if (!comune.da) { await mostra({ valori, messaggio: 'Errore: inserisci il numero da cui chiamare, con il prefisso (+39…).' }); return true; }
       if (p.azione === 'mio') {
         if (p.conferma !== '1') { await mostra({ valori, messaggio: 'Chiamata non avviata: serve la tua conferma. Premi di nuovo il pulsante e conferma.' }); return true; }
-        if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
+        if (await nonceUsato(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const numero = leggiNumero(valori.mio);
         if (!numero) { await mostra({ valori, messaggio: 'Errore: inserisci il tuo numero con il prefisso (+39…).' }); return true; }
         if (numero === comune.da) { await mostra({ valori, messaggio: 'Errore: il numero da cui chiama deve essere il numero Twilio, diverso dal tuo cellulare.' }); return true; }
@@ -273,7 +275,7 @@ export async function gestisciPannello(req, res, url) {
       }
       if (p.azione === 'avvia') {
         if (p.conferma !== '1') { await mostra({ valori, messaggio: 'Chiamata non avviata: serve la tua conferma. Premi di nuovo il pulsante e conferma.' }); return true; }
-        if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
+        if (await nonceUsato(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const { ok, scartati } = leggiContatti(p.contatti);
         if (p.consenso !== '1') { await mostra({ valori, messaggio: 'Errore: spunta la conferma sul consenso delle persone da chiamare.' }); return true; }
         if (!ok.length) { await mostra({ valori, messaggio: 'Errore: nessun numero valido nell\'elenco.' }); return true; }
@@ -420,7 +422,7 @@ export async function gestisciPannello(req, res, url) {
       await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
       return true;
     }
-    const comune = { proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(a.numero) };
+    const comune = { nonce: p.nonce || '', proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(a.numero) };
     if (valori.appuntamenti) comune.agenda = a.id;
     if (!valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi le istruzioni per la chiamata.' }); return true; }
     // la prova nel browser non usa il numero: bastano i crediti; per le chiamate vere serve anche il numero
@@ -436,7 +438,7 @@ export async function gestisciPannello(req, res, url) {
       if (!comune.da) { await mostra({ valori, messaggio: 'Errore: l\'attività non ha ancora un numero di telefono collegato.' }); return true; }
       if (p.azione === 'mio') {
         if (p.conferma !== '1') { await mostra({ valori, messaggio: 'Chiamata non avviata: serve la tua conferma. Premi di nuovo il pulsante e conferma.' }); return true; }
-        if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
+        if (await nonceUsato(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const numero = leggiNumero(valori.mio);
         if (!numero) { await mostra({ valori, messaggio: 'Errore: inserisci il tuo numero con il prefisso (+39…).' }); return true; }
         if (numero === comune.da) { await mostra({ valori, messaggio: 'Errore: il tuo cellulare deve essere diverso dal numero dell\'attività.' }); return true; }
@@ -447,7 +449,7 @@ export async function gestisciPannello(req, res, url) {
       }
       if (p.azione === 'avvia') {
         if (p.conferma !== '1') { await mostra({ valori, messaggio: 'Chiamata non avviata: serve la tua conferma. Premi di nuovo il pulsante e conferma.' }); return true; }
-        if (giàInviata(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
+        if (await nonceUsato(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
         const { ok, scartati } = leggiContatti(p.contatti);
         if (p.consenso !== '1') { await mostra({ valori, messaggio: 'Errore: spunta la conferma sul consenso delle persone da chiamare.' }); return true; }
         if (!ok.length) { await mostra({ valori, messaggio: 'Errore: nessun numero valido nell\'elenco.' }); return true; }
