@@ -1,7 +1,7 @@
 // Chiamate in uscita (solo amministratore): l'assistente chiama i numeri che gli dai e fa le domande che scrivi.
 // Le richieste sono righe in archivio (stato in_coda → in_corso → finita…); il server voce le chiama una alla volta.
 import { CONFIG } from './config.mjs';
-import { elencaUscite, creaUscita, aggiorna, perId, perRiga, normalizza } from './db.mjs';
+import { elencaUscite, creaUscita, aggiorna, perId, perRiga, normalizza, elimina } from './db.mjs';
 import { oraLocale, parti, pad } from './tempo.mjs';
 import { puòChiamare, qualitaDa } from './crediti.mjs';
 
@@ -177,3 +177,19 @@ export async function avviaCoda() {
 }
 
 export const adesso = () => { const p = parti(new Date(), FUSO); return `${pad(p.d)}/${pad(p.m)} ${pad(p.h)}:${pad(p.mi)}`; };
+
+// Chiamate in entrata: una riga temporanea mostra la conversazione in diretta nel pannello e sparisce a fine chiamata
+export function nuovaDiretta(azienda, chi) {
+  let id = null, creando = null, ultimo = 0, testoFinale = '';
+  const scrivi = async (testo) => {
+    if (!id) {
+      creando ||= creaUscita({ riga: 'diretta', nome: azienda.nome, chi: chi || '', proprietario: azienda.id || '', stato: 'in_corso', trascrizione: testo, ultimoAgg: Date.now() }).then((r) => { id = r.id; return r; }).catch(() => null);
+      await creando; return;
+    }
+    await aggiorna(id, { trascrizione: testo, ultimoAgg: Date.now() }).catch(() => {});
+  };
+  return {
+    aggiorna(testo) { const ora = Date.now(); testoFinale = testo; if (ora - ultimo < 1500 && id) return; ultimo = ora; scrivi(String(testo).slice(-20000)); },
+    async fine() { try { await creando; if (id) await elimina(id); } catch {} },
+  };
+}

@@ -414,6 +414,7 @@ ${doppio.length ? `<div class="avviso" role="alert">Questo numero è usato anche
 ${navAdmin('attivita')}
 <button type="button" class="tour-fab" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>
 ${tour('tour-admin', PASSI_ADMIN, false)}
+<div id="live" aria-live="polite"></div>
 <div class="titolo"><div><h1>Le tue attività</h1><p class="sub">${aziende.length ? `${aziende.length} ${aziende.length === 1 ? 'attività' : 'attività'}, ${pronte} ${pronte === 1 ? 'pronta' : 'pronte'} a ricevere chiamate.` : 'Ogni attività ha un numero di telefono, un assistente e un calendario.'}</p></div><button type="button" data-apri="dlgNuova">${ico('plus')}Nuova attività</button></div>
 ${(() => { const da = aziende.filter((a) => statoNumero(a).codice === 'da_attivare'), ri = aziende.filter((a) => statoNumero(a).codice === 'da_rilasciare'); return da.length || ri.length ? `<div class="avviso" role="alert">${da.length ? `<b>Numeri da attivare su Twilio:</b> ${esc(da.map((a) => a.nome).join(', '))}. ` : ''}${ri.length ? `<b>Numeri da rilasciare:</b> ${esc(ri.map((a) => a.nome).join(', '))}.` : ''}</div>` : ''; })()}
 ${aziende.length ? `<div class="filtri"><div class="sch" role="group" aria-label="Filtra le attività"><button type="button" data-f="tutte" aria-pressed="true">Tutte<b>${aziende.length}</b></button><button type="button" data-f="pronte" aria-pressed="false">Pronte<b>${pronte}</b></button><button type="button" data-f="da" aria-pressed="false">Da completare<b>${aziende.length - pronte}</b></button></div>
@@ -436,7 +437,7 @@ ${aziende.length ? `<div class="filtri"><div class="sch" role="group" aria-label
 <ol style="padding-left:1.2em;margin:12px 0"><li>In Twilio <a href="https://console.twilio.com/us1/develop/phone-numbers/manage/incoming" target="_blank" rel="noopener">apri il numero</a>, sezione <b>Voice configuration</b>.</li><li>Alla voce <b>A call comes in</b> scegli <b>Webhook</b>, metodo <b>POST</b>.</li><li>Incolla questo indirizzo e salva.</li></ol>
 <div class="cod"><code>${esc(webhook)}</code><button type="button" class="sec" data-copia="${esc(webhook)}">Copia</button></div>
 <div class="azioni" style="margin-top:20px"><button type="button" data-chiudi>Chiudi</button></div></dialog>
-${COPIA_JS}${messaggioHtml(messaggio)}
+${LIVE_JS('/admin/uscita')}${COPIA_JS}${messaggioHtml(messaggio)}
 <script>
 document.addEventListener('click',function(e){var b=e.target.closest('[data-apri]');
  if(b){var d=document.getElementById(b.dataset.apri);if(b.dataset.id){d.querySelector('[name=elimina]').value=b.dataset.id;d.querySelector('.nome-el').textContent=b.dataset.nome}d.showModal();return}
@@ -735,6 +736,7 @@ export function paginaAzienda(a, { admin = false, messaggio = '', utente = null,
 
   return pagina(a.nome, `<div class="app largo">
 <div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span>${admin ? `<a class="btn sec pic" href="/admin">${ico('back')}Tutte le attività</a>` : ''}</div>
+<div id="live" aria-live="polite"></div>
 <div class="titolo"><div><h1>${esc(a.nome)}</h1><p class="sub">${esc(TIPI[a.tipo]?.etichetta || '')}</p></div><div class="azioni" style="margin:0">${BTN_TOUR()}<a class="btn sec" id="vai-uscita" href="/a/${esc(a.token)}/uscita">${ico('phone')}Chiamate in uscita</a></div></div>
 ${admin ? `<div class="card" role="status" style="border-color:var(--ac);margin-bottom:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between"><span><b>Stai guardando come amministratore.</b> Qui vedi i comandi per i crediti: l'utente non li vede.</span><a class="btn sec" href="?admin=1&vista=utente">Vedi come utente</a></div>` : (a.proprietario && !utente?.email ? '' : '')}<nav class="schede" id="schede" role="tablist" aria-label="Aree della scheda">${[['inizio', 'Inizio', 'home'], ['numero', 'Numero e crediti', 'euro'], ['assistente', 'Il tuo assistente', 'mic'], ['account', 'Account', 'shield']].map(([k, t, ic]) => `<button type="button" role="tab" class="scheda" id="t-${k}" data-scheda="${k}" aria-controls="p-${k}" aria-selected="false" tabindex="-1">${ico(ic)}<span>${t}</span></button>`).join('')}</nav>
 <div class="pannello" id="p-inizio" data-pannello="inizio" role="tabpanel" aria-labelledby="t-inizio">${percorsoUtente(a, utente, prova)}${a.proprietario ? '' : `<section class="card" id="sez-inizio"><header><h2>${fatti === passi.length ? 'Tutto pronto' : 'Per iniziare'}</h2><p>${fatti} di ${passi.length} passaggi completati</p><div class="barra"><i style="width:${Math.round((fatti / passi.length) * 100)}%"></i></div></header><ul class="passi">${lisPassi}</ul></section>`}
@@ -828,7 +830,7 @@ window.addEventListener('hashchange',daHash);
 if(!daHash()){var m=mem(),k=m&&m.getItem('scheda');vai(T.some(function(b){return b.dataset.scheda===k})?k:'inizio',true)}
 })();
 </script>
-${COPIA_JS}${messaggioHtml(messaggio, true)}
+${LIVE_JS('/a/' + a.token + '/uscita')}${COPIA_JS}${messaggioHtml(messaggio, true)}
 <button type="button" class="tour-fab su" data-tour aria-label="Visita guidata">${ico('help')}<span class="et">Visita guidata</span></button>${WA_BTN(true)}
 ${tour(admin ? 'tour-scheda-admin' : 'tour-utente', admin ? PASSI_SCHEDA_ADMIN : PASSI_UTENTE(admin), !admin && Boolean(a.proprietario))}
 <script>
