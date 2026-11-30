@@ -105,6 +105,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 .salva{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid var(--ln);padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:5}
 .salva div{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between}
 .salva span{color:var(--mu);font-size:.92rem}
+body:has(.salva){padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .lista{display:grid;gap:16px}
 .att h2{font-size:1.2rem}.att .riga{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .att .azioni{align-items:center}.att .azioni form{margin:0 0 0 auto}
