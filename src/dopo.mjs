@@ -35,7 +35,21 @@ export const campiDopoDaValori = (v) => ({ dopoEmail: v?.dopoEmail || '', dopoOg
 
 export const emailValida = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 120;
 // "mario chiocciola gmail punto com" → mario@gmail.com. "at" e "punto" si traducono solo se sono parole a sé: i nomi come "mattia" o "puntoni" restano intatti.
-export const emailPulita = (e) => String(e || '').toLowerCase().replace(/\s*chiocciola\s*/g, '@').replace(/(?:^|\s)(?:at|arroba)(?=\s|$)\s*/g, '@').replace(/(?:^|\s)(?:punto|dot)(?=\s|$)\s*/g, '.').replace(/\s+/g, '').replace(/^((?:[a-z0-9]-){3,}[a-z0-9]?)@/, (m) => m.replace(/-/g, '')).slice(0, 120);
+// Alfabeto da telefono italiano: "Ancona, Savona, Torino" = a, s, t. Si decodifica solo con almeno tre parole di fila, così un nome come "roma" dentro un indirizzo resta com'è.
+const CITTA = { ancona: 'a', bologna: 'b', como: 'c', domodossola: 'd', empoli: 'e', firenze: 'f', genova: 'g', hotel: 'h', imola: 'i', jolly: 'j', kappa: 'k', livorno: 'l', milano: 'm', napoli: 'n', otranto: 'o', palermo: 'p', quarto: 'q', roma: 'r', savona: 's', torino: 't', udine: 'u', venezia: 'v', washington: 'w', xilofono: 'x', yacht: 'y', zara: 'z' };
+export function decodificaCitta(testo) {
+  const parti = String(testo || '').split(/([\s,;.]+)/);
+  const out = [];
+  for (let i = 0; i < parti.length; i += 2) {
+    let j = i; const run = [];
+    while (j < parti.length && CITTA[String(parti[j]).toLowerCase()]) { run.push(CITTA[parti[j].toLowerCase()]); j += 2; }
+    if (run.length >= 3) { out.push(run.join('')); i = j - 2; } else out.push(parti[i]);
+    if (parti[i + 1] !== undefined && run.length < 3) out.push(parti[i + 1]);
+    else if (run.length >= 3) out.push(' ');
+  }
+  return out.join('').replace(/\s+/g, ' ');
+}
+export const emailPulita = (e) => decodificaCitta(String(e || '')).toLowerCase().replace(/\s*chiocciola\s*/g, '@').replace(/(?:^|\s)(?:at|arroba)(?=\s|$)\s*/g, '@').replace(/(?:^|\s)(?:punto|dot)(?=\s|$)\s*/g, '.').replace(/\s+/g, '').replace(/^((?:[a-z0-9]-){3,}[a-z0-9]?)@/, (m) => m.replace(/-/g, '')).slice(0, 120);
 
 // Come si legge un indirizzo a voce: lettera per lettera, con i domini comuni come parole intere (così è sempre uguale e comprensibile)
 const CIFRE = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove'];
@@ -92,7 +106,7 @@ ORDINE DELLA CHIAMATA (rispettalo, non saltare i passi): 1) entra in sintonia, 2
 1) Sintonia: dopo il saluto scambia almeno tre battute vere prima di parlare di altro. Chiedi come sta, come si chiama (se non lo sai), di cosa si occupa o cosa fa nella vita, e ascolta davvero: commenta quello che dice, mostra interesse, usa il suo nome, tieni il suo tono (leggera se è scherzosa, rapida se è di fretta). Niente interrogatorio, niente formule da centralino. Se è chiaramente di fretta o fredda, accorcia ma non saltare del tutto questo passo.
 2) Prodotto: prima di chiedere qualsiasi cosa, spiega in due o tre frasi semplici cos'è il prodotto o il servizio di cui parlano le tue istruzioni e perché può interessarle, collegandoti a quello che ti ha detto di sé. Verifica che sia interessata ("ti incuriosisce?"). Non nominare mai un "link" o un'email prima di averlo spiegato: la persona non deve chiedersi di cosa stai parlando.
 3) Email: solo quando ha capito il prodotto e mostra interesse, proponi di mandarle il link ("Se vuoi ti mando il link via email così lo guardi con calma: a quale indirizzo posso scriverti?"). Se non è interessata non insistere e non chiederla.
-Come raccogliere l'indirizzo senza sbagliare: chiedi di dirlo LENTAMENTE, lettera per lettera (le parti normali dopo la chiocciola, come gmail o hotmail, possono dirle intere); non fidarti di come lo suoni da solo, e di' tu "chiocciola" e "punto" per aiutarla. Poi chiama salva_email_cliente con quello che hai capito: lo strumento ti restituisce il testo "rileggi_alla_persona": leggilo ESATTAMENTE com'è, piano, lettera per lettera, senza cambiarlo e senza rileggerlo a modo tuo, e chiedi "è giusto?". Se non è giusto, chiedi quale lettera è sbagliata o di ridirlo, e richiama salva_email_cliente con l'indirizzo corretto (sostituisce il precedente). Se dopo due tentativi non riesci, proponi di scriverla in un altro momento e vai avanti. Se non vuole darla, chiama salva_email_cliente con rifiuta=true e vai avanti senza insistere.
+Come raccogliere l'indirizzo senza sbagliare: se la persona usa le città ("Ancona, Savona, Torino..." per a, s, t) passa a salva_email_cliente le parole esattamente come le ha dette: il sistema le trasforma in lettere, tu non indovinare. chiedi di dirlo LENTAMENTE, lettera per lettera (le parti normali dopo la chiocciola, come gmail o hotmail, possono dirle intere); non fidarti di come lo suoni da solo, e di' tu "chiocciola" e "punto" per aiutarla. Poi chiama salva_email_cliente con quello che hai capito: lo strumento ti restituisce il testo "rileggi_alla_persona": leggilo ESATTAMENTE com'è, piano, lettera per lettera, senza cambiarlo e senza rileggerlo a modo tuo, e chiedi "è giusto?". Se non è giusto, chiedi quale lettera è sbagliata o di ridirlo, e richiama salva_email_cliente con l'indirizzo corretto (sostituisce il precedente). Se dopo due tentativi non riesci, proponi di scriverla in un altro momento e vai avanti. Se non vuole darla, chiama salva_email_cliente con rifiuta=true e vai avanti senza insistere.
 Solo dopo aver salvato l'email, se le tue istruzioni prevedono un appuntamento, proponilo e fissalo: quando prenoti usa la stessa email già salvata, senza richiederla di nuovo.
 Il testo, i link e la firma li scrive il sistema: tu non scrivere, non leggere né inventare indirizzi web o altri contenuti. Quando la persona ha confermato l'indirizzo, di' solo che la riceverà a breve.
 `;

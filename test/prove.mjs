@@ -592,6 +592,8 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal(emailPulita('astevisitechiocciolagmail.com'), 'astevisite@gmail.com');
   assert.equal(emailPulita('puntoni at libero punto it'), 'puntoni@libero.it');
   assert.equal(emailPulita('a-s-v-i-s-i-t-e-@gmail.com'), 'asvisite@gmail.com');
+  assert.equal(emailPulita('Ancona, Savona, Torino, Empoli, Venezia, Imola, Savona, Imola, Torino, Empoli chiocciola gmail.com'), 'astevisite@gmail.com');
+  assert.equal(emailPulita('roma chiocciola gmail punto com'), 'roma@gmail.com');
   assert.equal(emailPulita('anna-maria@gmail.com'), 'anna-maria@gmail.com');
   assert.equal(leggiEmail('astevisite@gmail.com'), 'a, s, t, e, v, i, s, i, t, e, chiocciola, gmail, punto, com');
   assert.equal(leggiEmail('anna_85@x.it'), 'a, n, n, a, trattino basso, otto, cinque, chiocciola, x, punto, it');

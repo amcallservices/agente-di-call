@@ -220,7 +220,7 @@ export function gestisciV1(chiamata, azienda) {
     if (chiudereDopo) return;
     chiudereDopo = true;
     await chiamata.finitoDiParlare();
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((r) => setTimeout(r, 1500));
     chiamata.riaggancia();
   }
 
