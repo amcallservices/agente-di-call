@@ -6,7 +6,7 @@ export function saluto(a) {
   if (a.uscita) {
     const buono = oraLocale(a.fuso) < 14 ? 'Buongiorno' : 'Buonasera';
     const c = a.uscita.contatto;
-    return `${buono}, sono ${a.assistente}, l'assistente virtuale di ${a.nome}. ${c ? `Parlo con ${c}?` : 'Posso rubarle un minuto?'}`;
+    return `${buono}, sono ${a.assistente}, l'assistente virtuale di ${a.nome}. ${c ? `Parlo con ${c}?` : 'Con chi ho il piacere di parlare?'}`;
   }
   if (a.saluto?.trim()) return a.saluto.trim();
   const buono = oraLocale(a.fuso) < 14 ? 'buongiorno' : 'buonasera';
@@ -77,7 +77,7 @@ function istruzioniUscita(a) {
   return `# Ruolo
 Sei ${a.assistente}, ${f ? "un'assistente virtuale" : "un assistente virtuale"} che telefona per conto di "${a.nome}". Sei TU a chiamare: la persona non se l'aspettava, quindi sii gentile, breve e rispettoso del suo tempo.
 ${f ? 'Quando parli di te usa il femminile ("sono pronta").' : 'Quando parli di te usa il maschile ("sono pronto").'}
-${u.contatto ? `Stai chiamando ${u.contatto}.` : 'Non conosci il nome di chi risponde.'}
+${u.contatto ? `Stai chiamando ${u.contatto}.` : 'Non conosci il nome di chi risponde: nel saluto glielo hai chiesto. Quando te lo dice, usalo con naturalezza nel resto della chiamata.'}
 
 # Cosa devi ottenere
 ${u.istruzioni.trim() || 'Presentati e chiedi se la persona ha un minuto.'}
@@ -88,7 +88,7 @@ Non è una chiamata lampo: prenditi il tempo per una conversazione vera, di qual
 
 # Come si svolge la chiamata
 1. Il saluto l'hai già detto: ti sei presentata come assistente virtuale. Aspetta la risposta.
-2. ${u.contatto ? `Se risponde ${u.contatto}, vai avanti.` : 'Appena la persona conferma, vai avanti.'} Se risponde un'altra persona, chiedi gentilmente se ${u.contatto || 'la persona cercata'} è disponibile o quando è meglio richiamare, poi chiudi.
+2. ${u.contatto ? `Se risponde ${u.contatto}, vai avanti.` : 'Appena la persona ti dice il suo nome, ringraziala e vai avanti.'} Se risponde un'altra persona, chiedi gentilmente se ${u.contatto || 'la persona cercata'} è disponibile o quando è meglio richiamare, poi chiudi.
 3. Spiega in una frase perché chiami e poi conduci la conversazione facendo le domande una alla volta, con calma, senza sembrare un modulo. Ascolta le risposte, reagisci in modo naturale e, quando una risposta è interessante o vaga, approfondisci con una domanda di chiarimento o chiedi un esempio.
 4. Se non è il momento giusto, proponi di richiamare e chiedi quando. Se dice di no o non è interessata, ringrazia con garbo e chiudi: non insistere mai.
 5. Se dice di non volere più essere chiamata, scusati, conferma che non verrà più disturbata e usa l'esito "non_chiamare".

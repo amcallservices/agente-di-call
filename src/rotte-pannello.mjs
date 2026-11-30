@@ -243,7 +243,7 @@ export async function gestisciPannello(req, res, url) {
         const numero = leggiNumero(valori.mio);
         if (!numero) { await mostra({ valori, messaggio: 'Errore: inserisci il tuo numero con il prefisso (+39…).' }); return true; }
         if (numero === comune.da) { await mostra({ valori, messaggio: 'Errore: il numero da cui chiama deve essere il numero Twilio, diverso dal tuo cellulare.' }); return true; }
-        await metti([{ nome: 'Prova sul mio telefono', numero }], { ...comune, prova: true });
+        await metti([{ nome: '', numero }], { ...comune, prova: true });
         const esito = await avvisa();
         await mostra({ valori, messaggio: /avviata|già/.test(esito) ? 'Sto chiamando il tuo telefono: rispondi tra pochi secondi.' : `Errore: non riesco ad avviare la chiamata (${esito}).` });
         return true;
@@ -399,7 +399,7 @@ export async function gestisciPannello(req, res, url) {
         const numero = leggiNumero(valori.mio);
         if (!numero) { await mostra({ valori, messaggio: 'Errore: inserisci il tuo numero con il prefisso (+39…).' }); return true; }
         if (numero === comune.da) { await mostra({ valori, messaggio: 'Errore: il tuo cellulare deve essere diverso dal numero dell\'attività.' }); return true; }
-        await metti([{ nome: 'Prova sul mio telefono', numero }], { ...comune, prova: true });
+        await metti([{ nome: '', numero }], { ...comune, prova: true });
         const esito = await avvisa();
         await mostra({ valori, messaggio: /avviata|già/.test(esito) ? 'Sto chiamando il tuo telefono: rispondi tra pochi secondi.' : `Errore: non riesco ad avviare la chiamata (${esito}).` });
         return true;
