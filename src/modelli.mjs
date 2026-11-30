@@ -26,6 +26,32 @@ export const TIPI = {
     orari: orari(FERIALE_PIENO),
     regole: '',
   },
+  callcenter: {
+    etichetta: 'Call center (presa appuntamenti per conto di un\'azienda)',
+    suggerimenti: ['Qual è il motivo della richiesta?', 'Preferisce essere richiamato o venire di persona?', 'Qual è il suo numero per le conferme?', 'Ha un recapito email?', 'In che fascia oraria è più comodo?'],
+    parola: 'appuntamento',
+    capacita: 3,
+    passo: 15,
+    servizi: [{ nome: 'Consulenza', durata: 30 }, { nome: 'Appuntamento con un operatore', durata: 20 }],
+    orari: orari([['09:00', '13:00'], ['14:00', '18:00']]),
+    regole: `- Rispondi a nome dell'azienda indicata nelle informazioni e il tuo compito principale è fissare appuntamenti: capisci cosa serve, scegli il servizio giusto e proponi gli orari liberi.
+- Raccogli sempre nome e cognome, numero di telefono per le conferme e il motivo della richiesta, e scrivili nelle note.
+- Se la persona vuole parlare con un operatore subito o la richiesta esce da ciò che sai, prendi nome, numero e motivo e di' che verrà richiamata nel più breve tempo possibile.
+- Non prometti prezzi, sconti o tempi che non sono nelle informazioni.`,
+  },
+  immobiliare: {
+    etichetta: 'Agenzia immobiliare',
+    suggerimenti: ['Cerca in affitto o in acquisto?', 'In quale zona?', 'Che budget ha a disposizione?', 'Quante camere cerca?', 'Qual è il riferimento dell\'annuncio?'],
+    parola: 'appuntamento',
+    capacita: 3,
+    passo: 30,
+    servizi: [{ nome: 'Visita a un immobile', durata: 45 }, { nome: 'Consulenza in agenzia', durata: 30 }, { nome: 'Valutazione del tuo immobile', durata: 60 }],
+    orari: orari([['09:00', '13:00'], ['15:00', '19:00']], [['09:30', '13:00']]),
+    regole: `- Capisci subito se la persona vuole visitare un immobile, cercare casa, vendere o affittare il suo: scegli il servizio giusto.
+- Se chiede di un annuncio, chiedi il riferimento o la via e scrivilo nelle note. Descrivi gli immobili solo con ciò che è scritto nelle informazioni.
+- Raccogli nome, cognome, numero di telefono e, per chi cerca, zona, budget e se è affitto o acquisto, e scrivili nelle note.
+- Non prometti prezzi, trattative, disponibilità di un immobile o valutazioni: di' che ne parlerà l'agente durante l'appuntamento.`,
+  },
   medico: {
     etichetta: 'Studio medico / dentistico',
     suggerimenti: ['È la prima volta che viene nel nostro studio?', 'Preferisce la mattina o il pomeriggio?', 'Ha un recapito email per le comunicazioni?'],
