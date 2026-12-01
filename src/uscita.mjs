@@ -156,7 +156,7 @@ const auth = () => 'Basic ' + Buffer.from(`${process.env.TWILIO_ACCOUNT_SID}:${p
 export const twilioPronto = () => Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
 
 // Il numero italiano (+39) passa da Zadarma, quello americano da Twilio. Finché Zadarma non è configurata sul server, tutto resta su Twilio come prima.
-export const viaZadarma = (r) => fornitoreDi(r.da) === 'zadarma' && zadarmaPronto() && Boolean(process.env.ZADARMA_INTERNO && CONFIG.openaiKey && process.env.OPENAI_WEBHOOK_SECRET);
+export const viaZadarma = (r) => fornitoreDi(r.da, r.fornitore) === 'zadarma' && zadarmaPronto() && Boolean(process.env.ZADARMA_INTERNO && CONFIG.openaiKey && process.env.OPENAI_WEBHOOK_SECRET);
 export const uscitaPronta = () => twilioPronto() || zadarmaPronto();
 
 // Zadarma chiama il cliente e, se risponde, lo collega a OpenAI: la chiamata arriva dal webhook SIP e si abbina a questa riga
