@@ -3,7 +3,7 @@
 // una sola volta per sessione, sia dal ritorno dell'utente sia dal webhook.
 import { createHash } from 'node:crypto';
 import { CONFIG } from './config.mjs';
-import { PACCHETTI, NUMERO, regola, abbonamentoValido } from './crediti.mjs';
+import { PACCHETTI, NUMERI, FORNITORI, regola, abbonamentoValido } from './crediti.mjs';
 import { creaUscita, elencaRighe, perId, aggiorna } from './db.mjs';
 import { avvisaAdmin } from './account.mjs';
 
@@ -47,14 +47,16 @@ export async function accreditaSessione(sessionId) {
 
 // ── Numero virtuale: abbonamento mensile. Lo stato si legge sempre da Stripe, mai da quello che arriva dal browser ──
 const MAIL_FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
-export async function creaCheckoutNumero(attivita, email) {
+export async function creaCheckoutNumero(attivita, email, tipo = 'it') {
+  const n = NUMERI[tipo];
+  if (!n) throw new Error('numero non valido');
   const corpo = new URLSearchParams({
     mode: 'subscription', locale: 'it', client_reference_id: attivita.id,
-    'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': 'eur', 'line_items[0][price_data][unit_amount]': String(NUMERO.euro * 100),
+    'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': 'eur', 'line_items[0][price_data][unit_amount]': String(n.euro * 100),
     'line_items[0][price_data][recurring][interval]': 'month',
-    'line_items[0][price_data][product_data][name]': 'Numero virtuale Agente di call',
+    'line_items[0][price_data][product_data][name]': `${n.nome} Agente di call`,
     'line_items[0][price_data][product_data][description]': `Numero di telefono dedicato per ${attivita.nome}. Disdici quando vuoi dalla tua scheda.`,
-    'metadata[attivita]': attivita.id, 'metadata[tipo]': 'numero', 'subscription_data[metadata][attivita]': attivita.id, 'subscription_data[metadata][tipo]': 'numero',
+    'metadata[attivita]': attivita.id, 'metadata[tipo]': 'numero', 'metadata[numeroTipo]': tipo, 'subscription_data[metadata][attivita]': attivita.id, 'subscription_data[metadata][tipo]': 'numero', 'subscription_data[metadata][numeroTipo]': tipo,
     success_url: `${CONFIG.urlPubblico}/a/${attivita.token}?numero=ok&sid={CHECKOUT_SESSION_ID}`,
     cancel_url: `${CONFIG.urlPubblico}/a/${attivita.token}?annullato=1`,
   });
@@ -67,15 +69,17 @@ export async function sincronizzaAbbonamento(subId) {
   if (!/^sub_[A-Za-z0-9_]+$/.test(String(subId || ''))) return null;
   const s = await api(`subscriptions/${subId}`);
   const voce = s.items?.data?.[0];
-  if (s.metadata?.tipo !== 'numero' || voce?.price?.unit_amount !== NUMERO.euro * 100 || voce?.price?.currency !== 'eur' || voce?.price?.recurring?.interval !== 'month') return null;
+  // il tipo (americano/italiano) vale solo se l'importo pagato è quello di listino; gli abbonamenti vecchi, senza tipo, sono quelli da 50 €
+  const tipo = NUMERI[s.metadata?.numeroTipo] ? s.metadata.numeroTipo : 'it';
+  if (s.metadata?.tipo !== 'numero' || voce?.price?.unit_amount !== NUMERI[tipo].euro * 100 || voce?.price?.currency !== 'eur' || voce?.price?.recurring?.interval !== 'month') return null;
   const a = await perId(s.metadata?.attivita);
   if (!a || a.riga) return null;
   const fine = (s.current_period_end || voce.current_period_end || 0) * 1000;
   const prima = abbonamentoValido(a);
-  const nuovo = { id: s.id, stato: s.status, disdetta: Boolean(s.cancel_at_period_end || s.cancel_at), fine };
+  const nuovo = { id: s.id, tipo, stato: s.status, disdetta: Boolean(s.cancel_at_period_end || s.cancel_at), fine };
   const agg = await aggiorna(a.id, { abbonamento: nuovo });
-  if (abbonamentoValido(agg) && !prima && !agg.numero) await avvisaAdmin('Numero virtuale da attivare', `${agg.nome} (${agg.emailAccount || 'senza email'}) ha acquistato il numero virtuale. Crealo su Twilio, collegalo al webhook e assegnalo nella sua scheda: ${CONFIG.urlPubblico}/a/${agg.token}`);
-  if (prima && !abbonamentoValido(agg) && agg.numero) await avvisaAdmin('Numero virtuale da rilasciare', `L'abbonamento di ${agg.nome} è terminato: rilascia il numero ${agg.numero} su Twilio e toglilo dalla sua scheda: ${CONFIG.urlPubblico}/a/${agg.token}`);
+  if (abbonamentoValido(agg) && !prima && !agg.numero) await avvisaAdmin('Numero virtuale da attivare', `${agg.nome} (${agg.emailAccount || 'senza email'}) ha acquistato il ${NUMERI[tipo].nome.toLowerCase()}. Crealo su ${FORNITORI[NUMERI[tipo].fornitore]}, collegalo al server e assegnalo nella sua scheda: ${CONFIG.urlPubblico}/a/${agg.token}`);
+  if (prima && !abbonamentoValido(agg) && agg.numero) await avvisaAdmin('Numero virtuale da rilasciare', `L'abbonamento di ${agg.nome} è terminato: rilascia il numero ${agg.numero} su ${FORNITORI[NUMERI[tipo].fornitore]} e toglilo dalla sua scheda: ${CONFIG.urlPubblico}/a/${agg.token}`);
   return agg;
 }
 export async function sincronizzaSessioneNumero(sessionId) {

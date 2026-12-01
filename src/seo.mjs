@@ -1,6 +1,6 @@
 // SEO, AEO e AI: dati strutturati, robots.txt, sitemap.xml, llms.txt e manifest. Solo le pagine pubbliche si indicizzano.
 import { CONFIG } from './config.mjs';
-import { PACCHETTI, NUMERO, TARIFFE } from './crediti.mjs';
+import { PACCHETTI, NUMERI, TARIFFE } from './crediti.mjs';
 
 export const NOME_SITO = 'Agente di call';
 export const DESCRIZIONE = 'Assistente vocale con intelligenza artificiale per studi medici, parrucchieri, ristoranti, officine, palestre, agenzie immobiliari, call center e altre attività: risponde alle chiamate in entrata, fa chiamate in uscita ai tuoi clienti, prende gli appuntamenti su Google Calendar e parla in italiano.';
@@ -15,7 +15,7 @@ export const FAQ = [
   ['Che cos\'è Agente di call?', 'È un assistente telefonico con intelligenza artificiale per le piccole attività. Risponde alle chiamate dei clienti, dà le informazioni che hai scritto tu (orari, prezzi, indirizzo) e prende gli appuntamenti nel tuo Google Calendar.'],
   ['Per quali attività va bene?', 'Studi medici, parrucchieri, centri estetici, ristoranti, officine, palestre, veterinari, studi professionali, tecnici a domicilio, agenzie immobiliari, call center per la presa appuntamenti e centri di formazione. Con il tipo "personalizzato" puoi descrivere tu cosa deve dire o insegnare l\'assistente.'],
   ['Il cliente capisce di parlare con un\'intelligenza artificiale?', 'Sì. L\'assistente si presenta subito come assistente virtuale e parla in italiano in modo naturale.'],
-  ['Quanto costa?', `Servono un numero di telefono dedicato, ${NUMERO.euro} € al mese, e i crediti, che compri a pacchetti da ${PACCHETTI[0].euro} € (${PACCHETTI[0].crediti} crediti, circa ${minuti} minuti di chiamata in entrata). I crediti si consumano solo quando l'assistente parla.`],
+  ['Quanto costa?', `Servono un numero di telefono dedicato (americano ${NUMERI.us.euro} € al mese o italiano ${NUMERI.it.euro} € al mese) e i crediti, che compri a pacchetti da ${PACCHETTI[0].euro} € (${PACCHETTI[0].crediti} crediti, circa ${minuti} minuti di chiamata in entrata). I crediti si consumano solo quando l'assistente parla.`],
   ['Posso provarlo prima di attivare il numero?', 'Sì. Dopo la registrazione e l\'acquisto dei crediti puoi parlare con il tuo assistente dal browser, come farebbe un cliente, anche prima di avere il numero.'],
   ['Come prende gli appuntamenti?', 'Collegando il tuo Google Calendar. L\'assistente legge i tuoi impegni solo per proporre gli orari liberi e crea l\'evento quando il cliente conferma.'],
   ['Fa chiamate in entrata e in uscita?', 'Sì, entrambe. In entrata risponde ai clienti che chiamano il tuo numero. In uscita chiama lui: conferma o ricorda un appuntamento, richiama chi ha disdetto, fa un sondaggio. Scegli tu le istruzioni e le domande, poi nel registro trovi l\'esito di ogni chiamata. Anche le chiamate in uscita si provano dal browser.'],
@@ -31,7 +31,8 @@ export function datiStrutturati(base) {
       '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: NOME_SITO, url: u('/'), description: DESCRIZIONE,
       applicationCategory: 'BusinessApplication', operatingSystem: 'Web', inLanguage: 'it-IT',
       offers: [
-        { '@type': 'Offer', name: 'Numero di telefono dedicato (al mese)', price: String(NUMERO.euro), priceCurrency: 'EUR' },
+        { '@type': 'Offer', name: 'Numero di telefono americano (al mese)', price: String(NUMERI.us.euro), priceCurrency: 'EUR' },
+        { '@type': 'Offer', name: 'Numero di telefono italiano (al mese)', price: String(NUMERI.it.euro), priceCurrency: 'EUR' },
         { '@type': 'Offer', name: `Pacchetto di ${PACCHETTI[0].crediti} crediti`, price: String(PACCHETTI[0].euro), priceCurrency: 'EUR' },
       ],
     },
@@ -63,7 +64,7 @@ Agente di call è un servizio italiano per piccole attività. Un assistente voca
 - [Termini di servizio](${base}/termini): condizioni del servizio
 
 ## Prezzi
-- Numero di telefono dedicato: ${NUMERO.euro} € al mese
+- Numero di telefono dedicato: americano ${NUMERI.us.euro} € al mese, italiano ${NUMERI.it.euro} € al mese
 - Crediti a pacchetti, da ${PACCHETTI[0].euro} € (${PACCHETTI[0].crediti} crediti); si consumano al minuto solo durante le chiamate
 
 ## Domande frequenti

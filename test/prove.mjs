@@ -417,6 +417,8 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
     assert.equal(await pg.creaCheckoutNumero(a, 'x@y.it'), 'https://checkout.stripe.com/c/pay/cs_num');
     const c = new URLSearchParams(chiamate[0][2]);
     assert.equal(c.get('mode'), 'subscription'); assert.equal(c.get('line_items[0][price_data][unit_amount]'), '5000'); assert.equal(c.get('line_items[0][price_data][recurring][interval]'), 'month'); assert.equal(c.get('subscription_data[metadata][attivita]'), a.id);
+    await pg.creaCheckoutNumero(a, 'x@y.it', 'us'); const cu = new URLSearchParams(chiamate[chiamate.length - 1][2]); assert.equal(cu.get('line_items[0][price_data][unit_amount]'), '1000'); assert.equal(cu.get('metadata[numeroTipo]'), 'us'); assert.equal(cu.get('subscription_data[metadata][numeroTipo]'), 'us');
+    await assert.rejects(() => pg.creaCheckoutNumero(a, 'x@y.it', 'xx'));
     assert.equal(await pg.sincronizzaAbbonamento('sub_falso'), null); // importo diverso: non è il nostro prodotto
     assert.equal(await pg.sincronizzaAbbonamento('../x'), null);
     await pg.sincronizzaSessioneNumero('cs_sub');
@@ -461,10 +463,10 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const scheda = `/a/${utente.attivitaToken}`;
   // solo utente
   let h = await (await chiedi(scheda, { headers: { cookie: cookieUtente } })).text();
-  assert.ok(/name="pacchetto"/.test(h) && /Attiva il numero a 50/.test(h) && !/Gestione crediti/.test(h) && !/Aggiungi crediti/.test(h));
+  assert.ok(/name="pacchetto"/.test(h) && /Numero italiano a 50 € al mese/.test(h) && /Numero americano a 10 € al mese/.test(h) && !/Gestione crediti/.test(h) && !/Aggiungi crediti/.test(h));
   // utente con anche il cookie dell'amministratore nello stesso browser: vale l'utente
   h = await (await chiedi(scheda, { headers: { cookie: `${cookieAdmin}; ${cookieUtente}` } })).text();
-  assert.ok(/name="pacchetto"/.test(h) && /Attiva il numero a 50/.test(h) && !/Gestione crediti/.test(h) && !/Aggiungi crediti/.test(h));
+  assert.ok(/name="pacchetto"/.test(h) && /Numero italiano a 50 € al mese/.test(h) && /Numero americano a 10 € al mese/.test(h) && !/Gestione crediti/.test(h) && !/Aggiungi crediti/.test(h));
   // con i due cookie non può aggiungersi crediti
   const post = await chiedi(scheda, { method: 'POST', headers: { cookie: `${cookieAdmin}; ${cookieUtente}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'azione=crediti&op=aggiungi&crediti=500' });
   assert.equal(post.status, 403);
@@ -799,4 +801,18 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.deepEqual(numeroDaSip('sip:3331234567@x'), ['+393331234567']);
   assert.deepEqual(numeroDaSip('sip:proj_abc123@sip.api.openai.com'), []);
   console.log('✅ chiamate SIP: firma webhook e numeri ok');
+}
+
+// ── Due numeri (americano Twilio 10 €, italiano Zadarma 50 €) e fornitore ──
+{
+  const { NUMERI, fornitoreDi, tipoNumero, statoNumero } = await import('../src/crediti.mjs');
+  assert.equal(NUMERI.us.euro, 10); assert.equal(NUMERI.it.euro, 50);
+  assert.equal(fornitoreDi('+39 0575 123456'), 'zadarma'); assert.equal(fornitoreDi('+12244458963'), 'twilio'); assert.equal(fornitoreDi(''), 'twilio');
+  assert.equal(fornitoreDi('+390575123456', 'twilio'), 'twilio', 'la scelta dell\'amministratore vale più del prefisso');
+  assert.equal(fornitoreDi('+12244458963', 'zadarma'), 'zadarma'); assert.equal(fornitoreDi('+12244458963', 'boh'), 'twilio');
+  assert.equal(tipoNumero({ abbonamento: { tipo: 'us' } }), 'us'); assert.equal(tipoNumero({ abbonamento: {} }), 'it');
+  const paga = (tipo) => ({ proprietario: 'u1', abbonamento: { stato: 'active', tipo, fine: Date.now() + 1e9 } });
+  assert.match(statoNumero(paga('us')).testo, /da attivare su Twilio/); assert.match(statoNumero(paga('it')).testo, /da attivare su Zadarma/);
+  assert.equal(statoNumero({ proprietario: 'u1', numero: '+390575123456' }).codice, 'assegnato', 'l\'amministratore può assegnare il numero senza pagamento');
+  console.log('✅ numeri americano e italiano, fornitore ok');
 }

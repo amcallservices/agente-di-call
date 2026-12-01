@@ -12,7 +12,7 @@ import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, s
 import { avvisaAdmin, utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, inviaEmail, ipDa, limite } from './account.mjs';
 import { FILE_MARCHIO } from './marchio.mjs';
 import { baseUrl, robotsTxt, sitemapXml, llmsTxt, manifestJson } from './seo.mjs';
-import { regola, impostaPiano, bloccoUso, bloccoProva, MOTIVI, aCrediti, saldo, tariffa } from './crediti.mjs';
+import { regola, impostaPiano, bloccoUso, bloccoProva, MOTIVI, aCrediti, saldo, tariffa, NUMERI } from './crediti.mjs';
 import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaDiretta, paginaUscitaUtente, paginaAccesso } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
@@ -99,6 +99,7 @@ async function salvaDalForm(a, p, admin) {
       orari: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((g) => [g, leggiFasce(p[`g${g}`])])),
     });
     if (admin && 'numero' in p) patch.numero = taglia(p.numero, 20);
+    if (admin && 'fornitore' in p) patch.fornitore = ['twilio', 'zadarma'].includes(p.fornitore) ? p.fornitore : '';
   }
   if ('calendarioId' in p) patch.calendarioId = taglia(p.calendarioId, 200) || 'primary';
   if ('dopoForm' in p) patch.dopo = leggiDopo(p);
@@ -388,7 +389,7 @@ export async function gestisciPannello(req, res, url) {
     try {
       if (!pagamentiAttivi()) throw new Error('i pagamenti non sono ancora attivi');
       const p = await corpo(req);
-      if (p.azione === 'acquista') { if (a.abbonamento && ['active', 'trialing'].includes(a.abbonamento.stato)) throw new Error('hai già il numero'); vai(res, await creaCheckoutNumero(a, u.email)); return true; }
+      if (p.azione === 'acquista') { if (a.abbonamento && ['active', 'trialing'].includes(a.abbonamento.stato)) throw new Error('hai già il numero'); vai(res, await creaCheckoutNumero(a, u.email, NUMERI[p.tipo] ? p.tipo : 'it')); return true; }
       if (p.azione === 'disdici' || p.azione === 'riattiva') { await cambiaDisdetta(a, p.azione === 'disdici'); vai(res, `/a/${a.token}?numero=${p.azione}`); return true; }
       throw new Error('azione non valida');
     } catch (e) { html(res, paginaAzienda(a, { admin: false, utente: u, messaggio: `Errore: ${e.message}` })); }
