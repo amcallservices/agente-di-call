@@ -248,7 +248,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(Math.abs(mini - (600 * 0.6 + 400 * 0.06 + 50 * 2.4 + 2000 * 10 + 1000 * 20) / 1e6) < 1e-12);
   assert.ok(c.costoOpenAI('gpt-realtime', conto) > mini);
   assert.equal(c.costoTwilio('entrata', '+390212345', 61), 2 * 0.004);
-  assert.equal(c.costoTwilio('uscita', '+393331234567', 30), 0.0445);
+  assert.equal(c.costoTwilio('uscita', '+393331234567', 30), 0.0476);
   assert.equal(c.costoTwilio('prova', '', 100), 0);
   const { paginaRegistro } = await import('../src/pannello.mjs');
   const h = paginaRegistro([{ quando: new Date().toISOString(), azienda: 'A', direzione: 'entrata', durataS: 75, modello: 'm', costo: 0.05, costoOpenAI: 0.04, costoTwilio: 0.01, operazioni: [{ nome: 'prenota', ok: true, dettaglio: 'Visita' }], uso: conto }]);

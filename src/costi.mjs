@@ -7,8 +7,10 @@ const PREZZI = {
   mini: { tIn: 0.6, tInC: 0.06, tOut: 2.4, aIn: 10, aInC: 0.3, aOut: 20 },
   pieno: { tIn: 4, tInC: 0.4, tOut: 24, aIn: 32, aInC: 0.4, aOut: 64 },
 };
-// $ al minuto Twilio (listino Italia): ricevere su numero locale, chiamare fisso, chiamare cellulare
-export const TWILIO = { entrata: 0.004, uscitaFisso: 0.0168, uscitaMobile: 0.0445 };
+// $ al minuto Twilio (listino Italia): ricevere su numero locale, chiamare fisso, chiamare cellulare.
+// Conferma del supporto Twilio (ticket 30543220, 1/12/2026): verso i cellulari italiani il prezzo dipende dal paese del numero chiamante:
+// USA/Canada 0,0476, altro SEE 0,0445, numero italiano 0,3473 (rotta "Italy - Mobile", la più cara). Con il numero USA di oggi si paga 0,0476.
+export const TWILIO = { entrata: 0.004, uscitaFisso: 0.0168, uscitaMobile: 0.0476 };
 
 export const nuovoConto = () => ({ tIn: 0, tInC: 0, aIn: 0, aInC: 0, tOut: 0, aOut: 0 });
 
