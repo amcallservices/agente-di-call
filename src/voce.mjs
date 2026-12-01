@@ -11,7 +11,7 @@ import { modelloDi } from './volume.mjs';
 import { elenca, perNumero, perToken, conSupabase } from './db.mjs';
 import { paginaProvaBrowser } from './prova-browser.mjs';
 import { gestisciPannello } from './rotte-pannello.mjs';
-import { aziendaDaRiga, avviaCoda, fineChiamata, twilioPronto, recuperaInterrotte, riprendiCoda, riagganciaChiamata, rimandaEmail } from './uscita.mjs';
+import { aziendaDaRiga, avviaCoda, avanzaElenchi, fineChiamata, twilioPronto, recuperaInterrotte, riprendiCoda, riagganciaChiamata, rimandaEmail } from './uscita.mjs';
 import { perId, aggiorna } from './db.mjs';
 
 if (CONFIG.urlPubblico && !process.env.SEGRETO) console.warn('⚠️ Manca SEGRETO: il webhook ha un indirizzo facile da indovinare.');
@@ -76,6 +76,7 @@ const server = http.createServer(async (req, res) => {
     // ── Chiamate in uscita (le prepara l'amministratore dal pannello; qui si eseguono) ──
     // Il pannello avvisa che c'è qualcosa in coda: si chiamano solo richieste già salvate dall'amministratore.
     if (req.method === 'POST' && url.pathname === `/uscita/${CONFIG.segreto}/avvia`) {
+      await avanzaElenchi().catch((e) => console.error('elenchi:', e.message));
       return risposta(res, 200, 'text/plain; charset=utf-8', await avviaCoda());
     }
     if (req.method === 'POST' && url.pathname === `/uscita/${CONFIG.segreto}/chiudi`) {

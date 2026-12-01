@@ -5,7 +5,7 @@ import { importaStorico, csvChiamate, csvOperazioni, csvRiepilogo, csvTutto } fr
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita, elencaRighe } from './db.mjs';
-import { fasceDa, leggiContatti, leggiNumero, metti, giàInviata, calendarioUscita, orariDa } from './uscita.mjs';
+import { fasceDa, leggiContatti, leggiNumero, metti, giàInviata, calendarioUscita, orariDa, creaElenco, elenchiDi, gestisciElenco } from './uscita.mjs';
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
 import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, sincronizzaAbbonamento, sincronizzaSessioneNumero, cambiaDisdetta } from './pagamenti.mjs';
@@ -108,6 +108,7 @@ async function salvaDalForm(a, p, admin) {
 const risposta = (res, codice, tipo, testo, extra = {}) => { res.writeHead(codice, { 'Content-Type': tipo, 'Cache-Control': 'no-store', ...extra }); res.end(testo); };
 const inDiretta = (righe) => JSON.stringify({ chiamate: righe.filter((r) => r.stato === 'in_corso' && (r.riga === 'diretta' ? Date.now() - (r.ultimoAgg || 0) < 300000 : Date.now() - (Date.parse(r.chiamataIl || r.creataIl) || 0) < 20 * 60000)).map((r) => ({ id: r.id, chi: r.riga === 'diretta' ? `${r.nome || 'Chiamata'}${r.chi ? ` · da ${r.chi}` : ''} (in entrata)` : (r.contatto || r.destinatario || 'Prova'), trascrizione: r.trascrizione || '' })) });
 const mandaEmail = async (id, email = '') => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/email?id=${encodeURIComponent(id)}&email=${encodeURIComponent(String(email).slice(0, 160))}`, { method: 'POST', signal: AbortSignal.timeout(20000) }).then((r) => r.text()).catch(() => 'il server delle chiamate non risponde');
+const avvisaCoda = () => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/avvia`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'errore');
 const chiudiChiamata = async (id) => fetch(`${CONFIG.urlVoce}/uscita/${CONFIG.segreto}/chiudi?id=${encodeURIComponent(id)}`, { method: 'POST', signal: AbortSignal.timeout(8000) }).then((r) => r.text()).catch(() => 'il server delle chiamate non risponde');
 const html = (res, testo, extra) => risposta(res, 200, 'text/html; charset=utf-8', testo, extra);
 // Dopo un POST riuscito si torna con un redirect (POST/Redirect/GET): ricaricare la pagina non rimanda il modulo, quindi non riparte nessuna chiamata.
@@ -224,7 +225,7 @@ export async function gestisciPannello(req, res, url) {
         if (extra.valori) { const c = await calendarioUscita(true); await aggiorna(c.id, { bozzaUscita: extra.valori }).catch(() => {}); }
         vai(res, `${percorso}?msg=${encodeURIComponent(extra.messaggio)}`); return;
       }
-      html(res, paginaUscita((await elencaUscite()).filter((r) => !r.proprietario), { twilio, calendario: cal0, valori: cal0?.bozzaUscita || {}, messaggio: q.get('msg') || q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Errore: collegamento di Google non riuscito, riprova.' : '', ...extra }));
+      html(res, paginaUscita((await elencaUscite()).filter((r) => !r.proprietario), { twilio, elenchi: await elenchiDi(''), attivitaAdmin: (await elenca()).map((x) => ({ id: x.id, nome: x.nome, numero: x.numero, tipo: x.tipo, assistente: x.assistente, voce: x.voce })), calendario: cal0, valori: cal0?.bozzaUscita || {}, messaggio: q.get('msg') || q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Errore: collegamento di Google non riuscito, riprova.' : '', ...extra }));
     };
     if (req.method === 'GET' && url.searchParams.get('live')) { risposta(res, 200, 'application/json; charset=utf-8', inDiretta([...(await elencaUscite(300)), ...(await elencaRighe('diretta', 50))]), { 'Cache-Control': 'no-store' }); return true; }
     if (req.method !== 'POST') { await mostra(); return true; }
@@ -232,6 +233,7 @@ export async function gestisciPannello(req, res, url) {
     // Cancellare chiamate dallo storico: solo righe di chiamata, mai attività; quelle in coda o in corso restano
     if (p.azione === 'riaggancia') { risposta(res, 200, 'text/plain; charset=utf-8', await chiudiChiamata(taglia(p.id, 30))); return true; }
     if (p.azione === 'invia_email') { const rr = await perId(taglia(p.id, 30)); const esito = rr && rr.riga === 'uscita' && !rr.proprietario ? await mandaEmail(rr.id, p.email) : 'chiamata non trovata'; await mostra({ messaggio: esito === 'ok' ? 'Email inviata.' : `Errore: ${esito}` }); return true; }
+    if (/^elenco_/.test(p.azione || '')) { const m = await gestisciElenco(taglia(p.id, 30), p.azione.slice(7), ''); if (p.azione === 'elenco_riprendi') await avvisaCoda(); await mostra({ messaggio: m }); return true; }
     if (p.azione === 'elimina' || p.azione === 'pulisci') {
       let n = 0;
       try {
@@ -255,7 +257,7 @@ export async function gestisciPannello(req, res, url) {
       await mostra({ messaggio: p.azione === 'scollega_calendario' ? 'Google Calendar scollegato.' : 'Impostazioni salvate.' });
       return true;
     }
-    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 20000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' ? '1' : '', domande: String(p.domande || '').slice(0, 4000), da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000), giorniApp: ['lunven', 'lunsab', 'tutti'].includes(p.giorniApp) ? p.giorniApp : 'lunven', fasce: taglia(p.fasce, 200), durataApp: String(intero(p.durataApp, 5, 240, 30)), ...campiDopoDaValori(p) };
+    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 20000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' ? '1' : '', domande: String(p.domande || '').slice(0, 4000), da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 20000), giorniApp: ['lunven', 'lunsab', 'tutti'].includes(p.giorniApp) ? p.giorniApp : 'lunven', fasce: taglia(p.fasce, 200), durataApp: String(intero(p.durataApp, 5, 240, 30)), ...campiDopoDaValori(p) };
     if (p.azione === 'salva_dati' || p.azione === 'reset_dati') {
       try { const cal = await calendarioUscita(true); await aggiorna(cal.id, { bozzaUscita: p.azione === 'salva_dati' ? valori : null }); } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
       await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
@@ -295,9 +297,9 @@ export async function gestisciPannello(req, res, url) {
         const { ok, scartati } = leggiContatti(p.contatti);
         if (p.consenso !== '1') { await mostra({ valori, messaggio: 'Errore: spunta la conferma sul consenso delle persone da chiamare.' }); return true; }
         if (!ok.length) { await mostra({ valori, messaggio: 'Errore: nessun numero valido nell\'elenco.' }); return true; }
-        await metti(ok, comune);
+        await creaElenco(ok, comune, taglia(p.nomeElenco, 80));
         const esito = await avvisa();
-        await mostra({ valori, messaggio: /avviata|già/.test(esito) ? `${ok.length} chiamate in coda${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.` : `Errore: chiamate salvate ma non avviate (${esito}).` });
+        await mostra({ valori, messaggio: /avviata|già/.test(esito) ? `Elenco di ${ok.length} contatti avviato: le chiamate partono una alla volta${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.` : `Errore: elenco salvato ma chiamate non avviate (${esito}).` });
         return true;
       }
     } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
@@ -418,13 +420,14 @@ export async function gestisciPannello(req, res, url) {
         if (extra.valori) await aggiorna(a.id, { bozzaUscita: extra.valori }).catch(() => {});
         vai(res, `${percorso}?msg=${encodeURIComponent(extra.messaggio)}`); return;
       }
-      html(res, paginaUscitaUtente(a, (await elencaUscite(300)).filter((r) => r.proprietario === a.id), { valori: a.bozzaUscita || {}, messaggio: url.searchParams.get('msg') || '', ...extra }));
+      html(res, paginaUscitaUtente(a, (await elencaUscite(300)).filter((r) => r.proprietario === a.id), { elenchi: await elenchiDi(a.id), attivitaUtente: a.proprietario ? (await elenca()).filter((x) => x.proprietario === a.proprietario).map((x) => ({ token: x.token, nome: x.nome, numero: x.numero })) : [{ token: a.token, nome: a.nome, numero: a.numero }], valori: a.bozzaUscita || {}, messaggio: url.searchParams.get('msg') || '', ...extra }));
     };
     if (req.method === 'GET' && url.searchParams.get('live')) { risposta(res, 200, 'application/json; charset=utf-8', inDiretta([...(await elencaUscite(300)), ...(await elencaRighe('diretta', 50))].filter((r) => r.proprietario === a0.id)), { 'Cache-Control': 'no-store' }); return true; }
     if (req.method !== 'POST') { await mostra(); return true; }
     const p = await corpo(req);
     if (p.azione === 'riaggancia') { const rr = await perId(taglia(p.id, 30)); risposta(res, 200, 'text/plain; charset=utf-8', rr && rr.proprietario === a0.id ? await chiudiChiamata(rr.id) : 'chiamata non trovata'); return true; }
     if (p.azione === 'invia_email') { const rr = await perId(taglia(p.id, 30)); const esito = rr && rr.riga === 'uscita' && rr.proprietario === a0.id ? await mandaEmail(rr.id, p.email) : 'chiamata non trovata'; await mostra({ messaggio: esito === 'ok' ? 'Email inviata.' : `Errore: ${esito}` }); return true; }
+    if (/^elenco_/.test(p.azione || '')) { const m = await gestisciElenco(taglia(p.id, 30), p.azione.slice(7), a0.id); if (p.azione === 'elenco_riprendi') await avvisaCoda(); await mostra({ messaggio: m }); return true; }
     if (p.azione === 'elimina' || p.azione === 'pulisci') {
       let n = 0;
       const righe = p.azione === 'elimina' ? [await perId(taglia(p.id, 30))] : await elencaUscite(300);
@@ -433,7 +436,7 @@ export async function gestisciPannello(req, res, url) {
       return true;
     }
     const a = a0;
-    const valori = { istruzioni: taglia(p.istruzioni, 20000), domande: String(p.domande || '').slice(0, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'alta' ? 'alta' : 'standard', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' && collegato(a) ? '1' : '', mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 6000), giorniApp: ['lunven', 'lunsab', 'tutti'].includes(p.giorniApp) ? p.giorniApp : 'lunven', fasce: taglia(p.fasce, 200), durataApp: String(intero(p.durataApp, 5, 240, 30)), ...campiDopoDaValori(p) };
+    const valori = { istruzioni: taglia(p.istruzioni, 20000), domande: String(p.domande || '').slice(0, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'alta' ? 'alta' : 'standard', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' && collegato(a) ? '1' : '', mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 20000), giorniApp: ['lunven', 'lunsab', 'tutti'].includes(p.giorniApp) ? p.giorniApp : 'lunven', fasce: taglia(p.fasce, 200), durataApp: String(intero(p.durataApp, 5, 240, 30)), ...campiDopoDaValori(p) };
     if (p.azione === 'salva_dati' || p.azione === 'reset_dati') {
       try { await aggiorna(a.id, { bozzaUscita: p.azione === 'salva_dati' ? valori : null }); } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
       await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
@@ -471,10 +474,9 @@ export async function gestisciPannello(req, res, url) {
         const { ok, scartati } = leggiContatti(p.contatti);
         if (p.consenso !== '1') { await mostra({ valori, messaggio: 'Errore: spunta la conferma sul consenso delle persone da chiamare.' }); return true; }
         if (!ok.length) { await mostra({ valori, messaggio: 'Errore: nessun numero valido nell\'elenco.' }); return true; }
-        if (aCrediti(a) && saldo(a) < ok.length * tariffa('uscita', valori.qualita)) { await mostra({ valori, messaggio: `Errore: con ${saldo(a)} crediti non bastano nemmeno ${ok.length} minuti (uno a persona). Riduci l'elenco o chiedi una ricarica.` }); return true; }
-        await metti(ok, comune);
+        await creaElenco(ok, comune, taglia(p.nomeElenco, 80));
         const esito = await avvisa();
-        await mostra({ valori, messaggio: /avviata|già/.test(esito) ? `${ok.length} chiamate in coda${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.` : `Errore: chiamate salvate ma non avviate (${esito}).` });
+        await mostra({ valori, messaggio: /avviata|già/.test(esito) ? `Elenco di ${ok.length} contatti avviato: le chiamate partono una alla volta${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.` : `Errore: elenco salvato ma chiamate non avviate (${esito}).` });
         return true;
       }
     } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }

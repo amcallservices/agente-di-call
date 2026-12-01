@@ -694,3 +694,85 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.ok(!/manca l'email/.test(r2.errore || ''), r2.errore);
   console.log('✅ calendario con email dopo la chiamata ok');
 }
+
+// ── Contatti da file (CSV/Excel) ed elenchi chiamati a poco a poco ──
+{
+  const f = await import('../src/contatti-file.mjs');
+  const u = await import('../src/uscita.mjs');
+  const { aggiorna, creaUscita, elencaRighe, perId } = await import('../src/db.mjs');
+  const enc = (s) => new TextEncoder().encode(s);
+  let r = await f.contattiDaFile('a.csv', enc('Nome;Telefono\r\n"Rossi, Mario";333 1234567\r\nAnna;+39 328 7654321\r\n;\r\n'));
+  assert.equal(r.n, 2); assert.equal(r.testo, 'Rossi Mario | 333 1234567\nAnna | +39 328 7654321');
+  r = await f.contattiDaFile('b.csv', enc('Cognome,Nome,Cellulare\nBianchi,Luca,393491234567\nNeri,Paola,\n'));
+  assert.equal(r.testo, 'Luca Bianchi | 393491234567');
+  assert.equal(u.leggiContatti(r.testo).ok[0].numero, '+393491234567');
+  r = await f.contattiDaFile('c.csv', enc('paolo,+39 328 1234567\nmagda,+39 349 1234567\n'));
+  assert.equal(r.n, 2);
+  await assert.rejects(() => f.contattiDaFile('vecchio.xls', enc('x')), /\.xlsx/);
+  assert.equal(f.contattiDaRighe([['x', 'y']]).n, 0);
+
+  // Excel vero: un .xlsx minimo (zip senza compressione) con testi condivisi e un numero scritto come numero
+  const crc = (b) => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let x = 0xffffffff; for (const v of b) x = t[(x ^ v) & 255] ^ (x >>> 8); return (x ^ 0xffffffff) >>> 0; };
+  const zip = (files) => {
+    const parti = [], centrale = []; let off = 0;
+    for (const [nome, testo] of Object.entries(files)) {
+      const n = enc(nome), d = enc(testo), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, crc(d), true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, n.length, true);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc(d), true); c.setUint32(20, d.length, true); c.setUint32(24, d.length, true); c.setUint16(28, n.length, true); c.setUint32(42, off, true);
+      parti.push(new Uint8Array(h.buffer), n, d); centrale.push(new Uint8Array(c.buffer), n); off += 30 + n.length + d.length;
+    }
+    const cd = Buffer.concat(centrale.map((x) => Buffer.from(x))), fine = new DataView(new ArrayBuffer(22));
+    fine.setUint32(0, 0x06054b50, true); fine.setUint16(8, Object.keys(files).length, true); fine.setUint16(10, Object.keys(files).length, true); fine.setUint32(12, cd.length, true); fine.setUint32(16, off, true);
+    return new Uint8Array(Buffer.concat([...parti.map((x) => Buffer.from(x)), cd, Buffer.from(fine.buffer)]));
+  };
+  const xlsx = zip({
+    'xl/sharedStrings.xml': '<sst><si><t>Nome</t></si><si><t>Telefono</t></si><si><t>Mario &amp; Co</t></si></sst>',
+    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>3331234567</v></c></row></sheetData></worksheet>',
+  });
+  r = await f.contattiDaFile('x.xlsx', xlsx);
+  assert.equal(r.testo, 'Mario & Co | 3331234567');
+
+  // elenco: una persona alla volta, le altre aspettano; a fine chiamata parte la successiva
+  const el = await u.creaElenco(u.leggiContatti('Anna | 3331111111\nBruno | 3332222222\nCarla | 3333333333').ok, { proprietario: '', mittente: 'Studio', istruzioni: 'x', da: '+10000000000', qualita: 'standard' }, 'Prova');
+  assert.equal(await u.avanzaElenchi(), 1);
+  let e = await perId(el.id);
+  assert.deepEqual(e.contatti.map((c) => c.stato), ['in_coda', 'da_chiamare', 'da_chiamare']);
+  assert.equal(await u.avanzaElenchi(), 0, 'finché la prima è in coda non parte la seconda');
+  await aggiorna(e.contatti[0].rigaId, { stato: 'finita' });
+  assert.equal(await u.avanzaElenchi(), 1);
+  e = await perId(el.id);
+  assert.deepEqual(e.contatti.map((c) => c.stato), ['finita', 'in_coda', 'da_chiamare']);
+  assert.equal((await perId(e.contatti[1].rigaId)).destinatario, '+393332222222');
+  assert.equal((await perId(e.contatti[1].rigaId)).elenco, el.id);
+  // pausa: non parte nessuno
+  assert.ok(/pausa/.test(await u.gestisciElenco(el.id, 'pausa', '')));
+  await aggiorna(e.contatti[1].rigaId, { stato: 'senza_risposta' });
+  assert.equal(await u.avanzaElenchi(), 0);
+  assert.equal((await perId(el.id)).stato, 'in_pausa');
+  // un altro proprietario non può toccarlo
+  assert.equal(await u.gestisciElenco(el.id, 'elimina', 'altro'), 'elenco non trovato');
+  await u.gestisciElenco(el.id, 'riprendi', '');
+  assert.equal(await u.avanzaElenchi(), 1);
+  e = await perId(el.id);
+  await aggiorna(e.contatti[2].rigaId, { stato: 'finita' });
+  await u.avanzaElenchi();
+  e = await perId(el.id);
+  assert.equal(e.stato, 'finito');
+  assert.deepEqual(u.riepilogoElenco(e), { totale: 3, fatti: 3, risposto: 2, senzaRisposta: 1, nonRiuscite: 0, inCoda: 0, daChiamare: 0 });
+  // pagine: elenchi, caricamento file, selettore attività e copione per tipo
+  const { paginaUscita, paginaUscitaUtente } = await import('../src/pannello.mjs');
+  const { COPIONI } = await import('../src/copioni.mjs');
+  const { TIPI } = await import('../src/modelli.mjs');
+  for (const k of Object.keys(TIPI)) assert.ok(COPIONI[k]?.istruzioni && COPIONI[k].domande.length, `copione per ${k}`);
+  const elX = { id: 'e1', nome: 'clienti.xlsx', stato: 'attivo', motivo: '', contatti: [{ stato: 'finita' }, { stato: 'in_coda' }, { stato: 'da_chiamare' }] };
+  const hA = paginaUscita([], { elenchi: [elX], attivitaAdmin: [{ id: 'z1', nome: 'Salone <Rosa>', numero: '+39021234567', tipo: 'parrucchiere', assistente: 'Giulia', voce: 'marin' }] });
+  assert.ok(hA.includes('Elenchi di contatti') && hA.includes('clienti.xlsx') && hA.includes('1 chiamate su 3') && hA.includes('id="cf"') && hA.includes('Copione consigliato'));
+  assert.ok(hA.includes('Salone &lt;Rosa&gt;') && !hA.includes('Salone <Rosa>'));
+  [...hA.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
+  const az = { id: 'a1', token: 'aa11', nome: 'Studio', tipo: 'medico', proprietario: 'u1', numero: '+39021111111', servizi: [], orari: {} };
+  const hU = paginaUscitaUtente(az, [], { elenchi: [{ ...elX, stato: 'in_pausa', motivo: 'Crediti finiti' }], attivitaUtente: [{ token: 'aa11', nome: 'Studio', numero: '+39021111111' }, { token: 'bb22', nome: 'Altra', numero: '' }] });
+  assert.ok(hU.includes('Riprendi') && hU.includes('Crediti finiti') && hU.includes('/a/bb22/uscita') && hU.includes('Studio medico'));
+  [...hU.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
+  console.log('✅ contatti da file ed elenchi ok');
+}

@@ -1,6 +1,9 @@
 // Pagine HTML del pannello: login amministratore, elenco attività e scheda del cliente.
 import { campiDopoHtml, valoriDopo } from './dopo.mjs';
+import { righeDaCsv, contattiDaRighe, righeDaXlsx, contattiDaFile } from './contatti-file.mjs';
+import { riepilogoElenco } from './uscita.mjs';
 import { TIPI, VOCI } from './modelli.mjs';
+import { COPIONI } from './copioni.mjs';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { collegato } from './google.mjs';
 import { TARIFFE, PACCHETTI, NUMERO, aCrediti, saldo, contatori, statoNumero } from './crediti.mjs';
@@ -460,6 +463,65 @@ if(cerca)cerca.addEventListener('input',function(){q=cerca.value.trim().toLowerC
 
 const ETICHETTE_ESITO = { appuntamento_fissato: 'Appuntamento fissato', completata: 'Completata', rifiuta: 'Ha rifiutato', da_richiamare: 'Da richiamare', persona_assente: 'Persona assente', segreteria: 'Segreteria', non_chiamare: 'Non chiamare più' };
 
+// Carica contatti da un file CSV o Excel: il file si legge nel browser e riempie il campo Contatti, da controllare prima di avviare
+export const contattiFileHtml = () => `<div style="margin:6px 0 10px"><label for="cf" style="margin-top:0">Oppure carica un file CSV o Excel</label><span class="aiuto">Un file .csv o .xlsx con i numeri di telefono (e, se vuoi, i nomi). Capisco da solo le colonne. Si legge qui nel tuo browser: i numeri si aggiungono al campo qui sotto, li controlli e poi premi "Avvia le chiamate".</span><input id="cf" type="file" accept=".csv,.xlsx,.xlsm,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><input type="hidden" name="nomeElenco" id="cfn" value=""><p class="sub" id="cfs" role="status" style="margin:6px 0 0"></p></div>
+<script>(function(){${righeDaCsv}
+${contattiDaRighe}
+${righeDaXlsx}
+${contattiDaFile}
+var inp=document.getElementById('cf'),st=document.getElementById('cfs'),nm=document.getElementById('cfn');
+if(!inp)return;
+inp.addEventListener('change',async function(){var f=inp.files[0];if(!f)return;var co=document.getElementById('co');st.textContent='Leggo il file…';
+try{var r=await contattiDaFile(f.name,new Uint8Array(await f.arrayBuffer()));
+if(!r.n){st.textContent='Non ho trovato numeri di telefono in questo file: controlla che ci sia una colonna con i numeri.';inp.value='';return;}
+co.value=(co.value.trim()?co.value.trim()+String.fromCharCode(10):'')+r.testo;nm.value=f.name.replace(/[.][^.]+$/,'');
+st.textContent="Letti "+r.n+" contatti da "+f.name+". Controlla l'elenco qui sotto e premi Avvia le chiamate.";}
+catch(e){st.textContent='Errore: '+e.message;}
+inp.value='';});})();</script>`;
+
+// Selettore "chi chiama e cosa dice": l'attività da cui partono le chiamate e il copione consigliato per il suo tipo di attività.
+// Nel pannello admin sceglie tra tutte le attività e compila nome, numero, voce e copione; nel pannello utente passa all'altra attività dell'account.
+export function selettoreHtml({ attivita = [], correnteToken = '', tipoCorrente = '', admin = false } = {}) {
+  const tipi = Object.entries(TIPI).filter(([k]) => COPIONI[k]).map(([k, t]) => `<option value="${k}">${esc(t.etichetta)}</option>`).join('');
+  const opzioni = attivita.map((x) => admin
+    ? `<option value="${esc(x.id)}" data-nome="${esc(x.nome)}" data-numero="${esc(x.numero || '')}" data-tipo="${esc(x.tipo || '')}" data-assistente="${esc(x.assistente || '')}" data-voce="${esc(x.voce || '')}">${esc(x.nome)}${x.numero ? ` (${esc(x.numero)})` : ''}</option>`
+    : `<option value="/a/${esc(x.token)}/uscita"${x.token === correnteToken ? ' selected' : ''}>${esc(x.nome)}${x.numero ? ` (${esc(x.numero)})` : ''}</option>`).join('');
+  const sceltaAtt = attivita.length > (admin ? 0 : 1)
+    ? `<label for="att" style="margin-top:0">${admin ? 'Attività che chiama' : 'Attività che chiama (la tua)'}</label><span class="aiuto">${admin ? 'Scegli l\'attività: compilo io il nome, il numero da cui chiama e la voce. Puoi cambiare tutto dopo.' : 'Le chiamate escono dal numero e col nome dell\'attività scelta.'}</span><select id="att"${admin ? ' data-admin="1"' : ' onchange="if(this.value)location.href=this.value"'}>${admin ? '<option value="">Scegli un\'attività…</option>' : ''}${opzioni}</select>`
+    : '';
+  const json = JSON.stringify(COPIONI).replace(/</g, '\\u003c');
+  return `<div class="card" style="margin-bottom:18px;background:transparent">${sceltaAtt}
+<label for="cp"${sceltaAtt ? '' : ' style="margin-top:0"'}>Copione consigliato per il tipo di attività</label><span class="aiuto">Scegli il tipo e metto qui sotto istruzioni e domande adatte, che puoi modificare. Se hai già scritto qualcosa, ti chiedo prima se sostituirlo.${tipoCorrente && TIPI[tipoCorrente] ? ` Questa attività è di tipo: ${esc(TIPI[tipoCorrente].etichetta)}.` : ''}</span>
+<select id="cp"><option value="">Scegli il tipo…</option>${tipi}</select></div>
+<script>(function(){var C=${json};var t=document.getElementById('cp');
+function set(i,v){var e=document.getElementById(i);if(e&&v)e.value=v;}
+function applica(k){var c=C[k];if(!c)return;var is=document.getElementById('is'),dq=document.getElementById('dq');
+if((is.value.trim()||dq.value.trim())&&!confirm('Sostituire le istruzioni e le domande che hai scritto con quelle consigliate per questo tipo di attività?')){t.value='';return;}
+is.value=c.istruzioni;dq.value=c.domande.join(String.fromCharCode(10));}
+if(t)t.addEventListener('change',function(){applica(t.value);});
+var a=document.getElementById('att');
+if(a&&a.getAttribute('data-admin'))a.addEventListener('change',function(){var o=a.options[a.selectedIndex];if(!o||!o.value)return;
+set('mi',o.getAttribute('data-nome'));set('da',o.getAttribute('data-numero'));set('as',o.getAttribute('data-assistente'));set('vo',o.getAttribute('data-voce'));
+var tp=o.getAttribute('data-tipo');if(tp&&C[tp]){t.value=tp;applica(tp);}});})();</script>`;
+}
+
+// Elenchi caricati: avanzamento e pulsanti per mettere in pausa, riprendere o eliminare
+export function elenchiHtml(elenchi = []) {
+  if (!elenchi.length) return '';
+  const etichetta = { attivo: 'In corso', in_pausa: 'In pausa', finito: 'Finito' };
+  const card = (e) => {
+    const r = riepilogoElenco(e);
+    const pct = r.totale ? Math.round((r.fatti / r.totale) * 100) : 0;
+    const bottoni = e.stato === 'attivo' ? `<button name="azione" value="elenco_pausa" class="sec">Pausa</button>` : e.stato === 'in_pausa' ? `<button name="azione" value="elenco_riprendi">Riprendi</button>` : '';
+    return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(e.nome || 'Elenco')}</b><span class="chip">${etichetta[e.stato] || esc(e.stato)}</span></div>
+<div style="height:8px;background:var(--bd,#e5e7eb);border-radius:99px;margin:10px 0 6px;overflow:hidden" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="height:100%;width:${pct}%;background:var(--ac,#0f766e)"></div></div>
+<p class="sub" style="margin:0">${r.fatti} chiamate su ${r.totale}: ${r.risposto} concluse, ${r.senzaRisposta} senza risposta${r.nonRiuscite ? `, ${r.nonRiuscite} non riuscite` : ''}${r.daChiamare ? `, ${r.daChiamare} ancora da chiamare` : ''}.</p>
+${e.motivo ? `<p class="sub" style="margin:6px 0 0">${esc(e.motivo)}</p>` : ''}
+<form method="post" style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap"><input type="hidden" name="id" value="${esc(e.id)}">${bottoni}<button name="azione" value="elenco_elimina" class="ghost" onclick="return confirm('Eliminare questo elenco? Le chiamate già in corso proseguono, le altre non partono.')">Elimina</button></form></article>`;
+  };
+  return `<h2 style="margin:24px 0 8px">Elenchi di contatti</h2>${elenchi.map(card).join('')}`;
+}
+
 export const CONFERMA_JS = `<script>function confermaChiamata(f,e){var b=e.submitter&&e.submitter.value;if(b!=='avvia'&&b!=='mio'){return true;}if(f.elements.conferma.value==='1'){return true;}var t;if(b==='mio'){var n=(f.elements.mio.value||'').trim();if(!n){return true;}t='Vuoi far squillare il tuo telefono al numero '+n+'?';}else{var r=(f.elements.contatti.value||'').split(/[\\n;,]/).filter(function(x){return x.trim();});if(!r.length){return true;}t=r.length===1?'Vuoi avviare la chiamata a: '+r[0].trim()+'?':'Vuoi avviare '+r.length+' chiamate? Primo contatto: '+r[0].trim();}
 var o=document.createElement('div');o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px';
 var c=document.createElement('div');c.style.cssText='background:#fff;border-radius:12px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(15,23,42,.25)';
@@ -473,7 +535,7 @@ d.appendChild(no);d.appendChild(si);c.appendChild(p);c.appendChild(d);o.appendCh
 const CHIP_STATO = { in_coda: 'wr', in_corso: 'wr', finita: 'ok', senza_risposta: '', fallita: '', annullata: '' };
 const NOMI_STATO = { in_coda: 'In coda', in_corso: 'In corso', finita: 'Finita', senza_risposta: 'Senza risposta', fallita: 'Non riuscita', annullata: 'Annullata', prova_browser: 'Prova nel browser' };
 
-export function paginaUscita(righe, { messaggio = '', link = '', valori = {}, twilio = true, calendario = null } = {}) {
+export function paginaUscita(righe, { messaggio = '', link = '', valori = {}, twilio = true, calendario = null, elenchi = [], attivitaAdmin = [] } = {}) {
   const cal = calendario || {};
   const calOk = collegato(cal);
   const v = { mittente: '', assistente: 'Giulia', genere: 'f', voce: 'marin', qualita: 'alta', volume: 'normale', ambiente: 'normale', appuntamenti: '', domande: '', da: '', istruzioni: '', contatti: '', mio: '', giorniApp: 'lunven', fasce: '', durataApp: '30', ...valori };
@@ -504,6 +566,8 @@ ${calOk ? `<p class="sub" style="margin:0 0 12px"><span class="chip ok">${ico('c
 : `<p class="sub" style="margin:0 0 12px">Collega l'account Google dove vuoi che l'assistente scriva gli appuntamenti fissati durante le chiamate. È separato dalle attività.</p>${googleConfigurato() ? `<a class="btn" href="/admin/uscita?collega=1">${ico('link')}Collega Google Calendar</a>` : '<p class="sub">Google non è configurato sul server.</p>'}`}</section>
 ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 12px">La prova è pronta. Usa le cuffie: fai tu la parte della persona che riceve la chiamata.</p><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">${ico('mic')}Apri la prova</a></div>` : ''}
 <form method="post" action="/admin/uscita" class="card" id="fu" style="margin-bottom:24px" onsubmit="return confermaChiamata(this,event)"><input type="hidden" name="conferma" value=""><input type="hidden" name="nonce" value="${Math.random().toString(36).slice(2)}${Date.now().toString(36)}">
+<h2>Chi chiama e cosa dice</h2>
+${selettoreHtml({ attivita: attivitaAdmin, admin: true })}
 <h2>Cosa deve fare</h2>
 <label for="mi">Chiama a nome di</label><span class="aiuto">Come si presenta l'assistente quando chiama: "sono Giulia, l'assistente virtuale di …". Scrivi il nome della tua attività.</span><input id="mi" name="mittente" required maxlength="80" value="${esc(v.mittente)}" placeholder="Studio dott. Rossi">
 <label for="is">Istruzioni per la chiamata</label><span class="aiuto">Scrivi come lo spiegheresti a un collaboratore: perché chiama, cosa deve ottenere (per esempio fissare un appuntamento), cosa chiedere, cosa fare se la persona non può parlare (proporre di richiamare) e cosa non deve dire. Esempio: "Chiama i clienti che hanno disdetto e proponi un nuovo appuntamento questa settimana."</span><textarea id="is" name="istruzioni" required rows="8" maxlength="20000" placeholder="Chiamo per ricordare l'appuntamento di domani e chiedere se confermano.&#10;Domande:&#10;1. Confermi l'appuntamento?&#10;2. Preferisci essere avvisato anche via SMS?">${esc(v.istruzioni)}</textarea>
@@ -527,12 +591,13 @@ ${campiDopoHtml(v, 'dpu4')}
 <div class="cod"><input id="io" name="mio" inputmode="tel" value="${esc(v.mio)}" placeholder="+39 3…"><button name="azione" value="mio" class="sec">Chiamami</button></div>
 
 <h2 style="margin-top:28px">Chi chiamare</h2>
-<label for="co">Contatti</label><span class="aiuto">Uno per riga (o separati da virgola): nome e numero con prefisso internazionale (+39). Per esempio: Mario Rossi | +39 333 1234567 oppure paolo +39 328 1234567, magda +39 349 1234567. Il nome serve all'assistente per salutare. Al massimo 50. Chiama solo persone che hanno dato il consenso a essere contattate. Le chiamate partono una alla volta, a qualsiasi ora.</span><textarea id="co" name="contatti" rows="6" placeholder="Mario Rossi | +39 333 1234567">${esc(v.contatti)}</textarea>
+<label for="co">Contatti</label><span class="aiuto">Uno per riga (o separati da virgola): nome e numero con prefisso internazionale (+39). Per esempio: Mario Rossi | +39 333 1234567 oppure paolo +39 328 1234567, magda +39 349 1234567. Il nome serve all'assistente per salutare. Al massimo 300 per elenco. Chiama solo persone che hanno dato il consenso a essere contattate. Le chiamate partono una alla volta, a poco a poco: se sono tante ci mettono ore, e puoi mettere in pausa l'elenco quando vuoi.</span>${contattiFileHtml()}<textarea id="co" name="contatti" rows="6" placeholder="Mario Rossi | +39 333 1234567">${esc(v.contatti)}</textarea>
 <label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" name="consenso" value="1" style="width:auto;margin-top:4px"><span>Confermo che queste persone possono essere chiamate (consenso o rapporto con loro) e che non sono iscritte al Registro delle opposizioni.</span></label>
 <div class="azioni" style="margin-top:18px"><button name="azione" value="avvia">${ico('phone')}Avvia le chiamate</button><button name="azione" value="salva_dati" class="sec">Salva i dati</button><button name="azione" value="reset_dati" class="ghost" onclick="return confirm('Azzerare tutti i dati salvati e svuotare il modulo?')">Azzera i dati</button></div>
 <p class="sub" style="margin:10px 0 0">Con "Salva i dati" istruzioni, domande, voce e contatti restano nel modulo ogni volta che torni, finché non li cancelli tu o premi "Azzera i dati".</p>
 </form>
 <div id="live" aria-live="polite"></div>
+${elenchiHtml(elenchi)}
 <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Ultime chiamate</h2>${righe.some((r) => !['in_coda', 'in_corso'].includes(r.stato)) ? `<form method="post" action="/admin/uscita" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutte le chiamate dall\\'elenco?')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutte</button></form>` : ''}</div>
 ${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
 </div>${LIVE_JS('/admin/uscita')}${COPIA_JS}${CONFERMA_JS}${messaggioHtml(messaggio)}`);
@@ -710,7 +775,7 @@ ${acquisto ? `<form method="post" action="/a/${esc(a.token)}/acquista">` : ''}<d
 ${comandi}</section>`;
 }
 
-export function paginaUscitaUtente(a, righe, { messaggio = '', link = '', valori = {} } = {}) {
+export function paginaUscitaUtente(a, righe, { messaggio = '', link = '', valori = {}, elenchi = [], attivitaUtente = [] } = {}) {
   const cr = aCrediti(a), s = saldo(a), calOk = collegato(a);
   const v = { istruzioni: '', domande: '', assistente: a.assistente || 'Giulia', genere: a.genere || 'f', voce: a.voce || 'marin', qualita: a.qualita === 'alta' ? 'alta' : 'standard', volume: a.volume || 'normale', ambiente: a.ambiente || 'normale', appuntamenti: '', contatti: '', mio: '', giorniApp: 'lunven', fasce: '', durataApp: '30', ...valori };
   const voci = VOCI.map(([k, n]) => `<option value="${k}"${k === v.voce ? ' selected' : ''}>${esc(n)}</option>`).join('');
@@ -734,6 +799,8 @@ ${link ? `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 8px"
 ${cr && s < TARIFFE.uscita.standard ? '<div class="avviso" role="alert">Crediti insufficienti per far partire chiamate. Chiedi una ricarica.</div>' : ''}
 ${a.numero ? '' : a.proprietario ? `<div class="avviso" role="alert">Per chiamare serve il numero virtuale: le chiamate escono dal tuo numero. <a href="/a/${esc(a.token)}#numero-sez">Attivalo dalla tua scheda</a>. Intanto puoi scrivere qui le istruzioni.</div>` : '<div class="avviso" role="alert">Manca il numero di telefono dell\'attività: le chiamate escono dal tuo numero, quindi chi ti ha dato questo link deve prima collegarlo.</div>'}
 <form method="post" class="card" id="fu" style="margin-bottom:24px" onsubmit="return confermaChiamata(this,event)"><input type="hidden" name="conferma" value=""><input type="hidden" name="nonce" value="${Math.random().toString(36).slice(2)}${Date.now().toString(36)}">
+<h2>Chi chiama e cosa dice</h2>
+${selettoreHtml({ attivita: attivitaUtente, correnteToken: a.token, tipoCorrente: a.tipo })}
 <h2>Cosa deve fare</h2>
 <label for="is">Istruzioni per la chiamata</label><span class="aiuto">Scrivi come lo spiegheresti a un collaboratore: perché chiama, cosa deve ottenere (per esempio fissare un appuntamento), cosa chiedere, cosa fare se la persona non può parlare (proporre di richiamare) e cosa non deve dire. Esempio: "Chiama i clienti che hanno disdetto e proponi un nuovo appuntamento questa settimana."</span><textarea id="is" name="istruzioni" required rows="7" maxlength="20000" placeholder="Chiamo per ricordare l'appuntamento di domani e chiedere se confermano.">${esc(v.istruzioni)}</textarea>
 <label for="dq">Domande da fare (facoltative)</label><span class="aiuto">Una per riga, al massimo 20, per esempio "Preferisce mattina o pomeriggio?". Sono le informazioni che l'assistente deve raccogliere e riportarti nell'esito della chiamata. Se lasci vuoto, sceglie da solo le più adatte.</span><textarea id="dq" name="domande" rows="3" maxlength="4000">${esc(v.domande)}</textarea>
@@ -755,12 +822,13 @@ ${campiDopoHtml(v, 'dpu3')}
 <label for="io">Oppure falla squillare sul tuo telefono</label><div class="cod"><input id="io" name="mio" inputmode="tel" value="${esc(v.mio)}" placeholder="+39 3…"><button name="azione" value="mio" class="sec">Chiamami</button></div>
 
 <h2 style="margin-top:28px">Chi chiamare</h2>
-<label for="co">Contatti</label><span class="aiuto">Uno per riga (o separati da virgola): nome e numero con prefisso internazionale (+39). Per esempio: Mario Rossi | +39 333 1234567 oppure paolo +39 328 1234567, magda +39 349 1234567. Il nome serve all'assistente per salutare. Al massimo 50. Chiama solo persone che hanno dato il consenso a essere contattate. Le chiamate partono una alla volta, a qualsiasi ora.</span><textarea id="co" name="contatti" rows="6" placeholder="Mario Rossi | +39 333 1234567">${esc(v.contatti)}</textarea>
+<label for="co">Contatti</label><span class="aiuto">Uno per riga (o separati da virgola): nome e numero con prefisso internazionale (+39). Per esempio: Mario Rossi | +39 333 1234567 oppure paolo +39 328 1234567, magda +39 349 1234567. Il nome serve all'assistente per salutare. Al massimo 300 per elenco. Chiama solo persone che hanno dato il consenso a essere contattate. Le chiamate partono una alla volta, a poco a poco: se sono tante ci mettono ore, e puoi mettere in pausa l'elenco quando vuoi.</span>${contattiFileHtml()}<textarea id="co" name="contatti" rows="6" placeholder="Mario Rossi | +39 333 1234567">${esc(v.contatti)}</textarea>
 <label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" name="consenso" value="1" style="width:auto;margin-top:4px"><span>Confermo che queste persone possono essere chiamate (consenso o rapporto con loro) e che non sono iscritte al Registro delle opposizioni.</span></label>
 <div class="azioni" style="margin-top:18px"><button name="azione" value="avvia">${ico('phone')}Avvia le chiamate</button><button name="azione" value="salva_dati" class="sec">Salva i dati</button><button name="azione" value="reset_dati" class="ghost" onclick="return confirm('Azzerare tutti i dati salvati e svuotare il modulo?')">Azzera i dati</button></div>
 <p class="sub" style="margin:10px 0 0">Con "Salva i dati" istruzioni, domande, voce e contatti restano nel modulo ogni volta che torni, finché non li cancelli tu o premi "Azzera i dati".</p>
 </form>
 <div id="live" aria-live="polite"></div>
+${elenchiHtml(elenchi)}
 <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Ultime chiamate</h2>${righe.some((r) => !['in_coda', 'in_corso'].includes(r.stato)) ? `<form method="post" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutte le chiamate dall\\'elenco?')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutte</button></form>` : ''}</div>
 ${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
 </div>${LIVE_JS('/a/' + a.token + '/uscita')}${COPIA_JS}${CONFERMA_JS}${messaggioHtml(messaggio)}`);

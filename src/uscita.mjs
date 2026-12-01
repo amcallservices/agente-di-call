@@ -11,15 +11,17 @@ const ORA_DA = 0, ORA_A = 24; // fascia consentita per le chiamate vere (non per
 const MAX_GIORNO = Number(process.env.USCITA_MAX_GIORNO || 40);
 export const STATI = { in_coda: 'In coda', in_corso: 'In corso', finita: 'Finita', senza_risposta: 'Senza risposta', fallita: 'Non riuscita', annullata: 'Annullata' };
 
+export const MAX_ELENCO = 300;
 export const leggiNumero = (t) => {
   let n = String(t || '').replace(/[^\d+]/g, '');
   if (n.startsWith('00')) n = '+' + n.slice(2);
   if (!n.startsWith('+') && /^3\d{8,9}$/.test(n)) n = '+39' + n; // cellulare italiano scritto senza prefisso
+  if (!n.startsWith('+') && /^393\d{8,9}$/.test(n)) n = '+' + n; // 39 davanti ma senza il più (capita nei file Excel)
   return /^\+\d{8,15}$/.test(n) ? n : '';
 };
 
 // Un contatto per riga, oppure più contatti separati da virgola o punto e virgola.
-// Vanno bene "Nome | numero", "Nome numero" e "Nome: numero" (anche solo il numero). Al massimo 50.
+// Vanno bene "Nome | numero", "Nome numero" e "Nome: numero" (anche solo il numero). Al massimo 300 per elenco.
 export function leggiContatti(testo) {
   const ok = [], scartati = [], visti = new Set();
   const pezzi = String(testo || '').split(/[\n;,]/).map((x) => x.trim()).filter(Boolean);
@@ -37,7 +39,7 @@ export function leggiContatti(testo) {
     if (numero) visti.add(numero);
     (numero ? ok : scartati).push({ nome, numero, riga: r });
   }
-  return { ok: ok.slice(0, 50), scartati: scartati.map((x) => x.riga) };
+  return { ok: ok.slice(0, MAX_ELENCO), scartati: scartati.map((x) => x.riga) };
 }
 
 // L'attività "finta" con cui parte la sessione: la persona.mjs la riconosce da .uscita
@@ -205,6 +207,72 @@ export async function recuperaInterrotte() {
   }
 }
 
+// ── Elenchi: la lista dei contatti si carica una volta (anche da file CSV/Excel) e viene chiamata a poco a poco ──
+// Una persona alla volta, quando la precedente ha finito: così nessuna richiesta scade in coda, i crediti si controllano
+// prima di ogni chiamata e il limite giornaliero si rispetta senza annullare nulla. Ogni chiamata è una riga normale.
+const FINALI = ['finita', 'senza_risposta', 'fallita', 'annullata'];
+export async function creaElenco(contatti, comune, nome = '') {
+  return creaUscita({
+    riga: 'elenco', proprietario: comune.proprietario || '', nome: String(nome || '').slice(0, 80) || `Elenco del ${adesso()}`,
+    comune, contatti: contatti.map((c) => ({ nome: c.nome || '', numero: c.numero, stato: 'da_chiamare', rigaId: '' })),
+    stato: 'attivo', motivo: '', creataIl: new Date().toISOString(),
+  });
+}
+export const elenchiDi = async (proprietario = '') => (await elencaRighe('elenco', 60)).filter((e) => (e.proprietario || '') === (proprietario || ''));
+export const riepilogoElenco = (e) => {
+  const c = e.contatti || [], n = (s) => c.filter((x) => x.stato === s).length;
+  return { totale: c.length, fatti: c.filter((x) => FINALI.includes(x.stato)).length, risposto: n('finita'), senzaRisposta: n('senza_risposta'), nonRiuscite: n('fallita') + n('annullata') + n('saltato'), inCoda: n('in_coda'), daChiamare: n('da_chiamare') };
+};
+let avanzando = false;
+export async function avanzaElenchi() {
+  if (avanzando) return 0;
+  avanzando = true;
+  let messi = 0;
+  try {
+    const attivi = (await elencaRighe('elenco', 60)).filter((e) => e.stato === 'attivo');
+    if (!attivi.length) return 0;
+    const uscite = await elencaUscite(300);
+    for (const e of attivi) {
+      const contatti = e.contatti || [];
+      let cambiato = false, stato = '', motivo = e.motivo || '';
+      for (const c of contatti) {
+        if (c.stato !== 'in_coda') continue;
+        const r = uscite.find((y) => y.id === c.rigaId) || (c.rigaId ? await perId(c.rigaId) : null);
+        if (!r) { c.stato = 'annullata'; cambiato = true; continue; }
+        if (FINALI.includes(r.stato)) { c.stato = r.stato; cambiato = true; }
+      }
+      if (!contatti.some((c) => c.stato === 'in_coda')) {
+        const prossimo = contatti.find((c) => c.stato === 'da_chiamare');
+        if (!prossimo) { stato = 'finito'; motivo = ''; }
+        else {
+          const prop = e.proprietario ? await perId(e.proprietario) : null;
+          const qualita = e.comune?.qualita === 'alta' ? 'alta' : qualitaDa('mini');
+          const oggi = uscite.filter((x) => x.stato !== 'in_coda' && !x.prova && (x.proprietario || '') === (e.proprietario || '') && String(x.chiamataIl || '').slice(0, 10) === new Date().toISOString().slice(0, 10)).length;
+          if (e.proprietario && (!prop || !puòChiamare(prop, 'uscita', qualita))) { stato = 'in_pausa'; motivo = 'Crediti o numero non disponibili: ricarica o controlla la scheda, poi premi Riprendi.'; }
+          else if (oggi >= MAX_GIORNO) { motivo = `Limite di ${MAX_GIORNO} chiamate al giorno raggiunto: riprende domani.`; }
+          else {
+            motivo = '';
+            const [riga] = await metti([{ nome: prossimo.nome, numero: prossimo.numero }], { ...e.comune, elenco: e.id });
+            if (riga) { prossimo.stato = 'in_coda'; prossimo.rigaId = riga.id; messi++; } else prossimo.stato = 'saltato';
+            cambiato = true;
+          }
+        }
+      }
+      if (cambiato || stato || motivo !== (e.motivo || '')) await aggiorna(e.id, { contatti, motivo, ...(stato ? { stato } : {}) }).catch(() => {});
+    }
+  } finally { avanzando = false; }
+  return messi;
+}
+// Pausa, ripresa o eliminazione dell'elenco (solo del proprietario giusto). Le chiamate già in coda o in corso proseguono.
+export async function gestisciElenco(id, azione, proprietario = '') {
+  const e = await perId(id);
+  if (!e || e.riga !== 'elenco' || (e.proprietario || '') !== (proprietario || '')) return 'elenco non trovato';
+  if (azione === 'pausa') { await aggiorna(e.id, { stato: 'in_pausa' }); return 'Elenco in pausa: non parte nessuna nuova chiamata.'; }
+  if (azione === 'riprendi') { await aggiorna(e.id, { stato: 'attivo', motivo: '' }); return 'Elenco ripreso.'; }
+  if (azione === 'elimina') { await elimina(e.id); return 'Elenco eliminato.'; }
+  return 'azione non valida';
+}
+
 export async function avviaCoda() {
   if (inCorso) return 'già in corso';
   if (!twilioPronto()) return 'mancano le chiavi Twilio sul server';
@@ -312,5 +380,6 @@ export async function riagganciaChiamata(id) {
 // Le richieste più vecchie di 15 minuti vengono comunque annullate da avviaCoda, non partono mai in ritardo.
 export async function riprendiCoda() {
   if (!twilioPronto()) return;
+  await avanzaElenchi().catch((e) => console.error('elenchi:', e.message));
   if ((await elencaUscite(100)).some((r) => r.stato === 'in_coda')) await avviaCoda();
 }
