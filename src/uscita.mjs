@@ -11,7 +11,7 @@ const ORA_DA = 0, ORA_A = 24; // fascia consentita per le chiamate vere (non per
 const MAX_GIORNO = Number(process.env.USCITA_MAX_GIORNO || 40);
 export const STATI = { in_coda: 'In coda', in_corso: 'In corso', finita: 'Finita', senza_risposta: 'Senza risposta', fallita: 'Non riuscita', annullata: 'Annullata' };
 
-export const MAX_ELENCO = 300;
+export const MAX_ELENCO = 1000;
 export const leggiNumero = (t) => {
   let n = String(t || '').replace(/[^\d+]/g, '');
   if (n.startsWith('00')) n = '+' + n.slice(2);
@@ -21,7 +21,7 @@ export const leggiNumero = (t) => {
 };
 
 // Un contatto per riga, oppure più contatti separati da virgola o punto e virgola.
-// Vanno bene "Nome | numero", "Nome numero" e "Nome: numero" (anche solo il numero). Al massimo 300 per elenco.
+// Vanno bene "Nome | numero", "Nome numero" e "Nome: numero" (anche solo il numero). Al massimo 1000 per elenco.
 export function leggiContatti(testo) {
   const ok = [], scartati = [], visti = new Set();
   const pezzi = String(testo || '').split(/[\n;,]/).map((x) => x.trim()).filter(Boolean);
