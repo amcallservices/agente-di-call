@@ -84,8 +84,9 @@ export async function perToken(t) {
 export async function perNumero(n) {
   const x = normalizza(n);
   if (!x) return undefined;
-  if (!conSupabase) return locali.find((a) => a.numero && normalizza(a.numero) === x);
-  return un(`numero=eq.${encodeURIComponent(x)}`);
+  const extra = (a) => !a.riga && (a.numeriExtra || []).some((e) => normalizza(e) === x);
+  if (!conSupabase) return locali.find((a) => (a.numero && normalizza(a.numero) === x) || extra(a));
+  return (await un(`numero=eq.${encodeURIComponent(x)}`)) || (await elenca()).find(extra); // i numeri aggiuntivi stanno dentro i dati dell'attività
 }
 
 export async function crea({ nome, numero, tipo }) {

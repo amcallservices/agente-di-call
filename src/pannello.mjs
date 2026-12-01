@@ -6,7 +6,7 @@ import { TIPI, VOCI } from './modelli.mjs';
 import { COPIONI } from './copioni.mjs';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { collegato } from './google.mjs';
-import { TARIFFE, PACCHETTI, NUMERO, NUMERI, tipoNumero, aCrediti, saldo, contatori, statoNumero } from './crediti.mjs';
+import { TARIFFE, PACCHETTI, NUMERO, NUMERI, abbonamentiDi, abbonamentoAttivo, tipoAbbonamento, numeriDi, aCrediti, saldo, contatori, statoNumero } from './crediti.mjs';
 import { pagamentiAttivi } from './pagamenti.mjs';
 import { emailAttiva } from './account.mjs';
 import { DESCRIZIONE, FAQ, datiStrutturati } from './seo.mjs';
@@ -726,21 +726,28 @@ const PASSI_UTENTE = (admin) => [
   { s: '#vai-uscita', tab: 'inizio', t: 'Chiamate in uscita', d: 'Se vuoi, l\'assistente può anche chiamare i numeri che gli dai e fare le domande che scegli. Serve il numero attivo.' },
 ];
 
-// Numero virtuale in abbonamento: acquisto, stato e disdetta (l'utente vede solo il suo)
+// Numeri virtuali in abbonamento: l'utente può comprarne quanti vuole (americani o italiani), ognuno col suo abbonamento da disdire o cancellare
 function sezioneNumero(a, admin) {
   if (!a.proprietario) return '';
-  const st = statoNumero(a), pagamenti = pagamentiAttivi();
-  const f = (azione, testo, classe = '', conferma = '') => `<form method="post" action="/a/${esc(a.token)}/numero" style="margin:12px 0 0"><button name="azione" value="${azione}" class="${classe}"${conferma ? ` onclick="return confirm('${conferma}')"` : ''}>${testo}</button></form>`;
-  const scelte = admin ? '' : pagamenti ? ['us', 'it'].map((t) => `<form method="post" action="/a/${esc(a.token)}/numero" style="margin:12px 8px 0 0;display:inline-block"><input type="hidden" name="tipo" value="${t}"><button name="azione" value="acquista">${NUMERI[t].nome} a ${NUMERI[t].euro} € al mese</button></form>`).join('') : '<p class="sub" style="margin:0">L\'acquisto online non è ancora attivo.</p>';
-  const cosa = {
-    nessuno: `<p style="margin:0 0 8px">Per ricevere le chiamate dei clienti ti serve un numero di telefono dedicato, senza crediti inclusi: <b>numero americano (+1) a ${NUMERI.us.euro} € al mese</b> oppure <b>numero italiano (+39) a ${NUMERI.it.euro} € al mese</b>. Intanto puoi già provare l'assistente dal browser con i crediti. Puoi disdire quando vuoi da qui.</p>${scelte}`,
-    da_attivare: '<p style="margin:0">Pagamento ricevuto. Stiamo attivando il tuo numero: appena è pronto lo vedi qui e ti arriva un\'email. Intanto puoi provare l\'assistente dal browser.</p>',
-    attivo: `<p style="margin:0">Il tuo numero è <b>${esc(a.numero)}</b>. Rinnovo mensile di ${NUMERI[tipoNumero(a)].euro} €.</p>${admin ? '' : f('disdici', 'Disdici il numero', 'sec', 'Disdire il numero? Resta attivo fino alla fine del periodo già pagato, poi non ricevi più chiamate.')}`,
-    disdetto: `<p style="margin:0">Il tuo numero <b>${esc(a.numero)}</b> è disdetto e resta attivo fino al ${esc(st.testo.replace(/^.*fino al /, ''))}. Dopo non verrà rinnovato.</p>${admin ? '' : f('riattiva', 'Annulla la disdetta', 'sec')}`,
-    da_rilasciare: '<p style="margin:0">L\'abbonamento è terminato: il numero non è più attivo.</p>' + (admin ? '' : scelte),
-    scaduto: `<p style="margin:0 0 8px">L'abbonamento è terminato.</p>${scelte}`,
-  }[st.codice] || '';
-  return `<section class="card" id="numero-sez" style="margin-bottom:20px"><h2 style="margin:0 0 8px">Numero virtuale ${st.ok ? '<span class="chip ok">Attivo</span>' : st.codice === 'da_attivare' ? '<span class="chip wr">In attivazione</span>' : ''}</h2>${cosa}</section>`;
+  const st = statoNumero(a), pagamenti = pagamentiAttivi(), subs = abbonamentiDi(a), numeri = numeriDi(a);
+  const url = `/a/${esc(a.token)}${admin ? '/' : '/numero'}`;
+  const dataFine = (ms) => new Date(ms).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: 'numeric', month: 'long', year: 'numeric' });
+  const bott = (azione, sub, testo, classe, conferma, extra = '') => `<form method="post"${admin ? '' : ` action="${url}"`} style="display:inline-block;margin:8px 8px 0 0"><input type="hidden" name="sub" value="${esc(sub)}">${extra}<button name="azione" value="${azione}" class="${classe}"${conferma ? ` onclick="return confirm('${conferma}')"` : ''}>${testo}</button></form>`;
+  const righe = subs.map((s) => {
+    const t = NUMERI[tipoAbbonamento(s)], on = abbonamentoAttivo(s);
+    const stato = !on ? '<span class="chip">Terminato</span>' : s.disdetta ? `<span class="chip wr">Disdetto, attivo fino al ${dataFine(s.fine)}</span>` : `<span class="chip ok">Attivo, rinnovo il ${dataFine(s.fine)}</span>`;
+    const num = s.numero ? `<b>${esc(s.numero)}</b>` : on ? '<i>numero in attivazione</i>' : '';
+    const pre = admin ? 'admin_' : '';
+    const azioni = on ? (s.disdetta ? bott(pre + 'riattiva', s.id, 'Annulla la disdetta', 'sec') : bott(pre + 'disdici', s.id, 'Disdici', 'sec', 'Disdire questo numero? Resta attivo fino alla fine del periodo già pagato, poi non viene più rinnovato.')) + bott(pre + 'cancella', s.id, 'Cancella subito', 'sec', 'Cancellare subito? Abbonamento chiuso ora, numero spento e nessun rimborso.')
+      : admin ? '' : bott('rimuovi', s.id, 'Rimuovi', 'sec');
+    const assegna = admin && on ? `<form method="post" style="margin:8px 0 0"><input type="hidden" name="sub" value="${esc(s.id)}"><div class="cod"><input name="numero" inputmode="tel" value="${esc(s.numero || '')}" placeholder="+39…" aria-label="Numero di questo abbonamento"><button name="azione" value="admin_numero">${s.numero ? 'Cambia numero' : 'Collega numero'}</button></div></form>` : '';
+    return `<div style="padding:12px 0;border-top:1px solid var(--linea,#e5e5e5)"><p style="margin:0">${esc(t.nome)} a ${t.euro} € al mese ${stato}</p>${num ? `<p style="margin:4px 0 0">${num}</p>` : ''}${azioni}${assegna}</div>`;
+  }).join('');
+  const liberi = numeri.filter((n) => !subs.some((s) => s.numero === n));
+  const assegnati = liberi.length ? `<p style="margin:12px 0 0">${subs.length ? 'Altri numeri' : 'I tuoi numeri'}: ${liberi.map((n) => `<b>${esc(n)}</b>`).join(', ')}${subs.length ? '' : ' (assegnati dall\'amministratore)'}</p>${admin ? liberi.map((n) => `<form method="post" style="display:inline-block;margin:8px 8px 0 0"><input type="hidden" name="numero" value="${esc(n)}"><button name="azione" value="admin_togli" class="sec" onclick="return confirm('Togliere ${esc(n)} da questa attività?')">Togli ${esc(n)}</button></form>`).join('') : ''}` : '';
+  const acquisto = admin ? '' : pagamenti ? `<p class="sub" style="margin:16px 0 0">${numeri.length || subs.length ? 'Vuoi un altro numero? Porta alle chiamate dello stesso assistente.' : `Per ricevere le chiamate dei clienti ti serve un numero di telefono dedicato, senza crediti inclusi. Intanto puoi già provare l'assistente dal browser con i crediti.`}</p>` + ['us', 'it'].map((t) => `<form method="post" action="${url}" style="margin:8px 8px 0 0;display:inline-block"><input type="hidden" name="tipo" value="${t}"><button name="azione" value="acquista">${NUMERI[t].nome} a ${NUMERI[t].euro} € al mese</button></form>`).join('') : '<p class="sub" style="margin:12px 0 0">L\'acquisto online non è ancora attivo.</p>';
+  const intro = st.codice === 'da_attivare' ? '<p style="margin:0">Pagamento ricevuto. Stiamo attivando il tuo numero: appena è pronto lo vedi qui e ti arriva un\'email. Intanto puoi provare l\'assistente dal browser.</p>' : st.codice === 'da_rilasciare' || st.codice === 'scaduto' ? '<p style="margin:0">L\'abbonamento è terminato: il numero non è più attivo.</p>' : '';
+  return `<section class="card" id="numero-sez" style="margin-bottom:20px"><h2 style="margin:0 0 8px">Numeri virtuali ${st.ok ? '<span class="chip ok">Attivo</span>' : st.codice === 'da_attivare' ? '<span class="chip wr">In attivazione</span>' : ''}</h2>${intro}${righe}${assegnati}${acquisto}</section>`;
 }
 
 // Blocco "Account" nella scheda: email, stato e, per l'amministratore, il link per reimpostare la password
@@ -882,7 +889,7 @@ ${modo('entrata', admin ? '/admin/uscita' : `/a/${esc(a.token)}/uscita`)}
 <section class="card" id="attivita"><header><h2>L'attività</h2><p>Queste informazioni servono all'assistente per rispondere bene.</p></header>
 <label for="nome">Nome dell'attività</label><span class="aiuto">Il nome che l'assistente dirà quando risponde: "Buongiorno, sono Giulia, l'assistente di <i>Studio dott. Rossi</i>". Scrivilo come lo pronunceresti a voce, senza sigle.</span><input id="nome" name="nome" value="${esc(a.nome)}" required placeholder="Studio dott. Rossi">
 <label for="tipo">Tipo di attività</label><span class="aiuto">Scegli quello che somiglia di più alla tua: imposta lo stile della conversazione, i servizi e gli orari di partenza e le regole (per esempio le urgenze mediche). Cambiandolo, servizi e orari restano come li hai scritti finché non premi "Ripristina". "Personalizzato" serve se l'assistente deve solo spiegare, insegnare o presentare ciò che scrivi tu.</span><select id="tipo" name="tipo">${lista(a.tipo)}</select>
-${admin ? `<label for="numero">Numero di telefono</label><input id="numero" name="numero" value="${esc(a.numero)}" placeholder="+39…" inputmode="tel"><label for="fornitore">Fornitore del numero</label><select id="fornitore" name="fornitore"><option value=""${!a.fornitore ? ' selected' : ''}>Automatico (+39 Zadarma, altri Twilio)</option><option value="twilio"${a.fornitore === 'twilio' ? ' selected' : ''}>Twilio</option><option value="zadarma"${a.fornitore === 'zadarma' ? ' selected' : ''}>Zadarma</option></select><span class="aiuto">Numero Twilio: <a href="https://console.twilio.com/us1/develop/phone-numbers/manage/incoming" target="_blank" rel="noopener">apri i tuoi numeri</a> e imposta il webhook (guida nella lista attività). Numero Zadarma: inoltralo a OpenAI dalla scheda del numero. Poi scrivilo qui: puoi assegnarlo anche a chi non l'ha pagato.</span>` : ''}
+${admin ? `<label for="numero">Numero di telefono</label><input id="numero" name="numero" value="${esc(a.numero)}" placeholder="+39…" inputmode="tel"><label for="numeriExtra">Altri numeri (portano allo stesso assistente)</label><span class="aiuto">Uno per riga, con prefisso. Per toglierne uno cancella la riga e salva.</span><textarea id="numeriExtra" name="numeriExtra" rows="2" placeholder="+1…">${esc((a.numeriExtra || []).join('\n'))}</textarea><label for="fornitore">Fornitore del numero</label><select id="fornitore" name="fornitore"><option value=""${!a.fornitore ? ' selected' : ''}>Automatico (+39 Zadarma, altri Twilio)</option><option value="twilio"${a.fornitore === 'twilio' ? ' selected' : ''}>Twilio</option><option value="zadarma"${a.fornitore === 'zadarma' ? ' selected' : ''}>Zadarma</option></select><span class="aiuto">Numero Twilio: <a href="https://console.twilio.com/us1/develop/phone-numbers/manage/incoming" target="_blank" rel="noopener">apri i tuoi numeri</a> e imposta il webhook (guida nella lista attività). Numero Zadarma: inoltralo a OpenAI dalla scheda del numero. Poi scrivilo qui: puoi assegnarlo anche a chi non l'ha pagato.</span>` : ''}
 <label for="info">Informazioni utili</label><span class="aiuto">Tutto ciò che un cliente potrebbe chiedere al telefono: indirizzo e come arrivare, parcheggio, prezzi, metodi di pagamento, cosa portare, regole di disdetta, domande frequenti. Scrivi frasi complete, una cosa per riga. L'assistente risponde solo con quello che scrivi qui: se manca un'informazione, dirà che non la conosce e proporrà di essere richiamati. Non inserire password o dati riservati.</span>
 <div class="sug" id="sugInfo" style="margin:0 0 10px"><span class="aiuto">Tocca per aggiungere una voce:</span></div>
 <textarea id="info" name="info" placeholder="Es. Siamo in via Roma 10, parcheggio gratuito dietro l'edificio. Accettiamo carte e contanti.">${esc(a.info)}</textarea></section>

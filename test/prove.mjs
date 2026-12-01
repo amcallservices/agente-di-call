@@ -428,9 +428,9 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
     x = await perId(a.id);
     assert.equal(k.statoNumero(x).codice, 'attivo'); assert.equal(k.bloccoUso(x, 'entrata', 'standard'), '');
     assert.equal(k.bloccoUso({ ...x, crediti: 1 }, 'entrata', 'standard'), 'crediti');
-    x = await pg.cambiaDisdetta(x, true);
+    x = await pg.cambiaDisdetta(x, 'sub_1', true);
     assert.equal(k.statoNumero(x).codice, 'disdetto'); assert.equal(k.bloccoUso(x, 'entrata', 'standard'), ''); // resta attivo fino a fine periodo
-    x = await pg.cambiaDisdetta(x, false);
+    x = await pg.cambiaDisdetta(x, 'sub_1', false);
     assert.equal(k.statoNumero(x).codice, 'attivo');
     sub = { ...sub, status: 'canceled' };
     x = await pg.sincronizzaAbbonamento('sub_1');
@@ -814,5 +814,35 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const paga = (tipo) => ({ proprietario: 'u1', abbonamento: { stato: 'active', tipo, fine: Date.now() + 1e9 } });
   assert.match(statoNumero(paga('us')).testo, /da attivare su Twilio/); assert.match(statoNumero(paga('it')).testo, /da attivare su Zadarma/);
   assert.equal(statoNumero({ proprietario: 'u1', numero: '+390575123456' }).codice, 'assegnato', 'l\'amministratore può assegnare il numero senza pagamento');
-  console.log('✅ numeri americano e italiano, fornitore ok');
+  console.log('✅ numeri americano e italiano, fornitore ok')
+{
+  // più numeri nella stessa attività, ognuno col suo abbonamento
+  const k = await import('../src/crediti.mjs'), nm = await import('../src/numeri.mjs'), pg = await import('../src/pagamenti.mjs');
+  const { crea, aggiorna, perId, perNumero } = await import('../src/db.mjs');
+  process.env.STRIPE_SECRET_KEY = 'sk_test_finta';
+  const a = await crea({ nome: 'Multi', numero: '', tipo: 'personalizzato' });
+  await aggiorna(a.id, { proprietario: 'u9', abbonamenti: [{ id: 'sub_a', tipo: 'it', stato: 'active', fine: Date.now() + 1e9 }, { id: 'sub_b', tipo: 'us', stato: 'active', fine: Date.now() + 2e9 }] });
+  let x = await perId(a.id);
+  assert.equal(k.statoNumero(x).codice, 'da_attivare');
+  x = await nm.assegnaNumero(x, 'sub_a', '+39 0575 111222'); x = await nm.assegnaNumero(x, 'sub_b', '+12244458963');
+  assert.deepEqual(k.numeriDi(x), ['+390575111222', '+12244458963']);
+  assert.equal((await perNumero('+12244458963')).id, a.id, 'il numero aggiuntivo porta alla stessa attività');
+  assert.equal(k.statoNumero(x).codice, 'attivo'); assert.equal(k.bloccoUso({ ...x, crediti: 500 }, 'entrata', 'standard'), '');
+  const altra = await crea({ nome: 'Altra', numero: '', tipo: 'personalizzato' });
+  await assert.rejects(() => nm.assegnaNumero({ ...altra, abbonamenti: [{ id: 'sub_z', stato: 'active' }] }, 'sub_z', '+12244458963'), /già assegnato/);
+  // cancellazione immediata del secondo abbonamento: Stripe lo chiude, il suo numero si toglie
+  const vero = globalThis.fetch; let canc = false;
+  globalThis.fetch = async (url, o = {}) => {
+    if (/subscriptions\/sub_b$/.test(String(url)) && o.method === 'DELETE') { canc = true; return { ok: true, json: async () => ({}) }; }
+    if (/subscriptions\/sub_b$/.test(String(url))) return { ok: true, json: async () => ({ id: 'sub_b', status: canc ? 'canceled' : 'active', cancel_at_period_end: false, current_period_end: 1900000000, metadata: { tipo: 'numero', numeroTipo: 'us', attivita: a.id }, items: { data: [{ price: { unit_amount: 1000, currency: 'eur', recurring: { interval: 'month' } } }] } }) };
+    return { ok: false, status: 404, json: async () => ({ error: { message: 'no' } }) };
+  };
+  try { x = await pg.cancellaAbbonamento(x, 'sub_b'); } finally { globalThis.fetch = vero; delete process.env.STRIPE_SECRET_KEY; }
+  assert.ok(canc); assert.deepEqual(k.numeriDi(x), ['+390575111222']); assert.equal(await perNumero('+12244458963'), undefined);
+  // l'amministratore toglie l'altro numero
+  x = await nm.togliNumero(x, '+390575111222'); assert.deepEqual(k.numeriDi(x), []);
+  await assert.rejects(() => nm.leggiNumeriExtra(x, '+12'), /non è un numero valido/);
+  console.log('✅ più numeri per attività ok');
+}
+;
 }

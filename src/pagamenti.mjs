@@ -3,7 +3,8 @@
 // una sola volta per sessione, sia dal ritorno dell'utente sia dal webhook.
 import { createHash } from 'node:crypto';
 import { CONFIG } from './config.mjs';
-import { PACCHETTI, NUMERI, FORNITORI, regola, abbonamentoValido } from './crediti.mjs';
+import { PACCHETTI, NUMERI, FORNITORI, regola, abbonamentiDi, abbonamentoAttivo, numeriDi } from './crediti.mjs';
+import { senzaNumero } from './numeri.mjs';
 import { creaUscita, elencaRighe, perId, aggiorna } from './db.mjs';
 import { avvisaAdmin } from './account.mjs';
 
@@ -75,11 +76,20 @@ export async function sincronizzaAbbonamento(subId) {
   const a = await perId(s.metadata?.attivita);
   if (!a || a.riga) return null;
   const fine = (s.current_period_end || voce.current_period_end || 0) * 1000;
-  const prima = abbonamentoValido(a);
   const nuovo = { id: s.id, tipo, stato: s.status, disdetta: Boolean(s.cancel_at_period_end || s.cancel_at), fine };
-  const agg = await aggiorna(a.id, { abbonamento: nuovo });
-  if (abbonamentoValido(agg) && !prima && !agg.numero) await avvisaAdmin('Numero virtuale da attivare', `${agg.nome} (${agg.emailAccount || 'senza email'}) ha acquistato il ${NUMERI[tipo].nome.toLowerCase()}. Crealo su ${FORNITORI[NUMERI[tipo].fornitore]}, collegalo al server e assegnalo nella sua scheda: ${CONFIG.urlPubblico}/a/${agg.token}`);
-  if (prima && !abbonamentoValido(agg) && agg.numero) await avvisaAdmin('Numero virtuale da rilasciare', `L'abbonamento di ${agg.nome} è terminato: rilascia il numero ${agg.numero} su ${FORNITORI[NUMERI[tipo].fornitore]} e toglilo dalla sua scheda: ${CONFIG.urlPubblico}/a/${agg.token}`);
+  const prima = abbonamentiDi(a), prec = prima.find((x) => x.id === s.id);
+  const subs = prec ? prima.map((x) => (x.id === s.id ? { ...x, ...nuovo } : x)) : [...prima, nuovo];
+  const eraAttivo = abbonamentoAttivo(prec), oraAttivo = abbonamentoAttivo(nuovo);
+  let patch = { abbonamenti: subs, abbonamento: null };
+  // se finisce un abbonamento con un numero suo, quel numero smette di funzionare (si toglie dall'attività)
+  if (prec?.numero && eraAttivo && !oraAttivo) patch = { ...patch, ...senzaNumero(a, prec.numero), abbonamenti: subs.map((x) => (x.id === s.id ? { ...x, numero: '' } : x)) };
+  const agg = await aggiorna(a.id, patch);
+  const n = NUMERI[tipo], forn = FORNITORI[n.fornitore];
+  if (oraAttivo && !eraAttivo) await avvisaAdmin('Numero virtuale da attivare', `${agg.nome} (${agg.emailAccount || 'senza email'}) ha acquistato un ${n.nome.toLowerCase()}. Crealo su ${forn}, collegalo al server e assegnalo nella sua scheda: ${CONFIG.urlPubblico}/a/${agg.token}`);
+  if (eraAttivo && !oraAttivo) {
+    const num = prec.numero || numeriDi(a).join(', ');
+    if (num) await avvisaAdmin('Numero virtuale da rilasciare', `L'abbonamento di ${agg.nome} è terminato: rilascia il numero ${num} su ${forn} e toglilo dalla sua scheda se è ancora lì: ${CONFIG.urlPubblico}/a/${agg.token}`);
+  }
   return agg;
 }
 export async function sincronizzaSessioneNumero(sessionId) {
@@ -88,8 +98,24 @@ export async function sincronizzaSessioneNumero(sessionId) {
   if (s.mode !== 'subscription' || !s.subscription || !['paid', 'no_payment_required'].includes(s.payment_status)) return null;
   return sincronizzaAbbonamento(typeof s.subscription === 'string' ? s.subscription : s.subscription.id);
 }
-export async function cambiaDisdetta(a, disdici) {
-  if (!a.abbonamento?.id) throw new Error('nessun abbonamento attivo');
-  await api(`subscriptions/${a.abbonamento.id}`, { method: 'POST', headers: MAIL_FORM, body: new URLSearchParams({ cancel_at_period_end: disdici ? 'true' : 'false' }) });
-  return sincronizzaAbbonamento(a.abbonamento.id);
+const abbonamentoDi = (a, subId) => abbonamentiDi(a).find((x) => x.id === subId);
+export async function cambiaDisdetta(a, subId, disdici) {
+  const s = abbonamentoDi(a, subId);
+  if (!s || !abbonamentoAttivo(s)) throw new Error('abbonamento non trovato');
+  await api(`subscriptions/${s.id}`, { method: 'POST', headers: MAIL_FORM, body: new URLSearchParams({ cancel_at_period_end: disdici ? 'true' : 'false' }) });
+  return sincronizzaAbbonamento(s.id);
+}
+// Cancella subito: l'abbonamento si chiude ora, senza rimborso né ultima fattura; il suo numero si toglie dall'attività
+export async function cancellaAbbonamento(a, subId) {
+  const s = abbonamentoDi(a, subId);
+  if (!s || !abbonamentoAttivo(s)) throw new Error('abbonamento non trovato');
+  await api(`subscriptions/${s.id}`, { method: 'DELETE', headers: MAIL_FORM, body: new URLSearchParams({ prorate: 'false', invoice_now: 'false' }) });
+  return sincronizzaAbbonamento(s.id);
+}
+// Toglie dalla lista un abbonamento già terminato (non tocca Stripe)
+export async function rimuoviAbbonamento(a, subId) {
+  const s = abbonamentoDi(a, subId);
+  if (!s) throw new Error('abbonamento non trovato');
+  if (abbonamentoAttivo(s)) throw new Error('prima disdici o cancella l\'abbonamento');
+  return aggiorna(a.id, { abbonamenti: abbonamentiDi(a).filter((x) => x.id !== subId), abbonamento: null });
 }

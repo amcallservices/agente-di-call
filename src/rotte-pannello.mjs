@@ -8,7 +8,8 @@ import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUsc
 import { fasceDa, leggiContatti, leggiNumero, metti, giàInviata, calendarioUscita, orariDa, creaElenco, elenchiDi, gestisciElenco } from './uscita.mjs';
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
-import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, sincronizzaAbbonamento, sincronizzaSessioneNumero, cambiaDisdetta } from './pagamenti.mjs';
+import { assegnaNumero, togliNumero, leggiNumeriExtra } from './numeri.mjs';
+import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, sincronizzaAbbonamento, sincronizzaSessioneNumero, cambiaDisdetta, cancellaAbbonamento, rimuoviAbbonamento } from './pagamenti.mjs';
 import { avvisaAdmin, utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, inviaEmail, ipDa, limite } from './account.mjs';
 import { FILE_MARCHIO } from './marchio.mjs';
 import { baseUrl, robotsTxt, sitemapXml, llmsTxt, manifestJson } from './seo.mjs';
@@ -99,6 +100,7 @@ async function salvaDalForm(a, p, admin) {
       orari: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((g) => [g, leggiFasce(p[`g${g}`])])),
     });
     if (admin && 'numero' in p) patch.numero = taglia(p.numero, 20);
+    if (admin && 'numeriExtra' in p) patch.numeriExtra = (await leggiNumeriExtra(a, p.numeriExtra)).filter((n) => n !== (patch.numero ?? a.numero));
     if (admin && 'fornitore' in p) patch.fornitore = ['twilio', 'zadarma'].includes(p.fornitore) ? p.fornitore : '';
   }
   if ('calendarioId' in p) patch.calendarioId = taglia(p.calendarioId, 200) || 'primary';
@@ -389,8 +391,11 @@ export async function gestisciPannello(req, res, url) {
     try {
       if (!pagamentiAttivi()) throw new Error('i pagamenti non sono ancora attivi');
       const p = await corpo(req);
-      if (p.azione === 'acquista') { if (a.abbonamento && ['active', 'trialing'].includes(a.abbonamento.stato)) throw new Error('hai già il numero'); vai(res, await creaCheckoutNumero(a, u.email, NUMERI[p.tipo] ? p.tipo : 'it')); return true; }
-      if (p.azione === 'disdici' || p.azione === 'riattiva') { await cambiaDisdetta(a, p.azione === 'disdici'); vai(res, `/a/${a.token}?numero=${p.azione}`); return true; }
+      // si possono comprare altri numeri quando si vuole: ognuno ha il suo abbonamento
+      if (p.azione === 'acquista') { vai(res, await creaCheckoutNumero(a, u.email, NUMERI[p.tipo] ? p.tipo : 'it')); return true; }
+      if (p.azione === 'disdici' || p.azione === 'riattiva') { await cambiaDisdetta(a, p.sub, p.azione === 'disdici'); vai(res, `/a/${a.token}?numero=${p.azione}`); return true; }
+      if (p.azione === 'cancella') { await cancellaAbbonamento(a, p.sub); vai(res, `/a/${a.token}?numero=cancella`); return true; }
+      if (p.azione === 'rimuovi') { await rimuoviAbbonamento(a, p.sub); vai(res, `/a/${a.token}?numero=rimosso`); return true; }
       throw new Error('azione non valida');
     } catch (e) { html(res, paginaAzienda(a, { admin: false, utente: u, messaggio: `Errore: ${e.message}` })); }
     return true;
@@ -511,6 +516,17 @@ export async function gestisciPannello(req, res, url) {
         html(res, paginaAzienda(nuova || a, { admin, messaggio: msg, utente }));
         return true;
       }
+      if (['admin_numero', 'admin_togli', 'admin_disdici', 'admin_riattiva', 'admin_cancella'].includes(p.azione)) {
+        if (!admin) { risposta(res, 403, 'text/plain; charset=utf-8', 'Solo l\'amministratore'); return true; }
+        try {
+          if (p.azione === 'admin_numero') { nuova = await assegnaNumero(a, p.sub, p.numero); msg = 'Numero collegato all\'abbonamento.'; }
+          else if (p.azione === 'admin_togli') { nuova = await togliNumero(a, p.numero); msg = 'Numero tolto.'; }
+          else if (p.azione === 'admin_cancella') { nuova = await cancellaAbbonamento(a, p.sub); msg = 'Abbonamento cancellato subito.'; }
+          else { nuova = await cambiaDisdetta(a, p.sub, p.azione === 'admin_disdici'); msg = p.azione === 'admin_disdici' ? 'Abbonamento disdetto: resta attivo fino a fine periodo.' : 'Disdetta annullata.'; }
+        } catch (e) { msg = `Errore: ${e.message}`; }
+        html(res, paginaAzienda(nuova || a, { admin, messaggio: msg, utente }));
+        return true;
+      }
       if (p.azione === 'resetlink') {
         if (!admin || !utente) { risposta(res, 403, 'text/plain; charset=utf-8', 'Solo l\'amministratore'); return true; }
         html(res, paginaAzienda(a, { admin, utente, linkReset: await creaLinkReset(utente), messaggio: 'Link creato.' }));
@@ -537,6 +553,8 @@ export async function gestisciPannello(req, res, url) {
       a = await perToken(m[1]) || a;
     } else if (q.get('numero') === 'disdici') pag = 'Disdetta registrata: il numero resta attivo fino alla fine del periodo già pagato.';
     else if (q.get('numero') === 'riattiva') pag = 'Abbonamento riattivato.';
+    else if (q.get('numero') === 'cancella') pag = 'Abbonamento cancellato: il numero non è più attivo.';
+    else if (q.get('numero') === 'rimosso') pag = 'Abbonamento tolto dall\'elenco.';
     else if (q.get('annullato')) pag = 'Pagamento annullato: non è stato addebitato nulla.';
     html(res, paginaAzienda(a, { admin, utente, messaggio: pag || (q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Collegamento non riuscito, riprova.' : '') }));
     return true;

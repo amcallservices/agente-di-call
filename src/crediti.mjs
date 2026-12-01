@@ -29,26 +29,33 @@ export const NUMERI = {
 };
 export const NUMERO = { euro: NUMERI.it.euro }; // (testi del sito: il numero italiano)
 export const FORNITORI = { twilio: 'Twilio', zadarma: 'Zadarma' };
-export const tipoNumero = (a) => (NUMERI[a?.abbonamento?.tipo] ? a.abbonamento.tipo : 'it');
+// Gli abbonamenti ai numeri sono una lista (uno per ogni numero comprato); i vecchi, con un solo "abbonamento", restano validi
+export const abbonamentiDi = (a) => (Array.isArray(a?.abbonamenti) ? a.abbonamenti : a?.abbonamento ? [a.abbonamento] : []);
+export const abbonamentoAttivo = (s) => ['active', 'trialing'].includes(s?.stato);
+export const tipoAbbonamento = (s) => (NUMERI[s?.tipo] ? s.tipo : 'it');
+export const tipoNumero = (a) => tipoAbbonamento(abbonamentiDi(a)[0]);
+// Tutti i numeri dell'attività: quello principale e gli altri, che portano allo stesso assistente
+export const numeriDi = (a) => [...new Set([a?.numero, ...(Array.isArray(a?.numeriExtra) ? a.numeriExtra : [])].filter(Boolean))];
 // Con quale fornitore telefonico passa un numero: lo sceglie l'amministratore (campo fornitore), altrimenti dal prefisso (+39 Zadarma, il resto Twilio)
 export const fornitoreDi = (numero, scelto = '') => (FORNITORI[scelto] ? scelto : String(numero || '').replace(/[^\d+]/g, '').startsWith('+39') ? 'zadarma' : 'twilio');
-export const abbonamentoValido = (a) => ['active', 'trialing'].includes(a?.abbonamento?.stato);
-const dataIt = (ms) => new Date(ms).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: 'numeric', month: 'long', year: 'numeric' });
+export const abbonamentoValido = (a) => abbonamentiDi(a).some(abbonamentoAttivo);
+export const dataIt = (ms) => new Date(ms).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: 'numeric', month: 'long', year: 'numeric' });
 export function statoNumero(a) {
   if (!a?.proprietario) return { codice: 'manuale', testo: 'gestito da te', ok: true };
-  const s = a.abbonamento;
-  if (!s) return a.numero ? { codice: 'assegnato', testo: 'assegnato dall\'amministratore', ok: true } : { codice: 'nessuno', testo: 'non acquistato', ok: false };
-  if (abbonamentoValido(a)) {
-    if (!a.numero) return { codice: 'da_attivare', testo: `pagato, da attivare su ${FORNITORI[NUMERI[tipoNumero(a)].fornitore]}`, ok: false };
-    return s.disdetta ? { codice: 'disdetto', testo: `disdetto, attivo fino al ${dataIt(s.fine)}`, ok: true } : { codice: 'attivo', testo: `attivo, rinnovo il ${dataIt(s.fine)}`, ok: true };
+  const subs = abbonamentiDi(a), attivi = subs.filter(abbonamentoAttivo), numeri = numeriDi(a);
+  if (!subs.length) return numeri.length ? { codice: 'assegnato', testo: 'assegnato dall\'amministratore', ok: true } : { codice: 'nessuno', testo: 'non acquistato', ok: false };
+  if (attivi.length) {
+    if (!numeri.length) return { codice: 'da_attivare', testo: `pagato, da attivare su ${FORNITORI[NUMERI[tipoAbbonamento(attivi[0])].fornitore]}`, ok: false };
+    const rinnovi = attivi.filter((x) => !x.disdetta);
+    return rinnovi.length ? { codice: 'attivo', testo: `attivo, rinnovo il ${dataIt(Math.min(...rinnovi.map((x) => x.fine)))}`, ok: true } : { codice: 'disdetto', testo: `disdetto, attivo fino al ${dataIt(Math.max(...attivi.map((x) => x.fine)))}`, ok: true };
   }
-  return a.numero ? { codice: 'da_rilasciare', testo: `scaduto: rilascia il numero su ${FORNITORI[fornitoreDi(a.numero, a.fornitore)]}`, ok: false } : { codice: 'scaduto', testo: 'scaduto', ok: false };
+  return numeri.length ? { codice: 'da_rilasciare', testo: `scaduto: rilascia il numero su ${FORNITORI[fornitoreDi(a.numero, a.fornitore)]}`, ok: false } : { codice: 'scaduto', testo: 'scaduto', ok: false };
 }
 // Perché non si può usare l'agente: '' = si può. Senza numero virtuale attivo non si usa nulla; poi servono i crediti
 export function bloccoUso(a, direzione, qualita) {
   if (a?.proprietario) {
-    if (!a.abbonamento && a.numero) { /* numero dato dall'amministratore senza abbonamento: si può usare */ }
-    else { if (!abbonamentoValido(a)) return 'numero'; if (!a.numero) return 'attivazione'; }
+    if (!abbonamentiDi(a).length && a.numero) { /* numero dato dall'amministratore senza abbonamento: si può usare */ }
+    else { if (!abbonamentoValido(a)) return 'numero'; if (!numeriDi(a).length) return 'attivazione'; }
   }
   if (aCrediti(a) && saldo(a) < tariffa(direzione, qualita)) return 'crediti';
   return '';
