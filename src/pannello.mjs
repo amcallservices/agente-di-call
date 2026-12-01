@@ -302,13 +302,13 @@ window.preparaTour=function(chiave,passi,auto){
 const tour = (chiave, passi, auto) => `<script>preparaTour(${JSON.stringify(chiave)},${JSON.stringify(passi).replace(/</g, '\\u003c')},${auto ? 'true' : 'false'})</script>`;
 // Visite guidate delle pagine dell'area amministratore e delle chiamate in uscita (si riaprono dal pulsante "Visita guidata")
 const PASSI_ADMIN = [
-  { t: 'Il pannello amministratore', d: 'Da qui gestisci tutti i clienti: crei le attività, controlli lo stato, assegni i numeri e vedi i costi. Questa guida si riapre quando vuoi.' },
+  { t: 'Il pannello amministratore', d: 'Da qui gestisci tutti i clienti: crei le attività, controlli lo stato, assegni uno o più numeri (americani con Twilio, italiani con Zadarma) e vedi i costi. Questa guida si riapre quando vuoi.' },
   { s: '.schede', t: 'Il menu', d: 'Tre aree: Attività (i tuoi clienti), Chiamate in uscita (le chiamate che fa l\'assistente) e Registro e costi (ogni chiamata con il suo costo).' },
   { s: '[data-apri="dlgNuova"]', t: 'Nuova attività', d: 'Crei un cliente a mano. Chi si registra da solo compare qui senza che tu faccia nulla.' },
   { s: '.filtri', t: 'Filtra e cerca', d: 'Vedi tutte le attività, solo quelle pronte a ricevere chiamate o quelle da completare. La ricerca trova un cliente dal nome.' },
   { s: '.att', t: 'Una attività', d: 'Il segno di spunta dice cosa è a posto: numero, calendario, crediti e contenuti. "Pronta" vuol dire che può ricevere chiamate.' },
-  { s: '.att .azioni', t: 'Cosa puoi fare', d: 'Apri la scheda (qui assegni il numero e gestisci i crediti), prova l\'assistente, copia il link del cliente o elimini l\'attività.' },
-  { s: '[data-apri="dlgGuida"]', t: 'Collegare Twilio', d: 'La guida per collegare un numero Twilio al server delle chiamate: lo stesso indirizzo vale per tutti i numeri.' },
+  { s: '.att .azioni', t: 'Cosa puoi fare', d: 'Apri la scheda (qui assegni i numeri, disdici gli abbonamenti e gestisci i crediti), prova l\'assistente, copia il link del cliente o elimini l\'attività.' },
+  { s: '[data-apri="dlgGuida"]', t: 'Collegare Twilio', d: 'La guida per collegare un numero Twilio al server delle chiamate: lo stesso indirizzo vale per tutti i numeri americani. I numeri italiani passano da Zadarma e si collegano da lì.' },
 ];
 const PASSI_USCITA = (admin) => [
   { t: 'Le chiamate in uscita', d: 'Qui dici all\'assistente chi chiamare e cosa chiedere. Puoi provare tutto dal browser prima di far partire chiamate vere.' },
@@ -316,6 +316,9 @@ const PASSI_USCITA = (admin) => [
   { s: '#is', t: 'Le istruzioni', d: 'Scrivi perché chiama e cosa deve dire, come lo spiegheresti a una persona. Più sei preciso, meglio fa la telefonata.' },
   { s: '#dq', t: 'Le domande', d: 'Una per riga, al massimo 20. Se lasci vuoto sceglie lui le domande più adatte. Le risposte finiscono nel registro.' },
   { s: '#as', t: 'Nome e voce', d: 'Scegli come si chiama l\'assistente, la voce e il modello: quello economico costa meno al minuto, quello preciso capisce meglio.' },
+  { s: '#da', t: 'Da quale numero chiama', d: 'Chi riceve la chiamata vede questo numero. Se è americano (+1) la chiamata passa da Twilio, se è italiano (+39) da Zadarma: scegli tu di volta in volta.' },
+  { s: '#forn', t: 'Fornitore della chiamata', d: 'Di solito lascia Automatico: il fornitore dipende dal numero. Scegli Twilio o Zadarma solo se vuoi forzarlo per questa chiamata.' },
+  { s: '#daN', t: 'Da quale numero chiama', d: 'Hai più di un numero: scegli quale vedrà chi riceve la chiamata. Quello americano passa da Twilio, quello italiano da Zadarma.' },
   { s: '#numeri', t: 'Chi chiamare', d: admin ? 'Scrivi i numeri, uno per riga, con il prefisso (+39). Puoi aggiungere il nome dopo il numero.' : 'Scrivi i numeri, uno per riga, con il prefisso (+39). Servono il numero attivo e i crediti.' },
   { s: 'button[value="browser"]', t: 'Prova nel browser', d: 'Fai tu la parte della persona che riceve la chiamata. Costa crediti come una chiamata vera, ma non serve il numero.' },
 ];
@@ -331,8 +334,8 @@ const PASSI_SCHEDA_ADMIN = [
   { t: 'La scheda di un cliente', d: 'Stai guardando la scheda come amministratore. Qui vedi tutto di questa attività e puoi assegnare il numero e gestire i crediti. Il cliente vede solo la sua.' },
   { s: '#schede', t: 'Le schede', d: 'Inizio (percorso del cliente), Numero e crediti, Il tuo assistente e Account.' },
   { s: '#crediti', tab: 'numero', t: 'Gestione crediti', d: 'Sotto il saldo trovi i comandi per aggiungere o togliere crediti e per rendere illimitata l\'attività. L\'utente non vede questi comandi.' },
-  { s: '#numero-sez', tab: 'numero', t: 'Stato del numero', d: 'Se il cliente ha pagato il numero virtuale, qui vedi che è da attivare. Dopo averlo acquistato su Twilio scrivilo nella scheda "Il tuo assistente".' },
-  { s: '#numero', tab: 'assistente', t: 'Il numero Twilio', d: 'Scrivi qui il numero con il prefisso (+39…) e salva: al cliente arriva un\'email che il numero è attivo.' },
+  { s: '#numero-sez', tab: 'numero', t: 'I numeri del cliente', d: 'Ogni numero ha il suo abbonamento e il suo fornitore (Twilio o Zadarma). Qui vedi lo stato, puoi collegare o cambiare il numero, disdire (resta attivo fino a fine periodo) o cancellare subito, e togliere i numeri assegnati senza pagamento.' },
+  { s: '#numero', tab: 'assistente', t: 'Il numero principale', d: 'Scrivi qui il numero con il prefisso e salva: al cliente arriva un\'email che il numero è attivo. Nel campo "Altri numeri" puoi aggiungerne quanti vuoi: portano tutti allo stesso assistente. Il fornitore si sceglie dal prefisso, oppure a mano.' },
   { s: '#attivita', tab: 'assistente', t: 'Tipo e informazioni', d: 'Il tipo di attività imposta servizi, orari e regole di partenza; le informazioni sono ciò che usa l\'assistente: le scrive di solito il cliente, ma puoi modificarle anche tu.' },
   { s: '.salva', tab: 'assistente', t: 'Salva', d: 'Ogni modifica diventa attiva solo dopo "Salva modifiche".' },
   { s: '#vai-uscita', tab: 'inizio', t: 'Chiamate in uscita', d: 'Le chiamate in uscita di questa attività si impostano da qui.' },
@@ -719,12 +722,12 @@ const PASSI_UTENTE = (admin) => [
   { s: '#schede', t: 'Quattro schede', d: 'Inizio, Numero e crediti, Il tuo assistente e Account. Ne vedi una alla volta, così non ti perdi.' },
   { s: '#sez-inizio', tab: 'inizio', t: 'Il tuo percorso', d: 'I passaggi in ordine. Quello evidenziato è il prossimo da fare, e il pulsante in alto ti ci porta.' },
   { s: '#crediti', tab: 'numero', t: 'I crediti', d: 'Ogni minuto di prova o di chiamata consuma crediti. Qui vedi il saldo, i minuti usati e i pacchetti da acquistare con carta.' },
-  { s: '#numero-sez', tab: 'numero', t: 'Il numero di telefono', d: `Serve per ricevere le chiamate dei clienti e per chiamare tu. Costa ${NUMERI.us.euro} € al mese se americano, ${NUMERI.it.euro} € al mese se italiano, e lo disdici da qui quando vuoi.` },
+  { s: '#numero-sez', tab: 'numero', t: 'Il numero di telefono', d: `Serve per ricevere le chiamate dei clienti e per chiamare tu. Costa ${NUMERI.us.euro} € al mese se americano, ${NUMERI.it.euro} € al mese se italiano. Puoi averne più di uno, ognuno col suo abbonamento: con Disdici resta attivo fino a fine periodo, con Cancella subito si ferma subito e senza rimborso. Se te lo ha assegnato l\'amministratore lo lasci con Rilascia.` },
   { s: '#attivita', tab: 'assistente', t: 'Nome, tipo e informazioni', d: 'Scegli il tipo di attività (studio medico, palestra, agenzia immobiliare, call center…): imposta servizi, orari e regole di partenza. Poi scrivi indirizzo, prezzi e risposte alle domande frequenti: l\'assistente risponde solo con quello che scrivi qui.' },
   { s: '#sez-assistente', tab: 'assistente', t: 'Nome e voce', d: 'Scegli come si chiama, la voce e il modello. Il modello economico costa meno al minuto, quello preciso capisce meglio i nomi.' },
   { s: '.salva', tab: 'assistente', t: 'Salva le modifiche', d: 'Dopo ogni cambiamento premi Salva: finché non lo fai, l\'assistente usa le impostazioni precedenti.' },
   { s: '#vai-prova', tab: 'inizio', t: 'Provalo subito', d: 'Con i crediti puoi parlare con il tuo assistente dal browser, come farebbe un cliente, anche prima di avere il numero.' },
-  { s: '#vai-uscita', tab: 'inizio', t: 'Chiamate in uscita', d: 'Se vuoi, l\'assistente può anche chiamare i numeri che gli dai e fare le domande che scegli. Serve il numero attivo.' },
+  { s: '#vai-uscita', tab: 'inizio', t: 'Chiamate in uscita', d: 'Se vuoi, l\'assistente può anche chiamare i numeri che gli dai e fare le domande che scegli. Serve il numero attivo; con più numeri scegli da quale chiamare.' },
 ];
 
 // Numeri virtuali in abbonamento: l'utente può comprarne quanti vuole (americani o italiani), ognuno col suo abbonamento da disdire o cancellare
@@ -1233,7 +1236,7 @@ ${tour('tour-home', [
   { s: '#attivita', t: 'Per ogni attività', d: 'Studi medici, parrucchieri, ristoranti, palestre, agenzie immobiliari, call center e tanti altri: scegli il tuo tipo e parti con servizi e regole già pronti, poi li adatti.' },
   { s: '#funzioni', t: 'Cosa sa fare', d: 'Prende gli appuntamenti nel tuo Google Calendar, fa le domande che scegli tu, dice i prezzi e può anche insegnare.' },
   { s: '#come', t: 'Si parte in pochi minuti', d: 'Ti registri, descrivi la tua attività, provi l\'assistente dal browser e poi attivi il numero per ricevere le chiamate.' },
-  { s: '#prezzi', t: 'Quanto costa', d: `Il numero di telefono dedicato costa ${NUMERI.us.euro} € al mese se americano e ${NUMERI.it.euro} € al mese se italiano, disdicibile quando vuoi. Le chiamate si pagano a minuti con pacchetti di crediti, da ${PACCHETTI[0].euro} €.` },
+  { s: '#prezzi', t: 'Quanto costa', d: `Il numero di telefono dedicato costa ${NUMERI.us.euro} € al mese se americano e ${NUMERI.it.euro} € al mese se italiano. Puoi averne più di uno e disdirli quando vuoi. Le chiamate si pagano a minuti con pacchetti di crediti, da ${PACCHETTI[0].euro} €.` },
   { s: '#h-reg', t: 'Crea il tuo account', d: 'Registrati con email e password. Dalla tua area compri il numero e i crediti e configuri il tuo assistente. Se hai già un account, usa Accedi.' },
 ], true)}
 <script>
