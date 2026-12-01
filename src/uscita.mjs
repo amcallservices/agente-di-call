@@ -3,7 +3,8 @@
 import { CONFIG } from './config.mjs';
 import { elencaUscite, elencaRighe, creaUscita, aggiorna, perId, perRiga, normalizza, elimina } from './db.mjs';
 import { oraLocale, parti, pad } from './tempo.mjs';
-import { puòChiamare, qualitaDa } from './crediti.mjs';
+import { puòChiamare, qualitaDa, fornitoreDi } from './crediti.mjs';
+import { zadarmaPronto, richiamata, aspettaChiamataSip, annullaAttesa, attendiFineSip, staSeguita } from './zadarma.mjs';
 import { inviaDopoChiamata, emailPulita, emailValida, leggiDopo } from './dopo.mjs';
 
 const FUSO = 'Europe/Rome';
@@ -154,6 +155,28 @@ export const fineChiamata = (id, stato) => aspettaFine.get(id)?.(stato);
 const auth = () => 'Basic ' + Buffer.from(`${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64');
 export const twilioPronto = () => Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
 
+// Il numero italiano (+39) passa da Zadarma, quello americano da Twilio. Finché Zadarma non è configurata sul server, tutto resta su Twilio come prima.
+export const viaZadarma = (r) => fornitoreDi(r.da) === 'zadarma' && zadarmaPronto() && Boolean(process.env.ZADARMA_INTERNO && CONFIG.openaiKey && process.env.OPENAI_WEBHOOK_SECRET);
+export const uscitaPronta = () => twilioPronto() || zadarmaPronto();
+
+// Zadarma chiama il cliente e, se risponde, lo collega a OpenAI: la chiamata arriva dal webhook SIP e si abbina a questa riga
+async function eseguiZadarma(r) {
+  const attesa = aspettaChiamataSip(r);
+  try { await richiamata(r.destinatario, r.da); } catch (e) { annullaAttesa(); throw e; }
+  await aggiorna(r.id, { sid: `zadarma-${r.id}` }).catch(() => {});
+  console.log(`📤 uscita ${r.id}: ${r.da} → ${r.destinatario} (Zadarma)`);
+  const q = await attesa;
+  if (!q.arrivata) { const dopo = await perId(r.id); if (dopo?.stato === 'in_corso') await aggiorna(r.id, { stato: 'senza_risposta' }); return; }
+  await attendiFineSip(r.id);
+}
+// La chiamata SIP abbinata è finita: si salva la durata e si chiude la riga se l'esito non l'ha già fatto
+export async function chiusaSip(id, durataS) {
+  const dopo = await perId(id);
+  if (dopo?.stato === 'in_corso') await aggiornaSicuro(id, { stato: 'finita', durataS });
+  else if (durataS) await aggiornaSicuro(id, { durataS });
+}
+const aggiornaSicuro = (id, patch) => aggiorna(id, patch).catch(() => {});
+
 async function chiama(r) {
   const base = `${CONFIG.urlVoce}/twilio/${CONFIG.segreto}`;
   const corpo = new URLSearchParams({
@@ -185,7 +208,8 @@ async function attendiFine(id, sid) {
 // Controlla su Twilio le chiamate che risultano "in corso" e chiude quelle già finite (anche se il server che le seguiva si è riavviato)
 const seguite = new Set();
 async function chiudiSeFinita(r) {
-  if (!r.sid) {
+  if (String(r.sid || '').startsWith('zadarma-') && staSeguita(r.id)) return; // chiamata Zadarma ancora seguita da questo server
+  if (!r.sid || String(r.sid).startsWith('zadarma-')) {
     const eta = Date.now() - (Date.parse(r.chiamataIl || r.creataIl) || Date.now());
     if (eta > 3 * 60000) await aggiorna(r.id, r.riga === 'diretta' ? { stato: 'finita', fineIl: new Date().toISOString() } : { stato: 'fallita', esito: { ...(r.esito || {}), riepilogo: 'Interrotta da un riavvio del server.' } }).catch(() => {});
     return;
@@ -199,7 +223,7 @@ async function chiudiSeFinita(r) {
   else await aggiorna(r.id, { stato: { 'no-answer': 'senza_risposta', busy: 'senza_risposta', failed: 'fallita', canceled: 'fallita' }[c.status] || 'finita', durataS }).catch(() => {});
 }
 export async function recuperaInterrotte() {
-  if (!twilioPronto()) return;
+  if (!uscitaPronta()) return;
   const righe = [...(await elencaUscite(100).catch(() => [])), ...(await elencaRighe('diretta', 50).catch(() => []))];
   for (const r of righe) {
     if (r.stato !== 'in_corso' || seguite.has(r.id)) continue;
@@ -276,7 +300,7 @@ export async function gestisciElenco(id, azione, proprietario = '') {
 
 export async function avviaCoda() {
   if (inCorso) return 'già in corso';
-  if (!twilioPronto()) return 'mancano le chiavi Twilio sul server';
+  if (!uscitaPronta()) return 'mancano le chiavi Twilio o Zadarma sul server';
   inCorso = true;
   (async () => {
     try {
@@ -295,10 +319,14 @@ export async function avviaCoda() {
         if (!r.prova && oggi >= MAX_GIORNO) { await aggiorna(r.id, { stato: 'annullata', esito: { riepilogo: `Limite di ${MAX_GIORNO} chiamate al giorno raggiunto.` } }); continue; }
         await aggiorna(r.id, { stato: 'in_corso', chiamataIl: new Date().toISOString() });
         try {
-          const sid = await chiama(r);
-          console.log(`📤 uscita ${r.id}: ${r.da} → ${r.destinatario} (${sid})`);
-          await aggiorna(r.id, { sid }).catch(() => {});
-          await attendiFine(r.id, sid);
+          if (viaZadarma(r)) await eseguiZadarma(r);
+          else {
+            if (!twilioPronto()) throw new Error('mancano le chiavi Twilio sul server: per questo numero non si può chiamare');
+            const sid = await chiama(r);
+            console.log(`📤 uscita ${r.id}: ${r.da} → ${r.destinatario} (${sid})`);
+            await aggiorna(r.id, { sid }).catch(() => {});
+            await attendiFine(r.id, sid);
+          }
         } catch (e) {
           console.error('uscita fallita', e.message);
           await aggiorna(r.id, { stato: 'fallita', esito: { riepilogo: String(e.message).slice(0, 200) } });
@@ -367,9 +395,16 @@ export async function rimandaEmail(id, indirizzo = '') {
 
 // Riaggancia una chiamata in corso (in uscita o in entrata) dal pannello: la chiede Twilio stessa
 export async function riagganciaChiamata(id) {
-  if (!twilioPronto()) return 'mancano le chiavi Twilio sul server';
   const r = await perId(id);
   if (!r || !['uscita', 'diretta'].includes(r.riga)) return 'chiamata non trovata';
+  if (String(r.sid || '').startsWith('zadarma-')) { // chiamata passata da Zadarma: si riaaggancia dal lato OpenAI
+    if (!r.callIdSip) return 'chiamata non ancora collegata: riprova tra qualche secondo';
+    const x = await fetch(`https://api.openai.com/v1/realtime/calls/${encodeURIComponent(r.callIdSip)}/hangup`, { method: 'POST', headers: { Authorization: `Bearer ${CONFIG.openaiKey}` } }).catch(() => null);
+    if (!x?.ok) return `OpenAI ha risposto ${x?.status || 'errore'}`;
+    if (r.riga === 'uscita') await aggiorna(id, { esito: { ...(r.esito || {}), riepilogo: r.esito?.riepilogo || 'Chiamata terminata dal pannello.' } }).catch(() => {});
+    return 'ok';
+  }
+  if (!twilioPronto()) return 'mancano le chiavi Twilio sul server';
   if (!r.sid) return 'chiamata non ancora collegata: riprova tra qualche secondo';
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls/${r.sid}.json`, { method: 'POST', headers: { Authorization: auth(), 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ Status: 'completed' }) });
   if (!res.ok) return `Twilio ha risposto ${res.status}`;
@@ -380,7 +415,7 @@ export async function riagganciaChiamata(id) {
 // Se il server si riavvia mentre ci sono chiamate in coda, il ciclo che le fa partire si perde: qui lo si riprende.
 // Le richieste più vecchie di 15 minuti vengono comunque annullate da avviaCoda, non partono mai in ritardo.
 export async function riprendiCoda() {
-  if (!twilioPronto()) return;
+  if (!uscitaPronta()) return;
   await avanzaElenchi().catch((e) => console.error('elenchi:', e.message));
   if ((await elencaUscite(100)).some((r) => r.stato === 'in_coda')) await avviaCoda();
 }

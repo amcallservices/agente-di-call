@@ -11,6 +11,9 @@ import { perNumero, elenca } from './db.mjs';
 import { puòChiamare, qualitaDa } from './crediti.mjs';
 import { modelloDi } from './volume.mjs';
 import { saluto } from './persona.mjs';
+import { aziendaDaRiga, chiusaSip } from './uscita.mjs';
+import { richiestaInAttesa, prendiRichiesta, finitaSip } from './zadarma.mjs';
+import { aggiorna } from './db.mjs';
 import { gestisciV1, configurazioneSessione, registraSessione } from './v1-realtime.mjs';
 
 const cartellaLog = join(DATI, 'registrazioni');
@@ -132,11 +135,20 @@ async function accetta(d) {
   if (!callId) return;
   const headers = d.sip_headers || [];
   console.log(`📞 SIP ${callId}: intestazioni`, JSON.stringify(headers.map((h) => [h.name, String(h.value).slice(0, 80)])));
-  const { azienda, numero } = await attivitaDaSip(headers);
-  const chiamante = chiamanteDaSip(headers);
+  let { azienda, numero } = await attivitaDaSip(headers);
+  let chiamante = chiamanteDaSip(headers);
+  // chiamata in uscita passata da Zadarma: c'è una richiesta in attesa e la chiamata porta il numero del cliente (o non è di nessuna attività)
+  let uscita = null;
+  const attesa = richiestaInAttesa();
+  if (attesa) {
+    const cifre = String(attesa.riga.destinatario || '').replace(/\D/g, '').slice(-9);
+    const testo = headers.map((h) => `${h.name}:${h.value}`).join(' ').replace(/\D/g, '');
+    if ((cifre && testo.includes(cifre)) || !azienda) { uscita = prendiRichiesta(callId); }
+  }
+  if (uscita) { azienda = await aziendaDaRiga(uscita); chiamante = uscita.destinatario; numero = uscita.da || ''; await aggiorna(uscita.id, { callIdSip: callId }).catch(() => {}); }
   const rifiuta = async (motivo) => { console.log(`📞 SIP ${callId}: rifiutata (${motivo})`); await post(`${encodeURIComponent(callId)}/reject`, { status_code: 603 }).catch(() => {}); };
   if (!azienda) return rifiuta('nessuna attività per il numero chiamato');
-  if (!puòChiamare(azienda, 'entrata', qualitaDa(modelloDi(azienda, CONFIG.v1.modello)))) return rifiuta(`${azienda.nome} senza crediti o numero non attivo`);
+  if (!uscita && !puòChiamare(azienda, 'entrata', qualitaDa(modelloDi(azienda, CONFIG.v1.modello)))) return rifiuta(`${azienda.nome} senza crediti o numero non attivo`);
 
   const res = await post(`${encodeURIComponent(callId)}/accept`, senzaFormato(configurazioneSessione(azienda, chiamante)));
   if (!res.ok) { console.error(`SIP ${callId}: accept ${res.status}`, (await res.text().catch(() => '')).slice(0, 300)); return; }
@@ -159,5 +171,10 @@ async function accetta(d) {
   gestisciV1(chiamata, azienda);
   chiamata.log('📞 chiamata SIP', { callId, da: chiamante, a: numero });
   chiamata.alPartire();
+  if (uscita) {
+    const orig = chiamata.allaFine;
+    chiamata.allaFine = () => { orig?.(); chiusaSip(uscita.id, Math.round((Date.now() - chiamata.t0) / 1000)).finally(() => finitaSip(uscita.id)); };
+    chiamata.log('📤 chiamata in uscita via Zadarma', { riga: uscita.id, a: uscita.destinatario });
+  }
   ws.on('close', () => chiamata.fine());
 }

@@ -13,7 +13,7 @@ import { creaCheckout, accreditaSessione, pagamentiAttivi, creaCheckoutNumero, s
 import { avvisaAdmin, utenteDa, utentePerId, registraUtente, accedi, cookieSessione, cookieEsci, verificaEmail, richiediReset, utentePerReset, reimposta, creaLinkReset, emailAttiva, inviaEmail, ipDa, limite } from './account.mjs';
 import { FILE_MARCHIO } from './marchio.mjs';
 import { baseUrl, robotsTxt, sitemapXml, llmsTxt, manifestJson } from './seo.mjs';
-import { regola, impostaPiano, bloccoUso, bloccoProva, MOTIVI, aCrediti, saldo, tariffa, NUMERI } from './crediti.mjs';
+import { regola, impostaPiano, bloccoUso, bloccoProva, MOTIVI, aCrediti, saldo, tariffa, NUMERI, numeriDi, abbonamentiDi, abbonamentoAttivo } from './crediti.mjs';
 import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaDiretta, paginaUscitaUtente, paginaAccesso } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
@@ -260,7 +260,7 @@ export async function gestisciPannello(req, res, url) {
       await mostra({ messaggio: p.azione === 'scollega_calendario' ? 'Google Calendar scollegato.' : 'Impostazioni salvate.' });
       return true;
     }
-    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 20000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' ? '1' : '', domande: String(p.domande || '').slice(0, 4000), da: taglia(p.da, 25), mio: taglia(p.mio, 25), contatti: String(p.contatti || '').slice(0, 100000), giorniApp: ['lunven', 'lunsab', 'tutti'].includes(p.giorniApp) ? p.giorniApp : 'lunven', fasce: taglia(p.fasce, 200), durataApp: String(intero(p.durataApp, 5, 240, 30)), ...campiDopoDaValori(p) };
+    const valori = { mittente: taglia(p.mittente, 80), istruzioni: taglia(p.istruzioni, 20000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'standard' ? 'standard' : 'alta', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' ? '1' : '', domande: String(p.domande || '').slice(0, 4000), da: taglia(p.da, 25), mio: taglia(p.mio, 25), da: numeriDi(a0).includes(taglia(p.da, 20)) ? taglia(p.da, 20) : '', contatti: String(p.contatti || '').slice(0, 100000), giorniApp: ['lunven', 'lunsab', 'tutti'].includes(p.giorniApp) ? p.giorniApp : 'lunven', fasce: taglia(p.fasce, 200), durataApp: String(intero(p.durataApp, 5, 240, 30)), ...campiDopoDaValori(p) };
     if (p.azione === 'salva_dati' || p.azione === 'reset_dati') {
       try { const cal = await calendarioUscita(true); await aggiorna(cal.id, { bozzaUscita: p.azione === 'salva_dati' ? valori : null }); } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
       await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
@@ -395,6 +395,11 @@ export async function gestisciPannello(req, res, url) {
       if (p.azione === 'acquista') { vai(res, await creaCheckoutNumero(a, u.email, NUMERI[p.tipo] ? p.tipo : 'it')); return true; }
       if (p.azione === 'disdici' || p.azione === 'riattiva') { await cambiaDisdetta(a, p.sub, p.azione === 'disdici'); vai(res, `/a/${a.token}?numero=${p.azione}`); return true; }
       if (p.azione === 'cancella') { await cancellaAbbonamento(a, p.sub); vai(res, `/a/${a.token}?numero=cancella`); return true; }
+      if (p.azione === 'rilascia') { // numero dato dall'amministratore (senza abbonamento attivo): l'utente può rinunciarci
+        const n = taglia(p.numero, 20);
+        if (abbonamentiDi(a).some((s) => abbonamentoAttivo(s) && s.numero === n)) throw new Error('questo numero ha un abbonamento attivo: disdicilo o cancellalo');
+        await togliNumero(a, n); vai(res, `/a/${a.token}?numero=rilasciato`); return true;
+      }
       if (p.azione === 'rimuovi') { await rimuoviAbbonamento(a, p.sub); vai(res, `/a/${a.token}?numero=rimosso`); return true; }
       throw new Error('azione non valida');
     } catch (e) { html(res, paginaAzienda(a, { admin: false, utente: u, messaggio: `Errore: ${e.message}` })); }
@@ -449,7 +454,7 @@ export async function gestisciPannello(req, res, url) {
       return true;
     }
     if (valori.appuntamenti && valori.fasce && !fasceDa(valori.fasce).length && p.azione !== 'browser') { await mostra({ valori, messaggio: 'Errore: scrivi gli orari da proporre così: 09:00-13:00, 15:00-18:00.' }); return true; }
-    const comune = { nonce: p.nonce || '', proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(a.numero), dopo: leggiDopo(valori) };
+    const comune = { nonce: p.nonce || '', proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(valori.da || a.numero), dopo: leggiDopo(valori) };
     if (valori.appuntamenti) { comune.agenda = a.id; Object.assign(comune, { giorniApp: valori.giorniApp, fasce: valori.fasce, durataApp: valori.durataApp }); }
     if (!valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi le istruzioni per la chiamata.' }); return true; }
     // la prova nel browser non usa il numero: bastano i crediti; per le chiamate vere serve anche il numero
@@ -554,6 +559,7 @@ export async function gestisciPannello(req, res, url) {
     } else if (q.get('numero') === 'disdici') pag = 'Disdetta registrata: il numero resta attivo fino alla fine del periodo già pagato.';
     else if (q.get('numero') === 'riattiva') pag = 'Abbonamento riattivato.';
     else if (q.get('numero') === 'cancella') pag = 'Abbonamento cancellato: il numero non è più attivo.';
+    else if (q.get('numero') === 'rilasciato') pag = 'Numero rilasciato.';
     else if (q.get('numero') === 'rimosso') pag = 'Abbonamento tolto dall\'elenco.';
     else if (q.get('annullato')) pag = 'Pagamento annullato: non è stato addebitato nulla.';
     html(res, paginaAzienda(a, { admin, utente, messaggio: pag || (q.get('ok') ? 'Google Calendar collegato.' : q.get('errore') ? 'Collegamento non riuscito, riprova.' : '') }));
