@@ -97,6 +97,15 @@ export function gestisciV1(chiamata, azienda) {
   const limiteS = secondiMassimi(azienda, azienda.uscita ? 'uscita' : 'entrata', qualitaDa(modello));
   const timerCrediti = Number.isFinite(limiteS) ? setTimeout(() => { chiamata.log('crediti finiti: chiudo la chiamata'); chiamata.riaggancia(); }, Math.max(5, limiteS) * 1000) : null;
 
+  // Guardiano: se la persona non dice nulla per un po' (linea aperta, segreteria muta, telefono lasciato) o la chiamata dura troppo, riattacca
+  // così la riga non resta "in corso" per sempre e l'elenco può passare al contatto dopo.
+  let ultimaVoceMs = Date.now();
+  const SILENZIO_MS = azienda.uscita ? 75000 : 120000, DURATA_MAX_MS = azienda.uscita ? 15 * 60000 : 30 * 60000;
+  const guardiano = setInterval(() => {
+    if (Date.now() - chiamata.t0 > DURATA_MAX_MS) { chiamata.log('durata massima raggiunta: chiudo la chiamata'); chiamata.riaggancia(); }
+    else if (Date.now() - ultimaVoceMs > SILENZIO_MS) { chiamata.log('nessuna voce da troppo tempo: chiudo la chiamata'); chiamata.riaggancia(); }
+  }, 10000);
+
   const invia = (o) => {
     const m = JSON.stringify(o);
     if (sessione?.pronta) sessione.ws.send(m); else sessione?.inAttesa.push(m);
@@ -124,6 +133,7 @@ export function gestisciV1(chiamata, azienda) {
 
   chiamata.allaFine = () => {
     clearTimeout(timerCrediti);
+    clearInterval(guardiano);
     sessione?.ws.close();
     if (!chiamata.registrata && chiamata.streamSid) {
       chiamata.registrata = true;
@@ -151,6 +161,7 @@ export function gestisciV1(chiamata, azienda) {
     switch (e.type) {
       case 'input_audio_buffer.speech_started':
         clienteHaParlato = true;
+        ultimaVoceMs = Date.now();
         // il cliente parla sopra: smetti subito e taglia la risposta nel punto che ha sentito
         if (ambienteDi(azienda).interrompi && ultimoItem && inizioRispostaMs !== null && chiamata.sta_parlando) {
           const sentitoMs = Math.max(0, Math.min(Math.floor(inviatoMs.get(ultimoItem) ?? Infinity), chiamata.msTwilio - inizioRispostaMs));
@@ -163,6 +174,7 @@ export function gestisciV1(chiamata, azienda) {
         break;
 
       case 'input_audio_buffer.speech_stopped':
+        ultimaVoceMs = Date.now();
         tFineParlato = Date.now();
         break;
 
@@ -198,6 +210,7 @@ export function gestisciV1(chiamata, azienda) {
         break;
 
       case 'response.done': {
+        ultimaVoceMs = Date.now();
         const r = e.response;
         aggiungiUso(conto, r?.usage);
         if (r?.status === 'failed') chiamata.log('risposta fallita', r.status_details);
