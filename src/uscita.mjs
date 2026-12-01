@@ -17,6 +17,7 @@ export const leggiNumero = (t) => {
   if (n.startsWith('00')) n = '+' + n.slice(2);
   if (!n.startsWith('+') && /^3\d{8,9}$/.test(n)) n = '+39' + n; // cellulare italiano scritto senza prefisso
   if (!n.startsWith('+') && /^393\d{8,9}$/.test(n)) n = '+' + n; // 39 davanti ma senza il più (capita nei file Excel)
+  if (!n.startsWith('+') && /^[1-9]\d{10,14}$/.test(n)) n = '+' + n; // numero estero col prefisso ma senza il più (come nei file esportati da WhatsApp)
   return /^\+\d{8,15}$/.test(n) ? n : '';
 };
 

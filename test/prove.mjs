@@ -760,6 +760,8 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   e = await perId(el.id);
   assert.equal(e.stato, 'finito');
   assert.deepEqual(u.riepilogoElenco(e), { totale: 3, fatti: 3, risposto: 2, senzaRisposta: 1, nonRiuscite: 0, inCoda: 0, daChiamare: 0 });
+  { const { leggiNumero } = await import('../src/uscita.mjs');
+    assert.equal(leggiNumero('393396985292'), '+393396985292'); assert.equal(leggiNumero('41763947192'), '+41763947192'); assert.equal(leggiNumero('0212345678'), ''); }
   // pagine: elenchi, caricamento file, selettore attività e copione per tipo
   const { paginaUscita, paginaUscitaUtente } = await import('../src/pannello.mjs');
   const { COPIONI } = await import('../src/copioni.mjs');

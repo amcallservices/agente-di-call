@@ -95,23 +95,23 @@ export async function righeDaXlsx(buffer) {
     return dec.decode(new Uint8Array(await new Response(flusso).arrayBuffer()));
   };
   const xml = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
-  const testoDi = (s) => [...String(s).matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((m) => xml(m[1])).join('');
-  const condivise = [...(await leggi('xl/sharedStrings.xml')).matchAll(/<si[^>]*>([\s\S]*?)<\/si>/g)].map((m) => testoDi(m[1]));
+  const testoDi = (s) => [...String(s).matchAll(/<(?:[A-Za-z0-9]+:)?t(?:\s[^>]*)?>([\s\S]*?)<\/(?:[A-Za-z0-9]+:)?t>/g)].map((m) => xml(m[1])).join('');
+  const condivise = [...(await leggi('xl/sharedStrings.xml')).matchAll(/<(?:[A-Za-z0-9]+:)?si(?:\s[^>]*)?>([\s\S]*?)<\/(?:[A-Za-z0-9]+:)?si>/g)].map((m) => testoDi(m[1]));
   const foglio = Object.keys(voci).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, c) => parseInt(a.match(/(\d+)\.xml/)[1], 10) - parseInt(c.match(/(\d+)\.xml/)[1], 10))[0];
   if (!foglio) throw new Error('nel file Excel non trovo nessun foglio');
   const dati = await leggi(foglio);
   const colonna = (rif) => { let n = 0; for (const ch of rif.replace(/\d/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
   const righe = [];
-  for (const rm of dati.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+  for (const rm of dati.matchAll(/<(?:[A-Za-z0-9]+:)?row(?:\s[^>]*)?>([\s\S]*?)<\/(?:[A-Za-z0-9]+:)?row>/g)) {
     const riga = [];
-    for (const cm of rm[1].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    for (const cm of rm[1].matchAll(/<(?:[A-Za-z0-9]+:)?c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[A-Za-z0-9]+:)?c>)/g)) {
       const attr = cm[1], corpo = cm[2] || '';
       const rif = (/r="([A-Z]+\d+)"/.exec(attr) || [])[1];
       const tipo = (/t="(\w+)"/.exec(attr) || [])[1];
       let val = '';
-      if (tipo === 's') val = condivise[Number((/<v>([\s\S]*?)<\/v>/.exec(corpo) || [])[1])] || '';
+      if (tipo === 's') val = condivise[Number((/<(?:[A-Za-z0-9]+:)?v>([\s\S]*?)<\/(?:[A-Za-z0-9]+:)?v>/.exec(corpo) || [])[1])] || '';
       else if (tipo === 'inlineStr') val = testoDi(corpo);
-      else { val = xml((/<v>([\s\S]*?)<\/v>/.exec(corpo) || [])[1] || ''); if (/^-?\d+(\.\d+)?[eE]\+?\d+$/.test(val)) val = Number(val).toFixed(0); }
+      else { val = xml((/<(?:[A-Za-z0-9]+:)?v>([\s\S]*?)<\/(?:[A-Za-z0-9]+:)?v>/.exec(corpo) || [])[1] || ''); if (/^-?\d+(\.\d+)?[eE]\+?\d+$/.test(val)) val = Number(val).toFixed(0); }
       const i = rif ? colonna(rif) : riga.length;
       while (riga.length < i) riga.push('');
       riga[i] = String(val).trim();
