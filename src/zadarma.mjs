@@ -29,7 +29,7 @@ export const saldoZadarma = () => richiestaZadarma('/v1/info/balance/');
 export async function richiamata(destinatario) {
   const interno = process.env.ZADARMA_INTERNO;
   if (!interno) throw new Error('manca ZADARMA_INTERNO (l\'interno Zadarma che inoltra a OpenAI)');
-  const p = { from: interno, to: String(destinatario).replace(/[^\d]/g, ''), predicted: 'true' };
+  const p = { from: interno, to: '+' + String(destinatario).replace(/[^\d]/g, ''), predicted: 'true' };
   return richiestaZadarma('/v1/request/callback/', p);
 }
 
