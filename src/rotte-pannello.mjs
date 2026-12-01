@@ -163,6 +163,18 @@ export async function gestisciPannello(req, res, url) {
     return true;
   }
 
+  // ── Diagnosi uscite SIP dirette di OpenAI (solo amministratore, non chiama nessuno) ──
+  if (percorso === '/admin/diagnosi' && req.method === 'GET') {
+    if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+    let out;
+    try {
+      const r = await fetch('https://api.openai.com/v1/live/sessions', { method: 'POST', headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY || ''}`, 'Content-Type': 'application/json' }, body: '{}' });
+      out = { stato: r.status, risposta: (await r.text()).slice(0, 400) };
+    } catch (e) { out = { errore: e.message }; }
+    risposta(res, 200, 'application/json; charset=utf-8', JSON.stringify(out));
+    return true;
+  }
+
   // ── Registro e costi (solo amministratore) ──
   if (percorso === '/admin/registro' && req.method === 'POST') {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
