@@ -12,6 +12,7 @@ import { elenca, perNumero, perToken, conSupabase } from './db.mjs';
 import { paginaProvaBrowser } from './prova-browser.mjs';
 import { gestisciPannello } from './rotte-pannello.mjs';
 import { gestisciWebhook, sipPronto } from './sip-openai.mjs';
+import { saldoZadarma, zadarmaPronto } from './zadarma.mjs';
 import { aziendaDaRiga, avviaCoda, avanzaElenchi, fineChiamata, twilioPronto, recuperaInterrotte, riprendiCoda, riagganciaChiamata, rimandaEmail } from './uscita.mjs';
 import { perId, aggiorna } from './db.mjs';
 
@@ -82,6 +83,10 @@ const server = http.createServer(async (req, res) => {
       return risposta(res, r.ok ? 200 : 502, 'text/plain; charset=utf-8', r.ok ? 'Sto chiamando il tuo cellulare: rispondi tra pochi secondi.' : `Twilio ha rifiutato: ${j.message || r.status}`);
     }
 
+    // Controllo delle chiavi Zadarma: legge il saldo (non cambia nulla)
+    if (req.method === 'GET' && url.pathname === `/zadarma/${CONFIG.segreto}/saldo`) {
+      try { return risposta(res, 200, 'application/json', JSON.stringify(await saldoZadarma())); } catch (e) { return risposta(res, 200, 'application/json', JSON.stringify({ errore: e.message })); }
+    }
     // ── Chiamate in uscita (le prepara l'amministratore dal pannello; qui si eseguono) ──
     // Il pannello avvisa che c'è qualcosa in coda: si chiamano solo richieste già salvate dall'amministratore.
     if (req.method === 'POST' && url.pathname === `/uscita/${CONFIG.segreto}/avvia`) {
@@ -155,7 +160,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/salute') {
-      return risposta(res, 200, 'application/json', JSON.stringify({ ok: true, supabase: conSupabase, openai: Boolean(CONFIG.openaiKey), google: googleConfigurato(), twilio: twilioPronto(), sip: sipPronto() }));
+      return risposta(res, 200, 'application/json', JSON.stringify({ ok: true, supabase: conSupabase, openai: Boolean(CONFIG.openaiKey), google: googleConfigurato(), twilio: twilioPronto(), sip: sipPronto(), zadarma: zadarmaPronto() }));
     }
 
     if (await gestisciPannello(req, res, url)) return;

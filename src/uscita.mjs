@@ -162,7 +162,7 @@ export const uscitaPronta = () => twilioPronto() || zadarmaPronto();
 // Zadarma chiama il cliente e, se risponde, lo collega a OpenAI: la chiamata arriva dal webhook SIP e si abbina a questa riga
 async function eseguiZadarma(r) {
   const attesa = aspettaChiamataSip(r);
-  try { await richiamata(r.destinatario, r.da); } catch (e) { annullaAttesa(); throw e; }
+  try { await richiamata(r.destinatario); } catch (e) { annullaAttesa(); throw e; }
   await aggiorna(r.id, { sid: `zadarma-${r.id}` }).catch(() => {});
   console.log(`📤 uscita ${r.id}: ${r.da} → ${r.destinatario} (Zadarma)`);
   const q = await attesa;

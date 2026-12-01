@@ -26,11 +26,10 @@ export async function richiestaZadarma(percorso, parametri = {}, metodo = 'GET')
 export const saldoZadarma = () => richiestaZadarma('/v1/info/balance/');
 
 // Interno (o login SIP) che Zadarma collega al cliente: deve inoltrare a OpenAI. Si imposta con ZADARMA_INTERNO.
-export async function richiamata(destinatario, daNumero = '') {
+export async function richiamata(destinatario) {
   const interno = process.env.ZADARMA_INTERNO;
   if (!interno) throw new Error('manca ZADARMA_INTERNO (l\'interno Zadarma che inoltra a OpenAI)');
   const p = { from: interno, to: String(destinatario).replace(/[^\d]/g, ''), predicted: 'true' };
-  if (daNumero) p.sip = String(daNumero).replace(/[^\d+]/g, '');
   return richiestaZadarma('/v1/request/callback/', p);
 }
 
