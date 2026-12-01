@@ -6,7 +6,7 @@ import { TIPI, VOCI } from './modelli.mjs';
 import { COPIONI } from './copioni.mjs';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { collegato } from './google.mjs';
-import { TARIFFE, PACCHETTI, NUMERO, NUMERI, abbonamentiDi, abbonamentoAttivo, tipoAbbonamento, numeriDi, aCrediti, saldo, contatori, statoNumero } from './crediti.mjs';
+import { TARIFFE, PACCHETTI, NUMERO, NUMERI, abbonamentiDi, abbonamentoAttivo, tipoAbbonamento, numeriDi, aCrediti, saldo, contatori, statoNumero, fornitoreDi, FORNITORI } from './crediti.mjs';
 import { pagamentiAttivi } from './pagamenti.mjs';
 import { emailAttiva } from './account.mjs';
 import { DESCRIZIONE, FAQ, datiStrutturati } from './seo.mjs';
@@ -734,10 +734,11 @@ function sezioneNumero(a, admin) {
   const url = `/a/${esc(a.token)}${admin ? '/' : '/numero'}`;
   const dataFine = (ms) => new Date(ms).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: 'numeric', month: 'long', year: 'numeric' });
   const bott = (azione, sub, testo, classe, conferma, extra = '') => `<form method="post"${admin ? '' : ` action="${url}"`} style="display:inline-block;margin:8px 8px 0 0"><input type="hidden" name="sub" value="${esc(sub)}">${extra}<button name="azione" value="${azione}" class="${classe}"${conferma ? ` onclick="return confirm('${conferma}')"` : ''}>${testo}</button></form>`;
+  const chipForn = (n) => `<span class="chip">Entrata e uscita via ${FORNITORI[fornitoreDi(n)]}</span>`;
   const righe = subs.map((s) => {
     const t = NUMERI[tipoAbbonamento(s)], on = abbonamentoAttivo(s);
     const stato = !on ? '<span class="chip">Terminato</span>' : s.disdetta ? `<span class="chip wr">Disdetto, attivo fino al ${dataFine(s.fine)}</span>` : `<span class="chip ok">Attivo, rinnovo il ${dataFine(s.fine)}</span>`;
-    const num = s.numero ? `<b>${esc(s.numero)}</b>` : on ? '<i>numero in attivazione</i>' : '';
+    const num = s.numero ? `<b>${esc(s.numero)}</b> ${chipForn(s.numero)}` : on ? '<i>numero in attivazione</i>' : '';
     const pre = admin ? 'admin_' : '';
     const azioni = on ? (s.disdetta ? bott(pre + 'riattiva', s.id, 'Annulla la disdetta', 'sec') : bott(pre + 'disdici', s.id, 'Disdici', 'sec', 'Disdire questo numero? Resta attivo fino alla fine del periodo già pagato, poi non viene più rinnovato.')) + bott(pre + 'cancella', s.id, 'Cancella subito', 'sec', 'Cancellare subito? Abbonamento chiuso ora, numero spento e nessun rimborso.')
       : admin ? '' : bott('rimuovi', s.id, 'Rimuovi', 'sec');
@@ -745,7 +746,7 @@ function sezioneNumero(a, admin) {
     return `<div style="padding:12px 0;border-top:1px solid var(--linea,#e5e5e5)"><p style="margin:0">${esc(t.nome)} a ${t.euro} € al mese ${stato}</p>${num ? `<p style="margin:4px 0 0">${num}</p>` : ''}${azioni}${assegna}</div>`;
   }).join('');
   const liberi = numeri.filter((n) => !subs.some((s) => s.numero === n));
-  const assegnati = liberi.length ? `<p style="margin:12px 0 0">${subs.length ? 'Altri numeri' : 'I tuoi numeri'}: ${liberi.map((n) => `<b>${esc(n)}</b>`).join(', ')}${subs.length ? '' : ' (assegnati dall\'amministratore)'}</p>${liberi.map((n) => `<form method="post"${admin ? '' : ` action="${url}"`} style="display:inline-block;margin:8px 8px 0 0"><input type="hidden" name="numero" value="${esc(n)}"><button name="azione" value="${admin ? 'admin_togli' : 'rilascia'}" class="sec" onclick="return confirm('${admin ? 'Togliere' : 'Rilasciare'} ${esc(n)}? Smette di rispondere alle chiamate.')">${admin ? 'Togli' : 'Rilascia'} ${esc(n)}</button></form>`).join('')}` : '';
+  const assegnati = liberi.length ? `<p style="margin:12px 0 0">${subs.length ? 'Altri numeri' : 'I tuoi numeri'}: ${liberi.map((n) => `<b>${esc(n)}</b> ${chipForn(n)}`).join(', ')}${subs.length ? '' : ' (assegnati dall\'amministratore)'}</p>${liberi.map((n) => `<form method="post"${admin ? '' : ` action="${url}"`} style="display:inline-block;margin:8px 8px 0 0"><input type="hidden" name="numero" value="${esc(n)}"><button name="azione" value="${admin ? 'admin_togli' : 'rilascia'}" class="sec" onclick="return confirm('${admin ? 'Togliere' : 'Rilasciare'} ${esc(n)}? Smette di rispondere alle chiamate.')">${admin ? 'Togli' : 'Rilascia'} ${esc(n)}</button></form>`).join('')}` : '';
   const acquisto = admin ? '' : pagamenti ? `<p class="sub" style="margin:16px 0 0">${numeri.length || subs.length ? 'Vuoi un altro numero? Porta alle chiamate dello stesso assistente.' : `Per ricevere le chiamate dei clienti ti serve un numero di telefono dedicato, senza crediti inclusi. Intanto puoi già provare l'assistente dal browser con i crediti.`}</p>` + ['us', 'it'].map((t) => `<form method="post" action="${url}" style="margin:8px 8px 0 0;display:inline-block"><input type="hidden" name="tipo" value="${t}"><button name="azione" value="acquista">${NUMERI[t].nome} a ${NUMERI[t].euro} € al mese</button></form>`).join('') : '<p class="sub" style="margin:12px 0 0">L\'acquisto online non è ancora attivo.</p>';
   const intro = st.codice === 'da_attivare' ? '<p style="margin:0">Pagamento ricevuto. Stiamo attivando il tuo numero: appena è pronto lo vedi qui e ti arriva un\'email. Intanto puoi provare l\'assistente dal browser.</p>' : st.codice === 'da_rilasciare' || st.codice === 'scaduto' ? '<p style="margin:0">L\'abbonamento è terminato: il numero non è più attivo.</p>' : '';
   return `<section class="card" id="numero-sez" style="margin-bottom:20px"><h2 style="margin:0 0 8px">Numeri virtuali ${st.ok ? '<span class="chip ok">Attivo</span>' : st.codice === 'da_attivare' ? '<span class="chip wr">In attivazione</span>' : ''}</h2>${intro}${righe}${assegnati}${acquisto}</section>`;
