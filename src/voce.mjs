@@ -83,6 +83,14 @@ const server = http.createServer(async (req, res) => {
       return risposta(res, r.ok ? 200 : 502, 'text/plain; charset=utf-8', r.ok ? 'Sto chiamando il tuo cellulare: rispondi tra pochi secondi.' : `Twilio ha rifiutato: ${j.message || r.status}`);
     }
 
+    // Controllo dell'abilitazione OpenAI per le uscite SIP dirette: invia una richiesta volutamente incompleta, non chiama nessuno
+    if (req.method === 'GET' && url.pathname === `/diagnosi/${CONFIG.segreto}/live`) {
+      try {
+        const r = await fetch('https://api.openai.com/v1/live/sessions', { method: 'POST', headers: { Authorization: `Bearer ${CONFIG.openaiKey}`, 'Content-Type': 'application/json' }, body: '{}' });
+        const t = (await r.text()).slice(0, 400);
+        return risposta(res, 200, 'application/json', JSON.stringify({ stato: r.status, risposta: t }));
+      } catch (e) { return risposta(res, 200, 'application/json', JSON.stringify({ errore: e.message })); }
+    }
     // Controllo delle chiavi Zadarma: legge il saldo (non cambia nulla)
     if (req.method === 'GET' && url.pathname === `/zadarma/${CONFIG.segreto}/saldo`) {
       try { return risposta(res, 200, 'application/json', JSON.stringify(await saldoZadarma())); } catch (e) { return risposta(res, 200, 'application/json', JSON.stringify({ errore: e.message })); }
