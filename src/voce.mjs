@@ -11,6 +11,7 @@ import { modelloDi } from './volume.mjs';
 import { elenca, perNumero, perToken, conSupabase } from './db.mjs';
 import { paginaProvaBrowser } from './prova-browser.mjs';
 import { gestisciPannello } from './rotte-pannello.mjs';
+import { gestisciWebhook, sipPronto } from './sip-openai.mjs';
 import { aziendaDaRiga, avviaCoda, avanzaElenchi, fineChiamata, twilioPronto, recuperaInterrotte, riprendiCoda, riagganciaChiamata, rimandaEmail } from './uscita.mjs';
 import { perId, aggiorna } from './db.mjs';
 
@@ -33,6 +34,14 @@ async function corpoForm(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    // OpenAI: chiamata in arrivo dal numero Zadarma (SIP). Serve il corpo grezzo per controllare la firma.
+    if (req.method === 'POST' && url.pathname === `/openai/${CONFIG.segreto}/webhook`) {
+      let corpo = '';
+      for await (const c of req) { corpo += c; if (corpo.length > 200000) throw new Error('richiesta troppo grande'); }
+      const r = await gestisciWebhook(req.headers, corpo);
+      return risposta(res, r.codice, 'text/plain; charset=utf-8', r.testo);
+    }
+
     // Twilio: chiamata in arrivo
     if (req.method === 'POST' && url.pathname === `/twilio/${CONFIG.segreto}/voce`) {
       const p = await corpoForm(req);
@@ -146,7 +155,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/salute') {
-      return risposta(res, 200, 'application/json', JSON.stringify({ ok: true, supabase: conSupabase, openai: Boolean(CONFIG.openaiKey), google: googleConfigurato(), twilio: twilioPronto() }));
+      return risposta(res, 200, 'application/json', JSON.stringify({ ok: true, supabase: conSupabase, openai: Boolean(CONFIG.openaiKey), google: googleConfigurato(), twilio: twilioPronto(), sip: sipPronto() }));
     }
 
     if (await gestisciPannello(req, res, url)) return;

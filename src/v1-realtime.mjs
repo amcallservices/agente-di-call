@@ -15,6 +15,9 @@ import { aggiorna } from './db.mjs';
 // quando il cliente risponde. Chiave = callSid.
 const preriscaldate = new Map();
 
+// Una sessione già aperta da fuori (chiamate SIP): gestisciV1 la prende come quelle preriscaldate
+export const registraSessione = (callSid, s) => { preriscaldate.set(callSid, s); };
+
 export async function preriscalda(callSid, chiamante, azienda, attesaMassimaMs = 3500) {
   if (!callSid || preriscaldate.has(callSid)) return;
   const s = apriSessione(chiamante, azienda);
@@ -25,7 +28,7 @@ export async function preriscalda(callSid, chiamante, azienda, attesaMassimaMs =
   await Promise.race([s.salutoPronto, new Promise((r) => setTimeout(r, attesaMassimaMs))]);
 }
 
-function configurazioneSessione(azienda, chiamante) {
+export function configurazioneSessione(azienda, chiamante) {
   const v = CONFIG.v1;
   const amb = ambienteDi(azienda);
   const modello = modelloDi(azienda, v.modello);

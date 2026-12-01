@@ -778,3 +778,25 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   [...hU.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
   console.log('✅ contatti da file ed elenchi ok');
 }
+
+// ── Chiamate SIP (Zadarma → OpenAI): firma del webhook e numeri nelle intestazioni ──
+{
+  const { createHmac } = await import('node:crypto');
+  const { firmaValida, numeroDaSip } = await import('../src/sip-openai.mjs');
+  const segreto = 'whsec_' + Buffer.from('chiave-di-prova-1234567890').toString('base64');
+  const corpo = '{"id":"evt_1","type":"realtime.call.incoming","data":{"call_id":"rtc_1"}}', ts = String(Math.floor(Date.now() / 1000)), id = 'msg_1';
+  const firma = createHmac('sha256', Buffer.from(segreto.slice(6), 'base64')).update(`${id}.${ts}.${corpo}`).digest('base64');
+  const h = { 'webhook-id': id, 'webhook-timestamp': ts, 'webhook-signature': `v1,${firma}` };
+  assert.ok(firmaValida(h, corpo, segreto));
+  assert.ok(firmaValida({ ...h, 'webhook-signature': `v1,AAAA v1,${firma}` }, corpo, segreto), 'più firme: basta una');
+  assert.ok(!firmaValida(h, corpo + ' ', segreto), 'corpo cambiato');
+  assert.ok(!firmaValida({ ...h, 'webhook-signature': 'v1,AAAA' }, corpo, segreto), 'firma sbagliata');
+  assert.ok(!firmaValida(h, corpo, ''), 'senza segreto si rifiuta tutto');
+  assert.ok(!firmaValida(h, corpo, segreto, Date.now() + 10 * 60000), 'troppo vecchio');
+  assert.deepEqual(numeroDaSip('<sip:+390575123456@sip.zadarma.com>;tag=1'), ['+390575123456']);
+  assert.deepEqual(numeroDaSip('"0575 123456" <sip:0575123456@x>'), ['+390575123456']);
+  assert.deepEqual(numeroDaSip('sip:390575123456@x'), ['+390575123456']);
+  assert.deepEqual(numeroDaSip('sip:3331234567@x'), ['+393331234567']);
+  assert.deepEqual(numeroDaSip('sip:proj_abc123@sip.api.openai.com'), []);
+  console.log('✅ chiamate SIP: firma webhook e numeri ok');
+}
