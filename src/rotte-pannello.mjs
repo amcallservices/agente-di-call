@@ -167,6 +167,15 @@ export async function gestisciPannello(req, res, url) {
   if (percorso === '/admin/diagnosi' && req.method === 'GET') {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
     let out;
+    if (url.searchParams.get('prova') === 'zadarma') {
+      // prova dell'inoltro: Zadarma chiama l'interno che inoltra a OpenAI, poi un altro interno; non squilla nessun telefono esterno
+      try {
+        const { richiestaZadarma } = await import('./zadarma.mjs');
+        out = { zadarma: await richiestaZadarma('/v1/request/callback/', { from: process.env.ZADARMA_INTERNO || '101', to: url.searchParams.get('a') || '102' }) };
+      } catch (e) { out = { errore: e.message }; }
+      risposta(res, 200, 'application/json; charset=utf-8', JSON.stringify(out));
+      return true;
+    }
     try {
       const r = await fetch('https://api.openai.com/v1/live/sessions', { method: 'POST', headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY || ''}`, 'Content-Type': 'application/json' }, body: '{}' });
       out = { stato: r.status, risposta: (await r.text()).slice(0, 400) };
