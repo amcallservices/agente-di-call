@@ -846,3 +846,207 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
 }
 ;
 }
+
+// ── Tipo "Vendita": catalogo, calcoli, preventivo, email, doppioni ──
+{
+  const V = await import('../src/vendita.mjs');
+  const { crea, perId, creaUscita } = await import('../src/db.mjs');
+  const { nuovaAzienda: nuova } = await import('../src/modelli.mjs');
+  const U = await import('../src/uscita.mjs');
+
+  // importi e catalogo
+  assert.equal(V.leggiImporto('€ 490,00'), 49000); assert.equal(V.leggiImporto('1.490,5'), 149050); assert.equal(V.leggiImporto('490'), 49000); assert.equal(V.leggiImporto('abc'), 0);
+  const cat = V.leggiCatalogo('Pack Base | Sito | Uno; Due | 490 | 199 | annuale | nota\nPack Plus | Più | Tutto | 790 | 249 | mensile\nPack Base | Doppio nome | | 10 | | |');
+  assert.deepEqual(cat.map((x) => x.id), ['pack-base', 'pack-plus', 'pack-base-2']);
+  assert.equal(cat[0].unaTantum, 49000); assert.equal(cat[0].ricorrente, 19900); assert.equal(cat[1].periodo, 'mensile'); assert.equal(cat[2].ricorrente, 0); assert.equal(cat[2].periodo, '');
+  assert.deepEqual(V.leggiCatalogo(V.catalogoInTesto(cat)).map((x) => [x.nome, x.unaTantum, x.ricorrente, x.periodo]), cat.map((x) => [x.nome, x.unaTantum, x.ricorrente, x.periodo]));
+
+  // IVA: tre regimi, tutto in centesimi
+  const base = V.catalogoEsempio();
+  assert.deepEqual(base.map((x) => [x.unaTantum, x.ricorrente]), [[49000, 19900], [79000, 24900]]);
+  let c = V.calcola({ regimeIva: 'esclusa', aliquota: 22 }, [base[0]]);
+  assert.deepEqual(c.totali.unaTantum, { imponibile: 49000, iva: 10780, totale: 59780 });
+  assert.deepEqual(c.totali.ricorrenti, [{ periodo: 'annuale', imponibile: 19900, iva: 4378, totale: 24278 }]);
+  c = V.calcola({ regimeIva: 'inclusa', aliquota: 22 }, [base[0], base[1]]);
+  assert.equal(c.totali.unaTantum.totale, 128000); assert.equal(c.totali.unaTantum.imponibile + c.totali.unaTantum.iva, 128000);
+  c = V.calcola({ regimeIva: 'nessuna', aliquota: '' }, [base[1]]); assert.deepEqual(c.totali.unaTantum, { imponibile: 79000, iva: 0, totale: 79000 });
+  c = V.calcola({ regimeIva: 'nessuna' }, [base[0]], 10); assert.equal(c.righe[0].unaTantum, 44100);
+
+  // impostazioni incomplete: regime IVA non assunto
+  const v0 = V.venditaIniziale('Studio Web');
+  assert.equal(v0.regimeIva, ''); assert.ok(V.configMancante(v0).some((m) => /regime IVA/.test(m)));
+  const vOk = { ...v0, emailRisposta: 'info@studioweb.it', regimeIva: 'esclusa', aliquota: 22, pagamento: 'Bonifico a 30 giorni', condizioni: 'Rinnovo annuale automatico', firma: 'Antonino', scontoMax: 0 };
+  assert.deepEqual(V.configMancante(vOk), []);
+
+  // persona: saluto, istruzioni, strumenti
+  const att = await crea({ nome: 'Studio Web', numero: '+390575000111', tipo: 'vendita' });
+  assert.ok(att.vendita && att.vendita.catalogo.length === 2, 'il tipo vendita parte con gli esempi');
+  const att2 = { ...att, vendita: vOk };
+  assert.match(saluto(att2), /^Salve, sono l'assistente virtuale di Studio Web, come posso aiutarla\?/);
+  const ist = istruzioni(att2);
+  assert.match(ist, /490,00/); assert.match(ist, /199,00/); assert.match(ist, /Non puoi fare sconti/); assert.match(ist, /prepara_preventivo/); assert.match(ist, /Non puoi fissare appuntamenti/);
+  assert.ok(strumenti(att2).some((t) => t.name === 'prepara_preventivo')); assert.ok(!strumenti(att2).some((t) => t.name === 'prenota'), 'senza calendario niente appuntamenti');
+  assert.ok(!strumenti(nuova({ nome: 'X', tipo: 'parrucchiere' })).some((t) => t.name === 'prepara_preventivo'), 'gli altri tipi non cambiano');
+  assert.ok(!strumenti({ ...nuova({ nome: 'X', tipo: 'parrucchiere' }), vendita: vOk }).some((t) => t.name === 'prepara_preventivo'), 'una vendita lasciata nei dati non conta se il tipo è cambiato');
+  assert.match(istruzioni({ ...att2, vendita: { ...vOk, scontoMax: 10 } }), /mai oltre il 10%/);
+
+  // preventivo: strumento con posta simulata
+  process.env.BREVO_API_KEY = 'k'; process.env.EMAIL_DA = 'Agente di Call <amcall.services@gmail.com>'; process.env.EMAIL_ADMIN = 'admin@esempio.it';
+  const orig = globalThis.fetch; const inviate = [];
+  globalThis.fetch = async (u, o) => { inviate.push(JSON.parse(o.body)); return { ok: true, status: 201 }; };
+  const chiamata = () => ({ log() {}, callSid: 'CAtest1', chiamante: '+393331112233' });
+  const richiesta = { nome: 'Mario Rossi', azienda: 'Parrucchieri Rossi', email: 'mario chiocciola gmail punto com', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true };
+  let ch = chiamata();
+  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, consenso_esplicito: false }, ch)).errore, /consenso/);
+  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, email_riconfermata: false }, ch)).errore, /lettera per lettera/);
+  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, voci: [] }, ch)).errore, /almeno una voce/);
+  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, voci: ['inventata'] }, ch)).errore, /non è nel catalogo/);
+  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, sconto_percentuale: 5 }, ch)).errore, /non puoi offrire sconti/);
+  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, email: 'mario@' }, ch)).errore, /email/);
+  assert.equal(inviate.length, 0, 'senza consenso, email confermata e voci valide non parte nulla');
+  const r1 = await V.preparaPreventivo(att2, vOk, richiesta, ch, { numero: '+393331112233', chiamataId: 'CAtest1' });
+  const anno = new Date().getFullYear();
+  assert.equal(r1.ok, true); assert.equal(r1.inviato, true); assert.equal(r1.numero_preventivo, `PREV-${anno}-0001`); assert.equal(r1.email_registrata, 'mario@gmail.com');
+  assert.match(r1.importi_da_dire, /597 euro e 80 centesimi una tantum più IVA, più 242 euro e 78 centesimi all'anno più IVA/);
+  assert.equal(inviate.length, 1); const m = inviate[0];
+  assert.deepEqual(m.to, [{ email: 'mario@gmail.com' }]); assert.deepEqual(m.replyTo, { email: 'info@studioweb.it' });
+  assert.match(m.htmlContent, /<table/); assert.match(m.htmlContent, /Pack Base/); assert.match(m.htmlContent, /490,00/); assert.match(m.htmlContent, /Bonifico a 30 giorni/); assert.match(m.textContent, /PREVENTIVO PREV-/);
+  assert.equal(m.attachment.length, 1); assert.equal(m.attachment[0].name, `PREV-${anno}-0001.pdf`);
+  const pdf = Buffer.from(m.attachment[0].content, 'base64'); assert.equal(pdf.subarray(0, 5).toString(), '%PDF-'); assert.match(pdf.subarray(-6).toString(), /%%EOF/);
+  const sx = Number(/startxref\n(\d+)/.exec(pdf.toString('latin1'))[1]); assert.equal(pdf.subarray(sx, sx + 4).toString(), 'xref', 'tabella xref valida');
+  assert.equal(ch.preventivoInviato, true);
+  // una sola volta per chiamata, anche se il modello riprova
+  assert.match((await V.preparaPreventivo(att2, vOk, richiesta, ch)).errore, /già stato preparato/); assert.equal(inviate.length, 1);
+  // salvato: prezzi uguali al catalogo, stato inviato, numero crescente
+  let p = await perId(`prev-${anno}-0001`);
+  assert.equal(p.stato, 'inviato'); assert.equal(p.voci[0].unaTantum, vOk.catalogo[0].unaTantum); assert.equal(p.voci[0].ricorrente, vOk.catalogo[0].ricorrente);
+  assert.equal(p.attivita, att.id); assert.equal(p.cliente.cellulare, '+393331112233');
+  // nessun doppio invio automatico, reinvio esplicito sì
+  assert.deepEqual(await V.spedisciPreventivo(p.id), { ok: true, giaInviato: true }); assert.equal(inviate.length, 1);
+  assert.equal((await V.spedisciPreventivo(p.id, { force: true })).ok, true); assert.equal(inviate.length, 2);
+  // copia per amministratore con trascrizione: una volta sola
+  assert.equal(await V.inviaCopia(p.id, 'Assistente: Salve\nPersona: Buongiorno'), true); assert.equal(await V.inviaCopia(p.id, 'altro'), false);
+  assert.equal(inviate.length, 3); assert.deepEqual(inviate[2].to, [{ email: 'admin@esempio.it' }]); assert.match(inviate[2].textContent, /Trascrizione/); assert.match(inviate[2].textContent, /Persona: Buongiorno/);
+  assert.match((await perId(p.id)).trascrizione, /Buongiorno/);
+  // secondo preventivo: numero successivo; sconto non oltre il massimo
+  const vSc = { ...vOk, scontoMax: 10 };
+  assert.match((await V.preparaPreventivo({ ...att2, vendita: vSc }, vSc, { ...richiesta, sconto_percentuale: 15 }, chiamata())).errore, /massimo è 10%/);
+  const r2 = await V.preparaPreventivo({ ...att2, vendita: vSc }, vSc, { ...richiesta, voci: ['pack-plus'], sconto_percentuale: 10, appuntamento: 'giovedì 4 dicembre alle 10:30' }, chiamata());
+  assert.equal(r2.numero_preventivo, `PREV-${anno}-0002`);
+  p = await perId(`prev-${anno}-0002`); assert.equal(p.voci[0].unaTantum, 71100); assert.equal(p.voci[0].listinoUnaTantum, 79000); assert.match(inviate.at(-1).htmlContent, /giovedì 4 dicembre alle 10:30/);
+  // impostazioni incomplete: salvato "da inviare", niente email, poi si completa e si reinvia
+  const prima = inviate.length;
+  const r3 = await V.preparaPreventivo({ ...att2, vendita: v0 }, v0, richiesta, chiamata());
+  assert.equal(r3.ok, true); assert.equal(r3.inviato, false); assert.equal(inviate.length, prima, 'senza regime IVA non parte nulla');
+  p = await perId(`prev-${anno}-0003`); assert.equal(p.stato, 'da_inviare'); assert.match(p.erroreInvio, /regime IVA/);
+  // email non funzionante: resta "da inviare"
+  globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => 'errore' });
+  const r4 = await V.preparaPreventivo(att2, vOk, richiesta, chiamata());
+  assert.equal(r4.inviato, false); assert.equal((await perId(`prev-${anno}-0004`)).stato, 'da_inviare'); assert.match((await perId(`prev-${anno}-0004`)).erroreInvio, /500/);
+  globalThis.fetch = async (u, o) => { inviate.push(JSON.parse(o.body)); return { ok: true, status: 201 }; };
+  assert.equal((await V.spedisciPreventivo(`prev-${anno}-0004`, { force: true })).ok, true); assert.equal((await perId(`prev-${anno}-0004`)).stato, 'inviato');
+  // stati e scadenza
+  assert.equal(await V.cambiaStato(`prev-${anno}-0004`, 'accettato', { attivita: att.id }), 'ok'); assert.equal((await perId(`prev-${anno}-0004`)).stato, 'accettato');
+  assert.match(await V.cambiaStato(`prev-${anno}-0004`, 'rifiutato', { attivita: 'altra' }), /non trovato/, 'un utente non tocca i preventivi degli altri');
+  assert.equal(V.statoEffettivo({ stato: 'inviato', scade: new Date(Date.now() - 3 * 86400000).toISOString() }), 'scaduto');
+  assert.equal((await V.preventiviDi({ attivita: att.id })).length, 4); assert.equal((await V.preventiviDi({ attivita: 'altra' })).length, 0);
+  const csv = V.csvPreventivi(await V.preventiviDi({ tutti: true })); assert.match(csv, /PREV-\d{4}-0001/); assert.match(csv, /Studio Web/);
+  globalThis.fetch = orig; delete process.env.BREVO_API_KEY; delete process.env.EMAIL_DA; delete process.env.EMAIL_ADMIN;
+
+  // doppioni negli elenchi in uscita
+  const prop = att.id;
+  const riga = (numero, esito, stato = 'finita') => creaUscita({ riga: 'uscita', proprietario: prop, destinatario: numero, stato, esito: esito ? { esito } : {}, creataIl: new Date().toISOString() });
+  await riga('+393400000001', 'rifiuta'); await riga('+393400000002', 'non_chiamare'); await riga('+393400000003', 'completata'); await riga('+393400000004', 'da_richiamare');
+  const { leggiContatti } = U;
+  const l = leggiContatti('A | +393400000001\nB | +393400000002\nC | +393400000003\nD | +393400000004\nE | +393400000005\nE bis | +39 340 0000005');
+  assert.deepEqual(l.doppi, ['+393400000005']); assert.equal(l.ok.length, 5);
+  let pr = await U.preparaElencoVendita(l.ok, l.doppi, prop, 'chiedi');
+  assert.equal(pr.ferma, true); assert.match(pr.messaggio, /2 da non richiamare|già chiamati/);
+  pr = await U.preparaElencoVendita(l.ok, l.doppi, prop, 'salta'); assert.deepEqual(pr.daChiamare.map((x) => x.numero), ['+393400000005']);
+  pr = await U.preparaElencoVendita(l.ok, l.doppi, prop, 'includi'); assert.deepEqual(pr.daChiamare.map((x) => x.numero), ['+393400000003', '+393400000004', '+393400000005'], 'mai i non interessati / da non richiamare');
+  pr = await U.preparaElencoVendita([{ nome: '', numero: '+393400000009' }], [], prop, 'chiedi'); assert.equal(pr.ferma, false); assert.equal(pr.daChiamare.length, 1);
+
+  // uscita: l'attività di vendita porta catalogo e strumento nella chiamata
+  const aU = U.aziendaUscita({ id: 'u1', mittente: 'Studio Web', istruzioni: 'x', proprietario: att.id, vendita: att.id }, null);
+  aU.vendita = vOk; aU.uscita.attivitaVendita = att.id;
+  assert.ok(strumenti(aU).some((t) => t.name === 'prepara_preventivo')); assert.match(istruzioni(aU), /490,00/); assert.match(istruzioni(aU), /trenta secondi/);
+  assert.ok(!strumenti(U.aziendaUscita({ id: 'u2', mittente: 'X', istruzioni: 'x' }, null)).some((t) => t.name === 'prepara_preventivo'), 'uscite normali invariate');
+  console.log('✅ vendita: catalogo, preventivi, email, doppioni ok');
+}
+
+// ── Vendita: pagine del pannello, accessi e azioni ──
+{
+  process.env.ADMIN_PASSWORD = 'adminpw-di-prova';
+  const { createServer } = await import('node:http');
+  const { CONFIG } = await import('../src/config.mjs'); CONFIG.adminPassword = 'adminpw-di-prova';
+  const { gestisciPannello } = await import('../src/rotte-pannello.mjs');
+  const k = await import('../src/account.mjs');
+  const { perId, aggiorna, creaUscita, elencaRighe, perToken } = await import('../src/db.mjs');
+  const V = await import('../src/vendita.mjs');
+  const { paginaAzienda, paginaUscitaUtente } = await import('../src/pannello.mjs');
+  const { utente } = await k.registraUtente({ email: 'venditore@esempio.it', password: 'password1', nomeAttivita: 'Web Studio' });
+  const { utente: altro } = await k.registraUtente({ email: 'altro.venditore@esempio.it', password: 'password1', nomeAttivita: 'Altra Attività' });
+  const srv = createServer((req, res) => { gestisciPannello(req, res, new URL(req.url, 'http://x')).then((r) => { if (!r) { res.writeHead(404); res.end('no'); } }).catch((e) => { res.writeHead(500); res.end(e.message); }); });
+  await new Promise((r) => srv.listen(0, r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const chiedi = (p, o = {}) => fetch(base + p, { redirect: 'manual', ...o });
+  const form = (o) => new URLSearchParams(o).toString();
+  const H = (c) => ({ cookie: c, 'Content-Type': 'application/x-www-form-urlencoded' });
+  const cU = k.cookieSessione(utente).split(';')[0], cA = k.cookieSessione(altro).split(';')[0];
+  const ra = await chiedi('/admin', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'password=adminpw-di-prova' });
+  const cAdmin = ra.headers.getSetCookie().map((c) => c.split(';')[0]).find((c) => c.startsWith('sess=') && c.length > 8);
+  const scheda = `/a/${utente.attivitaToken}`;
+  const att = await perToken(utente.attivitaToken);
+  // si passa al tipo Vendita dalla scheda e si salvano catalogo e impostazioni
+  const sv = await chiedi(scheda, { method: 'POST', headers: H(cU), body: form({ nome: 'Web Studio', tipo: 'vendita', info: 'Siti per attività locali', vdForm: '1', vdCatalogo: 'Pack Base | Sito vetrina | Pagina unica; SEO locale | 490 | 199 | annuale', vdEmittente: 'Web Studio di Antonino', vdEmail: 'info@webstudio.it', vdRegime: 'esclusa', vdAliquota: '22', vdValidita: '15', vdSconto: '0', vdPagamento: 'Bonifico', vdCondizioni: 'Rinnovo annuale', vdFirma: 'Antonino' }) });
+  assert.ok([200, 303].includes(sv.status), `salvataggio scheda: ${sv.status}`);
+  const a1 = await perId(att.id);
+  assert.equal(a1.tipo, 'vendita'); assert.equal(a1.vendita.regimeIva, 'esclusa'); assert.equal(a1.vendita.aliquota, 22); assert.equal(a1.vendita.validita, 15); assert.equal(a1.vendita.catalogo.length, 1); assert.equal(a1.vendita.catalogo[0].unaTantum, 49000);
+  assert.deepEqual(V.configMancante(a1.vendita), []);
+  // la scheda mostra il catalogo e il link ai preventivi; gli script non hanno errori di sintassi
+  let h = await (await chiedi(scheda, { headers: { cookie: cU } })).text();
+  assert.ok(h.includes('id="sez-vendita"') && h.includes('Pack Base | Sito vetrina') && h.includes(`href="${scheda}/preventivi"`));
+  [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
+  // un preventivo di prova
+  process.env.BREVO_API_KEY = 'k'; process.env.EMAIL_DA = 'Agente <amcall.services@gmail.com>';
+  const orig = globalThis.fetch; const inviate = [];
+  globalThis.fetch = async (u, o) => { if (String(u).includes('brevo')) { inviate.push(JSON.parse(o.body)); return { ok: true, status: 201 }; } return orig(u, o); };
+  const r = await V.preparaPreventivo(a1, a1.vendita, { nome: 'Luca Bianchi', email: 'luca@esempio.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, { log() {} }, { numero: '+393339990000' });
+  assert.equal(r.inviato, true); assert.equal(inviate.length, 1);
+  // elenco: l'utente vede il suo, l'altro utente no, l'admin vede tutti
+  h = await (await chiedi(`${scheda}/preventivi`, { headers: { cookie: cU } })).text();
+  assert.ok(h.includes(r.numero_preventivo) && h.includes('Luca Bianchi') && h.includes('Inviato') && h.includes('Reinvia') && h.includes('Segna accettato'));
+  assert.equal((await chiedi(`${scheda}/preventivi`, { headers: { cookie: cA } })).status, 303, 'un altro utente non vede i preventivi');
+  assert.equal((await chiedi(`${scheda}/preventivi`)).status, 303);
+  assert.equal((await chiedi(`${scheda}/preventivi.csv`, { headers: { cookie: cA } })).status, 303);
+  const csvU = await (await chiedi(`${scheda}/preventivi.csv`, { headers: { cookie: cU } })).text(); assert.match(csvU, /Luca Bianchi/);
+  h = await (await chiedi('/admin/preventivi', { headers: { cookie: cAdmin } })).text(); assert.ok(h.includes(r.numero_preventivo) && h.includes('Web Studio'));
+  assert.equal((await chiedi('/admin/preventivi', { headers: { cookie: cU } })).status, 303, 'la pagina admin non è dell\'utente');
+  assert.equal((await chiedi('/admin/preventivi.csv')).status, 303);
+  assert.match(await (await chiedi('/admin/preventivi.csv', { headers: { cookie: cAdmin } })).text(), /Luca Bianchi/);
+  // azioni: segna accettato, reinvia; l'altro utente non può agire sul preventivo
+  const id = r.numero_preventivo.toLowerCase();
+  const pp = (c, corpo) => chiedi(`${scheda}/preventivi`, { method: 'POST', headers: H(c), body: form(corpo) });
+  assert.equal((await pp(cA, { azione: 'stato', id, stato: 'accettato' })).status, 303);
+  assert.notEqual((await perId(id)).stato, 'accettato');
+  await pp(cU, { azione: 'stato', id, stato: 'accettato' }); assert.equal((await perId(id)).stato, 'accettato');
+  const n = inviate.length; await pp(cU, { azione: 'reinvia', id }); assert.equal(inviate.length, n + 1); assert.equal((await perId(id)).stato, 'accettato', 'il reinvio non cancella l\'accettazione');
+  // pagina delle chiamate in uscita di una vendita: scelta sui doppioni, elenco con controllo
+  const a2 = await perId(att.id);
+  const pag = paginaUscitaUtente({ ...a2, numero: '+390575000999', crediti: 5000, piano: 'crediti' }, [], {});
+  assert.ok(pag.includes('name="dup"') && pag.includes('Salta i già chiamati')); [...pag.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new Function(m[1]));
+  assert.ok(!paginaUscitaUtente({ ...a2, tipo: 'parrucchiere' }, [], {}).includes('name="dup"'), 'altri tipi senza scelta doppioni');
+  await aggiorna(att.id, { numero: '+390575000999', piano: 'illimitato', abbonamenti: [{ id: 'sub_v', tipo: 'it', stato: 'active', fine: Date.now() + 1e9 }], numeri: undefined });
+  await creaUscita({ riga: 'uscita', proprietario: att.id, destinatario: '+393401110001', stato: 'finita', esito: { esito: 'rifiuta' }, creataIl: new Date().toISOString() });
+  await creaUscita({ riga: 'uscita', proprietario: att.id, destinatario: '+393401110002', stato: 'finita', esito: { esito: 'completata' }, creataIl: new Date().toISOString() });
+  const avvia = (extra = {}) => chiedi(`${scheda}/uscita`, { method: 'POST', headers: H(cU), body: form({ azione: 'avvia', conferma: '1', consenso: '1', nonce: `n${Math.random()}`, assistente: 'Giulia', contatti: 'Uno | +393401110001\nDue | +393401110002\nTre | +393401110003', ...extra }) });
+  let ris = await (await avvia()).text();
+  assert.equal((await elencaRighe('elenco', 50)).filter((e) => e.proprietario === att.id).length, 0, 'con doppioni da decidere non parte nessun elenco');
+  assert.match(ris, /già chiamati|elenco non avviato/);
+  await avvia({ dup: 'salta' });
+  let el = (await elencaRighe('elenco', 50)).filter((e) => e.proprietario === att.id);
+  assert.equal(el.length, 1); assert.deepEqual(el[0].contatti.map((c) => c.numero), ['+393401110003']); assert.equal(el[0].comune.vendita, att.id);
+  assert.match(el[0].comune.istruzioni, /catalogo/, 'istruzioni di partenza se il campo è vuoto');
+  globalThis.fetch = orig; srv.close(); delete process.env.BREVO_API_KEY; delete process.env.EMAIL_DA; CONFIG.adminPassword = '';
+  console.log('✅ vendita: pannello, accessi, azioni ed elenchi ok');
+}

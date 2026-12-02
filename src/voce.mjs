@@ -13,6 +13,7 @@ import { paginaProvaBrowser } from './prova-browser.mjs';
 import { gestisciPannello } from './rotte-pannello.mjs';
 import { gestisciWebhook, sipPronto } from './sip-openai.mjs';
 import { saldoZadarma, zadarmaPronto } from './zadarma.mjs';
+import { spedisciPreventivo } from './vendita.mjs';
 import { aziendaDaRiga, avviaCoda, avanzaElenchi, fineChiamata, twilioPronto, recuperaInterrotte, riprendiCoda, riagganciaChiamata, rimandaEmail } from './uscita.mjs';
 import { perId, aggiorna } from './db.mjs';
 
@@ -106,6 +107,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && url.pathname === `/uscita/${CONFIG.segreto}/email`) {
       return risposta(res, 200, 'text/plain; charset=utf-8', await rimandaEmail(url.searchParams.get('id') || '', url.searchParams.get('email') || ''));
+    }
+    // Preventivi: il pannello (Vercel) fa rimandare la email da qui, dove c'è la posta
+    if (req.method === 'POST' && url.pathname === `/preventivi/${CONFIG.segreto}/reinvia`) {
+      const e = await spedisciPreventivo(url.searchParams.get('id') || '', { force: true }).catch((x) => ({ ok: false, errore: x.message }));
+      return risposta(res, 200, 'text/plain; charset=utf-8', e.ok ? 'ok' : (e.errore || 'errore'));
     }
     // Twilio: la persona ha risposto
     const mpu = url.pathname.match(new RegExp(`^/twilio/${CONFIG.segreto}/uscita/([a-f0-9]+)$`));

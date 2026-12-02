@@ -5,7 +5,9 @@ import { importaStorico, csvChiamate, csvOperazioni, csvRiepilogo, csvTutto } fr
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita, elencaRighe } from './db.mjs';
-import { fasceDa, leggiContatti, leggiNumero, metti, giàInviata, calendarioUscita, orariDa, creaElenco, elenchiDi, gestisciElenco } from './uscita.mjs';
+import { fasceDa, leggiContatti, leggiNumero, metti, giàInviata, calendarioUscita, orariDa, creaElenco, elenchiDi, gestisciElenco, preparaElencoVendita } from './uscita.mjs';
+import { COPIONI } from './copioni.mjs';
+import { leggiVendita, venditaIniziale, preventiviDi, spedisciPreventivo, cambiaStato, csvPreventivi } from './vendita.mjs';
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
 import { assegnaNumero, togliNumero, leggiNumeriExtra } from './numeri.mjs';
@@ -14,7 +16,7 @@ import { avvisaAdmin, utenteDa, utentePerId, registraUtente, accedi, cookieSessi
 import { FILE_MARCHIO } from './marchio.mjs';
 import { baseUrl, robotsTxt, sitemapXml, llmsTxt, manifestJson } from './seo.mjs';
 import { regola, impostaPiano, bloccoUso, bloccoProva, MOTIVI, aCrediti, saldo, tariffa, NUMERI, numeriDi, abbonamentiDi, abbonamentoAttivo } from './crediti.mjs';
-import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaDiretta, paginaUscitaUtente, paginaAccesso } from './pannello.mjs';
+import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaDiretta, paginaUscitaUtente, paginaAccesso, paginaPreventivi } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
 const firma = (v) => createHmac('sha256', CONFIG.adminPassword + CONFIG.segreto).update(v).digest('hex');
@@ -103,6 +105,8 @@ async function salvaDalForm(a, p, admin) {
     if (admin && 'numeriExtra' in p) patch.numeriExtra = (await leggiNumeriExtra(a, p.numeriExtra)).filter((n) => n !== (patch.numero ?? a.numero));
     if (admin && 'fornitore' in p) patch.fornitore = ['twilio', 'zadarma'].includes(p.fornitore) ? p.fornitore : '';
   }
+  if ('vdForm' in p) patch.vendita = leggiVendita(p, a.vendita || {});
+  else if (patch.tipo === 'vendita' && !a.vendita) patch.vendita = venditaIniziale(patch.nome || a.nome);
   if ('calendarioId' in p) patch.calendarioId = taglia(p.calendarioId, 200) || 'primary';
   if ('dopoForm' in p) patch.dopo = leggiDopo(p);
   return aggiorna(a.id, patch);
@@ -468,7 +472,7 @@ export async function gestisciPannello(req, res, url) {
       return true;
     }
     const a = a0;
-    const valori = { istruzioni: taglia(p.istruzioni, 20000), domande: String(p.domande || '').slice(0, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'alta' ? 'alta' : 'standard', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' && collegato(a) ? '1' : '', mio: taglia(p.mio, 25), da: numeriDi(a0).includes(taglia(p.da, 20)) ? taglia(p.da, 20) : '', contatti: String(p.contatti || '').slice(0, 100000), giorniApp: ['lunven', 'lunsab', 'tutti'].includes(p.giorniApp) ? p.giorniApp : 'lunven', fasce: taglia(p.fasce, 200), durataApp: String(intero(p.durataApp, 5, 240, 30)), ...campiDopoDaValori(p) };
+    const valori = { istruzioni: taglia(p.istruzioni, 20000), domande: String(p.domande || '').slice(0, 4000), assistente: taglia(p.assistente, 30) || 'Giulia', genere: p.genere === 'm' ? 'm' : 'f', voce: taglia(p.voce, 20) || 'marin', qualita: p.qualita === 'alta' ? 'alta' : 'standard', volume: ['alto', 'massimo'].includes(p.volume) ? p.volume : 'normale', ambiente: ['rumoroso', 'molto'].includes(p.ambiente) ? p.ambiente : 'normale', appuntamenti: p.appuntamenti === '1' && collegato(a) ? '1' : '', mio: taglia(p.mio, 25), da: numeriDi(a0).includes(taglia(p.da, 20)) ? taglia(p.da, 20) : '', contatti: String(p.contatti || '').slice(0, 100000), giorniApp: ['lunven', 'lunsab', 'tutti'].includes(p.giorniApp) ? p.giorniApp : 'lunven', fasce: taglia(p.fasce, 200), durataApp: String(intero(p.durataApp, 5, 240, 30)), dup: ['salta', 'includi'].includes(p.dup) ? p.dup : 'chiedi', ...campiDopoDaValori(p) };
     if (p.azione === 'salva_dati' || p.azione === 'reset_dati') {
       try { await aggiorna(a.id, { bozzaUscita: p.azione === 'salva_dati' ? valori : null }); } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
       await mostra(p.azione === 'salva_dati' ? { valori, messaggio: 'Dati salvati: restano qui finché non li azzeri.' } : { valori: {}, messaggio: 'Dati azzerati.' });
@@ -477,7 +481,12 @@ export async function gestisciPannello(req, res, url) {
     if (valori.appuntamenti && valori.fasce && !fasceDa(valori.fasce).length && p.azione !== 'browser') { await mostra({ valori, messaggio: 'Errore: scrivi gli orari da proporre così: 09:00-13:00, 15:00-18:00.' }); return true; }
     const comune = { nonce: p.nonce || '', proprietario: a.id, mittente: a.nome, istruzioni: valori.istruzioni, domande: leggiDomande(valori.domande), assistente: valori.assistente, genere: valori.genere, voce: valori.voce, qualita: valori.qualita, volume: valori.volume, ambiente: valori.ambiente, da: leggiNumero(valori.da || a.numero), dopo: leggiDopo(valori) };
     if (valori.appuntamenti) { comune.agenda = a.id; Object.assign(comune, { giorniApp: valori.giorniApp, fasce: valori.fasce, durataApp: valori.durataApp }); }
-    if (!valori.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi le istruzioni per la chiamata.' }); return true; }
+    if (a.tipo === 'vendita') { // attività di vendita: catalogo, preventivo e (se c'è il calendario) appuntamento con il titolare
+      comune.vendita = a.id;
+      if (!comune.agenda && collegato(a)) comune.agenda = a.id;
+      if (!comune.istruzioni) comune.istruzioni = COPIONI.vendita.istruzioni;
+    }
+    if (!comune.istruzioni) { await mostra({ valori, messaggio: 'Errore: scrivi le istruzioni per la chiamata.' }); return true; }
     // la prova nel browser non usa il numero: bastano i crediti; per le chiamate vere serve anche il numero
     const blocco = p.azione === 'browser' ? bloccoProva(a, 'uscita', valori.qualita) : bloccoUso(a, 'uscita', valori.qualita);
     if (blocco) { await mostra({ valori, messaggio: `Errore: ${MOTIVI[blocco]}` }); return true; }
@@ -503,16 +512,67 @@ export async function gestisciPannello(req, res, url) {
       if (p.azione === 'avvia') {
         if (p.conferma !== '1') { await mostra({ valori, messaggio: 'Chiamata non avviata: serve la tua conferma. Premi di nuovo il pulsante e conferma.' }); return true; }
         if (await nonceUsato(p.nonce)) { await mostra({ valori, messaggio: 'Richiesta già inviata: non l\'ho ripetuta.' }); return true; }
-        const { ok, scartati } = leggiContatti(p.contatti);
+        const { ok, scartati, doppi } = leggiContatti(p.contatti);
         if (p.consenso !== '1') { await mostra({ valori, messaggio: 'Errore: spunta la conferma sul consenso delle persone da chiamare.' }); return true; }
         if (!ok.length) { await mostra({ valori, messaggio: 'Errore: nessun numero valido nell\'elenco.' }); return true; }
-        await creaElenco(ok, comune, taglia(p.nomeElenco, 80));
+        let daChiamare = ok, nota = '';
+        if (a.tipo === 'vendita') { // controllo doppioni e già chiamati prima di partire
+          const prep = await preparaElencoVendita(ok, doppi, a.id, valori.dup);
+          if (prep.ferma) { await mostra({ valori, messaggio: prep.messaggio }); return true; }
+          daChiamare = prep.daChiamare; nota = prep.messaggio;
+          if (!daChiamare.length) { await mostra({ valori, messaggio: `Errore: nessun numero da chiamare.${nota}` }); return true; }
+        }
+        await creaElenco(daChiamare, comune, taglia(p.nomeElenco, 80));
         const esito = await avvisa();
-        await mostra({ valori, messaggio: /avviata|già/.test(esito) ? `Elenco di ${ok.length} contatti avviato: le chiamate partono una alla volta${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.` : `Errore: elenco salvato ma chiamate non avviate (${esito}).` });
+        await mostra({ valori, messaggio: /avviata|già/.test(esito) ? `Elenco di ${daChiamare.length} contatti avviato: le chiamate partono una alla volta${scartati.length ? `, ${scartati.length} righe scartate perché senza numero valido` : ''}.${nota}` : `Errore: elenco salvato ma chiamate non avviate (${esito}).` });
         return true;
       }
     } catch (e) { await mostra({ valori, messaggio: `Errore: ${e.message}` }); return true; }
     await mostra({ valori });
+    return true;
+  }
+
+  // ── Preventivi (tipo Vendita): l'amministratore li vede tutti, l'utente solo quelli delle sue attività ──
+  const azionePreventivi = async (p, filtro, tuttiOk) => {
+    const id = taglia(p.id, 40);
+    if (p.azione === 'reinvia') {
+      const r = await perId(id);
+      if (!r || r.riga !== 'preventivo' || (!tuttiOk && r.attivita !== filtro.attivita)) return 'Errore: preventivo non trovato';
+      // la posta sta sul server delle chiamate: se il pannello gira altrove (Vercel) si passa da lì
+      const e = emailAttiva() ? await spedisciPreventivo(id, { force: true }) : await fetch(`${CONFIG.urlVoce}/preventivi/${CONFIG.segreto}/reinvia?id=${encodeURIComponent(id)}`, { method: 'POST', signal: AbortSignal.timeout(25000) }).then(async (x) => { const t = await x.text(); return t === 'ok' ? { ok: true } : { ok: false, errore: t.slice(0, 120) }; }).catch(() => ({ ok: false, errore: 'il server delle chiamate non risponde' }));
+      return e.ok ? 'Preventivo inviato.' : `Errore: invio non riuscito (${e.errore})`;
+    }
+    if (p.azione === 'stato') {
+      const e = await cambiaStato(id, p.stato, { attivita: filtro.attivita, tutti: tuttiOk });
+      return e === 'ok' ? 'Stato aggiornato.' : `Errore: ${e}`;
+    }
+    return '';
+  };
+  if (percorso === '/admin/preventivi.csv' && req.method === 'GET') {
+    if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+    risposta(res, 200, 'text/csv; charset=utf-8', csvPreventivi(await preventiviDi({ tutti: true })), { 'Content-Disposition': `attachment; filename="preventivi-${new Date().toISOString().slice(0, 10)}.csv"` });
+    return true;
+  }
+  if (percorso === '/admin/preventivi') {
+    if (!èAdmin(req)) { vai(res, '/admin'); return true; }
+    let msg = url.searchParams.get('msg') || '';
+    if (req.method === 'POST') { const p = await corpo(req); msg = await azionePreventivi(p, {}, true); if (msg && !msg.startsWith('Errore')) { vai(res, `/admin/preventivi?msg=${encodeURIComponent(msg)}`); return true; } }
+    html(res, paginaPreventivi(null, await preventiviDi({ tutti: true }), { admin: true, messaggio: msg }));
+    return true;
+  }
+  const mpv = /^\/a\/([a-f0-9]+)\/preventivi(\.csv)?$/.exec(percorso);
+  if (mpv) {
+    const a = await perToken(mpv[1]);
+    if (!a || a.riga) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
+    const admin = èAdmin(req);
+    if (a.proprietario && !admin && (await utenteDa(req))?.id !== a.proprietario) { vai(res, '/accedi'); return true; }
+    if (mpv[2]) {
+      risposta(res, 200, 'text/csv; charset=utf-8', csvPreventivi(await preventiviDi({ attivita: a.id })), { 'Content-Disposition': `attachment; filename="preventivi-${new Date().toISOString().slice(0, 10)}.csv"` });
+      return true;
+    }
+    let msg = url.searchParams.get('msg') || '';
+    if (req.method === 'POST') { const p = await corpo(req); msg = await azionePreventivi(p, { attivita: a.id }, false); if (msg && !msg.startsWith('Errore')) { vai(res, `/a/${a.token}/preventivi?msg=${encodeURIComponent(msg)}`); return true; } }
+    html(res, paginaPreventivi(a, await preventiviDi({ attivita: a.id }), { admin: false, messaggio: msg }));
     return true;
   }
 

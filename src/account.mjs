@@ -26,21 +26,21 @@ export function controllaHash(password, salvato) {
 // Su Railway le porte SMTP sono spesso bloccate: con una chiave API la posta passa da HTTPS e funziona sempre.
 export const emailAttiva = () => Boolean(process.env.EMAIL_DA && (process.env.BREVO_API_KEY || process.env.RESEND_API_KEY || process.env.SMTP_URL));
 const daParti = (da) => { const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(da); return m ? { name: m[1].trim() || undefined, email: m[2].trim() } : { email: String(da).trim() }; };
-export async function inviaEmail(a, oggetto, testo, { html = '', replyTo = '' } = {}) {
+export async function inviaEmail(a, oggetto, testo, { html = '', replyTo = '', allegati = [] } = {}) {
   const da = process.env.EMAIL_DA;
   if (process.env.BREVO_API_KEY && da) {
-    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ sender: daParti(da), to: [{ email: a }], subject: oggetto, textContent: testo, ...(html ? { htmlContent: html } : {}), ...(replyTo ? { replyTo: { email: replyTo } } : {}) }) });
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ sender: daParti(da), to: [{ email: a }], subject: oggetto, textContent: testo, ...(html ? { htmlContent: html } : {}), ...(replyTo ? { replyTo: { email: replyTo } } : {}), ...(allegati.length ? { attachment: allegati.map((x) => ({ name: x.nome, content: Buffer.from(x.dati).toString('base64') })) } : {}) }) });
     if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error(`invio email non riuscito (${r.status}${t ? `: ${t.replace(/\s+/g, ' ').slice(0, 100)}` : ''})`); }
     return;
   }
   if (process.env.RESEND_API_KEY && da) {
-    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: da, to: [a], subject: oggetto, text: testo, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}) }), signal: AbortSignal.timeout(10000) });
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: da, to: [a], subject: oggetto, text: testo, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}), ...(allegati.length ? { attachments: allegati.map((x) => ({ filename: x.nome, content: Buffer.from(x.dati).toString('base64') })) } : {}) }), signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error(`invio email non riuscito (${r.status})`);
     return;
   }
   if (process.env.SMTP_URL && da) {
     const { default: nodemailer } = await import('nodemailer');
-    await nodemailer.createTransport(process.env.SMTP_URL, { connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 }).sendMail({ from: da, to: a, subject: oggetto, text: testo, ...(html ? { html } : {}), ...(replyTo ? { replyTo } : {}) });
+    await nodemailer.createTransport(process.env.SMTP_URL, { connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 }).sendMail({ from: da, to: a, subject: oggetto, text: testo, ...(html ? { html } : {}), ...(replyTo ? { replyTo } : {}), ...(allegati.length ? { attachments: allegati.map((x) => ({ filename: x.nome, content: Buffer.from(x.dati) })) } : {}) });
     return;
   }
   throw new Error('email non configurata');

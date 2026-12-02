@@ -1,3 +1,5 @@
+import { venditaIniziale } from './vendita.mjs';
+
 // Modelli di partenza per tipo di attività: servizi, durate e regole di conversazione.
 // Il gestore poi cambia tutto dal pannello.
 
@@ -23,6 +25,16 @@ export const TIPI = {
     capacita: 1,
     passo: 15,
     servizi: [{ nome: 'Appuntamento', durata: 30 }],
+    orari: orari(FERIALE_PIENO),
+    regole: '',
+  },
+  vendita: {
+    etichetta: 'Vendita (proporre servizi o prodotti, con preventivo per email)',
+    suggerimenti: ['Di cosa si occupa la sua attività?', 'Ha già un sito o una soluzione simile?', 'Cosa vorrebbe ottenere?'],
+    parola: 'appuntamento',
+    capacita: 1,
+    passo: 15,
+    servizi: [{ nome: 'Chiamata con il titolare', durata: 30 }],
     orari: orari(FERIALE_PIENO),
     regole: '',
   },
@@ -196,6 +208,7 @@ export function nuovaAzienda({ nome, numero = '', tipo = 'generico' }) {
     info: '',
     compito: '', // solo per il tipo personalizzato: cosa deve dire, spiegare o insegnare
     prenotazioni: false, // solo per il tipo personalizzato
+    ...(tipo === 'vendita' ? { vendita: venditaIniziale(nome || '') } : {}), // solo per il tipo vendita: catalogo e dati del preventivo
     domande: [], // vuoto = l'assistente non fa domande aggiuntive
     google: null,
     calendarioId: 'primary',

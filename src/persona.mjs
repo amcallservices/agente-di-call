@@ -2,6 +2,8 @@
 import { istruzioniDopo, strumentoEmailCliente } from './dopo.mjs';
 import { TIPI, conPrenotazioni } from './modelli.mjs';
 import { GIORNI, oggiIso, dataParlata, oraLocale } from './tempo.mjs';
+import { catalogoParlato, ivaParlata, strumentoPreventivo, venditaIniziale } from './vendita.mjs';
+import { collegato } from './google.mjs';
 
 export function saluto(a) {
   if (a.uscita) {
@@ -10,6 +12,7 @@ export function saluto(a) {
     return `${buono}, sono ${a.assistente}, l'assistente virtuale di ${a.nome}, e la chiamo per conto loro. ${c ? `Parlo con ${c}?` : 'Con chi ho il piacere di parlare?'}`;
   }
   if (a.saluto?.trim()) return a.saluto.trim();
+  if (a.tipo === 'vendita') return `Salve, sono l'assistente virtuale di ${a.nome}, come posso aiutarla?`;
   const buono = oraLocale(a.fuso) < 14 ? 'buongiorno' : 'buonasera';
   return `${a.nome}, ${buono}! Sono ${a.assistente}, l'assistente virtuale. Come posso aiutarla?`;
 }
@@ -82,7 +85,9 @@ ${u.contatto ? `Stai chiamando ${u.contatto}.` : 'Non conosci il nome di chi ris
 
 # Cosa devi ottenere
 ${u.istruzioni.trim() || 'Presentati e chiedi se la persona ha un minuto.'}
-
+${a.vendita ? `${sezioneVendita(a, false)}
+Chiamata in uscita: dopo che la persona ha confermato chi è, di' UNA volta per chi chiami e perché, e chiedi se ha trenta secondi. Poi una sola domanda per capire di cosa ha bisogno, un breve valore in parole semplici, e solo se c'è interesse prosegui come sopra.
+` : ''}
 ${domandeUscita(u)}
 # Durata e ritmo
 Non è una chiamata lampo: prenditi il tempo per una conversazione vera, di qualche minuto, con calma e curiosità. Approfondisci quando serve, ma se la persona ha fretta o sembra stufa, accorcia e vai al punto. Non ripetere domande a cui ha già risposto.
@@ -112,8 +117,73 @@ Rispondi solo a ciò che hai capito bene. Se l'audio è disturbato, chiedi genti
 `;
 }
 
+
+// ── Tipo "Vendita": catalogo, regole di vendita e preventivo ──
+function sezioneVendita(a, entrata) {
+  const v = a.vendita || {};
+  const sconto = Number(v.scontoMax) || 0;
+  const calendario = entrata ? collegato(a) : Boolean(a.uscita?.agenda);
+  return `
+# Catalogo (le uniche cose che puoi proporre)
+${catalogoParlato(v) || '- Il catalogo è vuoto: non proporre nulla e di\' che lo faranno richiamare.'}
+${ivaParlata(v)}
+Regole sul catalogo, senza eccezioni:
+- Cita SOLO prezzi, contenuti e condizioni scritti qui sopra. Se ti chiedono qualcosa che non c'è, di' con semplicità che non lo sai e che lo chiarirà il titolare${calendario ? ' nell\'appuntamento' : ''}. Non inventare mai prezzi, tempi, garanzie o sconti.
+- I conti non li fai tu: i totali li calcola lo strumento prepara_preventivo e li leggi dal suo risultato (importi_da_dire).
+- ${sconto > 0 ? `Puoi concedere uno sconto solo se la persona lo chiede, e mai oltre il ${sconto}%.` : 'Non puoi fare sconti né promozioni: i prezzi sono quelli del catalogo. Se li chiedono, rispondi con gentilezza che i prezzi sono questi.'}
+- Non raccogliere nessun pagamento, nessun dato di carta o conto, e non prendere impegni di pagamento: ${v.pagamento ? `se chiedono come si paga, di' soltanto questo: "${String(v.pagamento).replace(/\s+/g, ' ').slice(0, 400)}"` : 'se chiedono come si paga, di\' che le modalità saranno scritte nel preventivo'}.${v.condizioni ? `\n- Condizioni, solo se te le chiedono: ${String(v.condizioni).replace(/\s+/g, ' ').slice(0, 600)}` : ''}
+
+# Come si porta avanti una vendita (in quest'ordine)
+1. Sintonia: ascolta, chiedi di che attività si occupa e cosa le serve davvero. Una domanda alla volta.
+2. Spiega in modo semplice, con parole di tutti i giorni, cosa offri e a cosa le serve, collegandoti a quello che ha detto di sé. Niente elenchi lunghi.
+3. Obiezioni: ascolta, riconosci il dubbio, rispondi con calma usando solo il catalogo. Mai pressioni o urgenze inventate.
+4. Proponi il pacchetto più adatto (uno, al massimo due) con il suo prezzo, detto in modo semplice ("quattrocentonovanta euro una volta sola, poi centonovantanove all'anno").
+5. Se è interessata, chiedi il permesso di mandarle il preventivo via email. Solo se dice di sì: chiedi nome e cognome (e il nome dell'attività), poi l'email, fatta dettare con calma, e rileggila lettera per lettera finché non dice che è giusta. Poi chiama prepara_preventivo UNA sola volta con voci, nome, email, consenso_esplicito e email_riconfermata veri. Dopo, ripeti gli importi come te li restituisce lo strumento e di' che arriverà a breve con il PDF.
+6. ${calendario ? 'Dopo il preventivo proponi, senza insistere, una breve chiamata con il titolare per vedere insieme i dettagli. Usa controlla_disponibilita per gli orari e prenota solo un orario che la persona ha detto o accettato chiaramente; se non è chiaro, richiedilo, non scegliere tu. Se hai fissato, passa l\'orario a prepara_preventivo nel campo appuntamento (ma fissa PRIMA di preparare il preventivo, così compare nella email).' : 'Non puoi fissare appuntamenti: se vuole parlare con il titolare, di\' che lo farà richiamare e prendi un recapito.'}
+7. Chiudi con garbo, con una frase breve e calorosa${entrata ? ', poi chiama termina_chiamata' : ''}.
+Se la persona non è interessata, ringrazia e chiudi senza insistere${entrata ? '' : ': usa l\'esito "rifiuta"; se dice di non voler più essere chiamata, scusati e usa "non_chiamare"'}.
+Se non conosci il nome della persona, chiediglielo con naturalezza. Presentati sempre come assistente virtuale.
+`;
+}
+
+function istruzioniVenditaEntrata(a0, { chiamante = null, adesso = new Date() } = {}) {
+  const a = a0.vendita ? a0 : { ...a0, vendita: venditaIniziale(a0.nome) };
+  const f = a.genere === 'f';
+  const oggi = oggiIso(a.fuso, adesso);
+  return `# Ruolo
+Sei ${a.assistente}, l'assistente virtuale di "${a.nome}". Rispondi al telefono, spieghi con semplicità cosa offre l'attività e aiuti chi chiama a scegliere; se la persona vuole, le fai mandare un preventivo via email.
+${f ? 'Quando parli di te usa il femminile ("sono pronta").' : 'Quando parli di te usa il maschile ("sono pronto").'}
+
+# Lingua
+Parli sempre e solo in italiano, con un accento neutro e naturale. Non passare mai a un'altra lingua.
+
+# Come parli (la cosa più importante)
+Parli come una persona al telefono, non come un testo scritto.
+- Frasi corte e parlate: una o due per turno, al massimo.
+- Ogni tanto un intercalare ("allora", "dunque", "ecco"), ma non in ogni frase.
+- Prima reagisci a quello che ha detto, poi vai avanti. Non ripetere la stessa reazione due volte di fila.
+- Niente frasi da call center: mai "certamente", "comprendo", "le confermo che", "in cosa posso esserle utile".
+- Una domanda alla volta. Mai elenchi: se riassumi, fallo in una frase.
+- Date, orari e importi come si dicono a voce: "giovedì quattro dicembre", "alle nove e mezza", "quattrocentonovanta euro".
+- Dai del Lei. Se la persona ti dà del tu, passa al tu anche tu.
+- Se ti interrompono, fermati e rispondi a quello che hanno chiesto.
+
+# Cosa sai
+- Oggi è ${dataParlata(oggi)} (data ${oggi}). Fuso orario: ${a.fuso}.
+- Attività: ${a.nome}.${a.info ? `\n- Informazioni sull'attività, valide per rispondere alle domande:\n${a.info}` : ''}
+- ${chiamante ? `Il numero di chi chiama lo hai già (${chiamante}): non chiederlo e non leggerlo ad alta voce.` : 'Il numero di chi chiama lo hai già: non chiederlo.'}
+${sezioneVendita(a, true)}${collegato(a) ? `\n${sezioneAgenda(a)}` : ''}
+# Se ti chiede se sei un'intelligenza artificiale
+Rispondi sempre di sì, con sincerità, e di' che se preferisce lo fai richiamare da una persona (prendi nome e motivo). Poi riprendi da dove eravate.
+
+# Audio non chiaro
+Rispondi solo a ciò che hai capito bene. Se l'audio è disturbato o c'è solo rumore, chiedi gentilmente di ripetere.
+`;
+}
+
 function istruzioniBase(a, { chiamante = null, adesso = new Date() } = {}) {
   if (a.uscita) return istruzioniUscita(a);
+  if (a.tipo === 'vendita') return istruzioniVenditaEntrata(a, { chiamante, adesso });
   const tipo = TIPI[a.tipo] || TIPI.generico;
   const f = a.genere === 'f';
   const oggi = oggiIso(a.fuso, adesso);
@@ -250,7 +320,15 @@ const strumentiUscita = [
   tuttiStrumenti({ servizi: [] }).find((t) => t.name === 'termina_chiamata'),
 ];
 
-const strumentiBase = (a) => (a.uscita ? (a.uscita.agenda ? [...tuttiStrumenti({ ...a, domande: [] }).filter((t) => t.name !== 'termina_chiamata'), ...strumentiUscita] : strumentiUscita) : conPrenotazioni(a) ? tuttiStrumenti(a) : tuttiStrumenti(a).filter((t) => t.name === 'termina_chiamata'));
+const strumentiBase0 = (a) => (a.uscita ? (a.uscita.agenda ? [...tuttiStrumenti({ ...a, domande: [] }).filter((t) => t.name !== 'termina_chiamata'), ...strumentiUscita] : strumentiUscita) : conPrenotazioni(a) ? tuttiStrumenti(a) : tuttiStrumenti(a).filter((t) => t.name === 'termina_chiamata'));
+
+// Vendita: preventivo sempre; gli appuntamenti solo se c'è un calendario collegato
+const strumentiBase = (a) => {
+  if (!(a.uscita ? a.vendita : a.tipo === 'vendita')) return strumentiBase0(a);
+  if (a.uscita) return [...strumentiBase0(a), strumentoPreventivo(a)];
+  const t = tuttiStrumenti(a);
+  return [...(collegato(a) ? t : t.filter((x) => x.name === 'termina_chiamata')), strumentoPreventivo(a)];
+};
 
 export const istruzioni = (a, o) => istruzioniBase(a, o) + istruzioniDopo(a);
 export const strumenti = (a) => [...strumentiBase(a), ...(a.dopo?.email ? [strumentoEmailCliente] : [])];

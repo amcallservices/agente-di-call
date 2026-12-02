@@ -1,5 +1,6 @@
 // Pagine HTML del pannello: login amministratore, elenco attività e scheda del cliente.
 import { campiDopoHtml, valoriDopo } from './dopo.mjs';
+import { valoriVendita, configMancante, statoEffettivo, NOMI_STATO as NOMI_STATO_PREV, euro, PERIODI } from './vendita.mjs';
 import { righeDaCsv, contattiDaRighe, righeDaXlsx, contattiDaFile } from './contatti-file.mjs';
 import { riepilogoElenco } from './uscita.mjs';
 import { TIPI, VOCI } from './modelli.mjs';
@@ -366,7 +367,7 @@ ${ICONE_HEAD}
 <meta name="theme-color" content="#1d4ed8"><style>${STILE}${STILE_EXTRA}</style></head><body>${TOUR_JS}<a class="skip" href="#contenuto">Vai al contenuto</a><div id="contenuto">${corpo}</div></body></html>`;
 
 // Menu unico dell'area amministratore: stesse voci su tutte le pagine, quella aperta è evidenziata
-const navAdmin = (k) => `<nav class="schede" aria-label="Area amministratore">${[['attivita', '/admin', 'Attività', 'home'], ['uscita', '/admin/uscita', 'Chiamate in uscita', 'phone'], ['diretta', '/admin/diretta', 'In diretta', 'mic'], ['registro', '/admin/registro', 'Registro e costi', 'euro']].map(([id, href, t, ic]) => `<a class="scheda" href="${href}"${id === k ? ' aria-current="page"' : ''}>${ico(ic)}<span>${t}</span></a>`).join('')}</nav>`;
+const navAdmin = (k) => `<nav class="schede" aria-label="Area amministratore">${[['attivita', '/admin', 'Attività', 'home'], ['uscita', '/admin/uscita', 'Chiamate in uscita', 'phone'], ['diretta', '/admin/diretta', 'In diretta', 'mic'], ['preventivi', '/admin/preventivi', 'Preventivi', 'book'], ['registro', '/admin/registro', 'Registro e costi', 'euro']].map(([id, href, t, ic]) => `<a class="scheda" href="${href}"${id === k ? ' aria-current="page"' : ''}>${ico(ic)}<span>${t}</span></a>`).join('')}</nav>`;
 
 // Dice sempre se si stanno impostando le chiamate in entrata o in uscita
 const modo = (dir, link) => dir === 'entrata'
@@ -608,7 +609,7 @@ ${storico || '<div class="card vuoto">Ancora nessuna chiamata.</div>'}
 }
 
 
-const NOMI_OP = { controlla_disponibilita: 'Controllo disponibilità', prenota: 'Prenotazione', salva_esito: 'Esito salvato', salva_email_cliente: 'Email del cliente salvata', email_cliente: 'Email inviata al cliente', termina_chiamata: 'Chiamata chiusa' };
+const NOMI_OP = { controlla_disponibilita: 'Controllo disponibilità', prenota: 'Prenotazione', prepara_preventivo: 'Preventivo preparato', salva_esito: 'Esito salvato', salva_email_cliente: 'Email del cliente salvata', email_cliente: 'Email inviata al cliente', termina_chiamata: 'Chiamata chiusa' };
 const NOMI_DIR = { entrata: 'In entrata', uscita: 'In uscita', prova: 'Prova nel browser' };
 // Valore di un credito per noi: il pacchetto più piccolo (10 € per 100 crediti)
 const EURO_CREDITO = PACCHETTI[0].euro / PACCHETTI[0].crediti;
@@ -669,6 +670,37 @@ ${tour('tour-registro', PASSI_REGISTRO, false)}
 ${`<h2>Scarica per analisi</h2><div id="r-csv" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px"><a class="btn pic" href="/admin/registro/tutto.csv">${ico('download')}Tutto in un file (CSV)</a><a class="btn sec pic" href="/admin/registro/chiamate.csv">${ico('download')}Chiamate (CSV)</a><a class="btn sec pic" href="/admin/registro/operazioni.csv">${ico('download')}Operazioni (CSV)</a><a class="btn sec pic" href="/admin/registro/riepilogo.csv">${ico('download')}Riepilogo per giorno (CSV)</a></div>${righe.some((r) => r.stimato) ? '<p class="sub">Le chiamate in uscita già fatte prima del registro sono state aggiunte con il costo OpenAI stimato dai minuti (colonna costo_stimato = si). Le chiamate in entrata e le prove nel browser precedenti non erano state salvate e non si possono recuperare.</p>' : ''}`}${tabella ? `<h2>Per attività</h2><div class="card" style="overflow-x:auto;margin-bottom:24px"><table style="width:100%;border-collapse:collapse;font-size:.95rem"><thead><tr style="text-align:left"><th>Attività</th><th>Chiamate</th><th>Minuti</th><th>OpenAI</th><th>Twilio</th><th>Zadarma</th><th>Totale</th><th>Crediti</th><th>Incasso</th></tr></thead><tbody>${tabella}</tbody></table></div>` : ''}
 <div id="r-elenco" style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><h2 style="margin:0">Chiamate</h2>${righe.length ? `<form method="post" action="/admin/registro" style="margin:0 0 0 auto" onsubmit="return confirm('Eliminare tutto il registro? I file CSV scaricati restano, i dati qui no.')"><button name="azione" value="pulisci" class="sec">${ico('trash')}Elimina tutto</button></form>` : ''}</div>${elenco || '<div class="card vuoto">Ancora nessuna chiamata registrata. Compaiono qui al termine di ogni chiamata, anche di prova.</div>'}
 </div>${COPIA_JS}${messaggioHtml(messaggio)}`);
+}
+
+
+// Elenco dei preventivi: per attività (a) oppure tutti (amministratore, a = null)
+export function paginaPreventivi(a, righe, { admin = false, messaggio = '' } = {}) {
+  const base = a ? `/a/${esc(a.token)}/preventivi` : '/admin/preventivi';
+  const quando = (d) => (d ? new Date(d).toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  const giorno = (d) => (d ? new Date(d).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+  const ordinate = [...righe].sort((x, y) => String(y.data).localeCompare(String(x.data)));
+  const daInviare = ordinate.filter((r) => r.stato === 'da_inviare');
+  const chip = (r) => { const st = statoEffettivo(r); return `<span class="chip ${['inviato', 'accettato'].includes(st) ? 'ok' : st === 'rifiutato' ? '' : 'wr'}">${esc(NOMI_STATO_PREV[st] || st)}</span>`; };
+  const tot = (r) => [r.totali?.unaTantum?.totale ? `${euro(r.totali.unaTantum.totale)} una tantum` : '', ...(r.totali?.ricorrenti || []).map((x) => `${euro(x.totale)} ${PERIODI[x.periodo]}`)].filter(Boolean).join(' + ');
+  const carte = ordinate.map((r) => {
+    const c = r.cliente || {};
+    const bottone = (azione, testo, extra = '', cls = 'sec') => `<form method="post" action="${base}" style="margin:0"><input type="hidden" name="id" value="${esc(r.id)}"><button class="${cls}" name="azione" value="${azione}"${extra}>${testo}</button></form>`;
+    return `<article class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(r.num)}</b>${chip(r)}<span class="sub" style="margin:0 0 0 auto">${esc(giorno(r.data))}, valido fino al ${esc(giorno(r.scade))}</span></div>
+<p style="margin:8px 0 0"><b>${esc(c.nome)}</b>${c.azienda ? ` (${esc(c.azienda)})` : ''}<br><span class="sub">${esc(c.email)}${c.cellulare ? `, ${esc(c.cellulare)}` : ''}</span></p>
+<p style="margin:6px 0 0">${esc((r.voci || []).map((x) => x.nome).join(' + '))}: <b>${esc(tot(r))}</b>${r.iva?.regime === 'esclusa' ? ' <span class="sub">(IVA esclusa)</span>' : ''}</p>
+${admin && r.attivitaNome ? `<p class="sub" style="margin:4px 0 0">Attività: ${esc(r.attivitaNome)}</p>` : ''}${r.appuntamento ? `<p class="sub" style="margin:4px 0 0">Appuntamento: ${esc(r.appuntamento)}</p>` : ''}
+${r.erroreInvio ? `<p class="avviso" role="status">Non inviato: ${esc(r.erroreInvio)}</p>` : r.inviatoIl ? `<p class="sub" style="margin:4px 0 0">Inviato il ${esc(quando(r.inviatoIl))}${r.pdfAllegato === false ? ' (senza PDF)' : ' con il PDF'}</p>` : ''}
+<p class="sub" style="margin:4px 0 0">Chiamata ${r.canale === 'uscita' ? 'in uscita' : 'in entrata'}${r.chiamata?.numero ? ` con ${esc(r.chiamata.numero)}` : ''}${r.canale === 'uscita' ? ` · <a href="${admin ? '/admin/uscita' : `/a/${esc(a?.token || '')}/uscita`}">apri le chiamate in uscita</a>` : admin ? ' · <a href="/admin/registro">apri il registro</a>' : ''}</p>
+${r.trascrizione ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Trascrizione della chiamata</summary><pre style="white-space:pre-wrap;font:inherit;margin:8px 0 0">${esc(r.trascrizione)}</pre></details>` : ''}
+<div class="azioni" style="margin-top:10px">${bottone('reinvia', 'Reinvia', ` onclick="return confirm('Rimandare il preventivo a ${esc(c.email).replace(/'/g, '')}?')"`, r.stato === 'da_inviare' ? '' : 'sec')}${r.stato !== 'accettato' ? `<form method="post" action="${base}" style="margin:0"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="stato" value="accettato"><button class="sec" name="azione" value="stato">Segna accettato</button></form>` : ''}${r.stato !== 'rifiutato' ? `<form method="post" action="${base}" style="margin:0"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="stato" value="rifiutato"><button class="sec" name="azione" value="stato">Segna rifiutato</button></form>` : ''}</div></article>`;
+  }).join('');
+  return pagina('Preventivi', `<div class="app med">
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span>${admin ? '<a class="btn sec pic" href="/admin">' + ico('back') + 'Tutte le attività</a>' : `<a class="btn sec pic" href="/a/${esc(a.token)}">${ico('back')}Torna alla scheda</a>`}</div>
+${admin && !a ? navAdmin('preventivi') : ''}
+<div class="titolo"><div><h1>Preventivi${a ? `: ${esc(a.nome)}` : ''}</h1><p class="sub">Quelli preparati dall'assistente durante le chiamate, con lo stato di invio. Un preventivo inviato risulta "Scaduto" dopo la data di validità.</p></div><div class="azioni" style="margin:0"><a class="btn pic" href="${base}.csv">${ico('download')}Scarica CSV</a></div></div>
+${daInviare.length ? `<p class="avviso" role="status"><b>${daInviare.length} ${daInviare.length === 1 ? 'preventivo da inviare' : 'preventivi da inviare'}.</b> Controlla le impostazioni del catalogo (IVA, email di risposta, chi emette) e premi Reinvia.</p>` : ''}
+${carte || '<section class="card"><p class="sub" style="margin:0">Ancora nessun preventivo. Compaiono qui quando l\'assistente ne prepara uno in chiamata.</p></section>'}
+</div>${messaggioHtml(messaggio)}`);
 }
 
 const NOMI_GIORNI = [['1', 'Lunedì'], ['2', 'Martedì'], ['3', 'Mercoledì'], ['4', 'Giovedì'], ['5', 'Venerdì'], ['6', 'Sabato'], ['0', 'Domenica']];
@@ -837,7 +869,7 @@ ${campiDopoHtml(v, 'dpu3')}
 
 <h2 style="margin-top:28px">Chi chiamare</h2>
 <label for="co">Contatti</label><span class="aiuto">Uno per riga (o separati da virgola): nome e numero con prefisso internazionale (+39). Per esempio: Mario Rossi | +39 333 1234567 oppure paolo +39 328 1234567, magda +39 349 1234567. Il nome serve all'assistente per salutare. Al massimo 1000 per elenco. Chiama solo persone che hanno dato il consenso a essere contattate. Le chiamate partono una alla volta, a poco a poco: se sono tante ci mettono ore, e puoi mettere in pausa l'elenco quando vuoi.</span>${contattiFileHtml()}<textarea id="co" name="contatti" rows="6" placeholder="Mario Rossi | +39 333 1234567">${esc(v.contatti)}</textarea>
-<label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" name="consenso" value="1" style="width:auto;margin-top:4px"><span>Confermo che queste persone possono essere chiamate (consenso o rapporto con loro) e che non sono iscritte al Registro delle opposizioni.</span></label>
+${a.tipo === 'vendita' ? `<label for="dup">Se un numero è già stato chiamato o è ripetuto</label><span class="aiuto">Prima di partire controllo i numeri già chiamati e i doppioni. Chi ha detto "non interessato" o "non richiamare" non lo richiamo mai. Per gli altri: "Chiedimi" si ferma e ti dice cosa ha trovato, "Salta" li toglie dall'elenco, "Richiama" li chiama comunque.</span><select id="dup" name="dup"><option value="chiedi"${v.dup === 'chiedi' || !v.dup ? ' selected' : ''}>Chiedimi cosa fare</option><option value="salta"${v.dup === 'salta' ? ' selected' : ''}>Salta i già chiamati</option><option value="includi"${v.dup === 'includi' ? ' selected' : ''}>Richiama anche i già chiamati</option></select>` : ''}<label class="spunta" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" name="consenso" value="1" style="width:auto;margin-top:4px"><span>Confermo che queste persone possono essere chiamate (consenso o rapporto con loro) e che non sono iscritte al Registro delle opposizioni.</span></label>
 <div class="azioni" style="margin-top:18px"><button name="azione" value="avvia">${ico('phone')}Avvia le chiamate</button><button name="azione" value="salva_dati" class="sec">Salva i dati</button><button name="azione" value="reset_dati" class="ghost" onclick="return confirm('Azzerare tutti i dati salvati e svuotare il modulo?')">Azzera i dati</button></div>
 <p class="sub" style="margin:10px 0 0">Con "Salva i dati" istruzioni, domande, voce e contatti restano nel modulo ogni volta che torni, finché non li cancelli tu o premi "Azzera i dati".</p>
 </form>
@@ -906,6 +938,28 @@ ${admin ? `<label for="numero">Numero di telefono</label><input id="numero" name
 <span class="aiuto">Per i contenuti lunghi (lezioni, schede, domande e risposte) usa anche "Informazioni utili" qui sopra: l'assistente usa solo quello che scrivi.</span>
 <input type="hidden" name="prenotazioni" value="0"><label class="interr" style="margin-top:14px"><input type="checkbox" id="pren" name="prenotazioni" value="1"${a.prenotazioni === true ? ' checked' : ''}><span class="sw"></span>Può anche prendere appuntamenti</label>
 <span class="aiuto">Se lo attivi compaiono servizi, orari e domande ai clienti.</span></section>
+
+
+${(() => {
+  const x = valoriVendita(a.vendita || {}); const mancano = configMancante(x);
+  const sel = (n, v, o) => `<select id="${n}" name="${n}">${o.map(([k, t]) => `<option value="${k}"${String(v) === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  return `<section class="card sez-vendita" id="sez-vendita"><header><h2>Catalogo e preventivo</h2><p>Cosa vende l'assistente e cosa scrive nel preventivo che manda per email. L'assistente cita solo prezzi e contenuti che scrivi qui, e i totali li calcola il sistema.</p></header>
+${mancano.length ? `<p class="avviso" role="status"><b>Prima di mandare preventivi imposta:</b> ${esc(mancano.join(', '))}. Finché manca qualcosa i preventivi restano "da inviare".</p>` : ''}
+<p><a class="btn sec pic" id="vai-preventivi" href="/a/${esc(a.token)}/preventivi">${ico('book')}Vedi i preventivi</a></p>
+<label for="vdCatalogo">Catalogo: una voce per riga</label><span class="aiuto">Formato: Nome | Descrizione breve | Cosa include (separato da punto e virgola) | Prezzo una tantum in euro | Prezzo ricorrente in euro | annuale o mensile | Note. Lascia vuoto un prezzo se non c'è. Ho messo due esempi che puoi cambiare o cancellare.</span>
+<textarea id="vdCatalogo" name="vdCatalogo" rows="8" maxlength="12000" placeholder="Pack Base | Sito vetrina | Sito a pagina unica; Dominio .it | 490 | 199 | annuale | ">${esc(x.catalogoTesto)}</textarea>
+<div class="due"><div><label for="vdEmittente">Chi emette il preventivo</label><span class="aiuto">Nome o ragione sociale che compare nel preventivo.</span><input id="vdEmittente" name="vdEmittente" maxlength="120" value="${esc(x.emittente)}"></div>
+<div><label for="vdEmail">Email di risposta</label><span class="aiuto">Se il cliente risponde alla email, arriva qui.</span><input id="vdEmail" name="vdEmail" type="email" maxlength="120" value="${esc(x.emailRisposta)}"></div></div>
+<div class="due"><div><label for="vdTel">Telefono</label><input id="vdTel" name="vdTel" maxlength="40" value="${esc(x.telefono)}" inputmode="tel"></div>
+<div><label for="vdValidita">Validità del preventivo (giorni)</label><input id="vdValidita" name="vdValidita" type="number" min="1" max="365" value="${esc(x.validita)}"></div></div>
+<div class="due"><div><label for="vdRegime">Regime IVA sui prezzi</label><span class="aiuto">Scegli tu come sono i prezzi del catalogo: non lo imposto io.</span>${sel('vdRegime', x.regimeIva, [['', 'Da scegliere'], ['esclusa', 'Prezzi IVA esclusa (si aggiunge l\'IVA)'], ['inclusa', 'Prezzi IVA inclusa'], ['nessuna', 'Senza IVA (nessuna aliquota)']])}</div>
+<div><label for="vdAliquota">Aliquota IVA (%)</label><span class="aiuto">Serve solo se l'IVA si applica.</span><input id="vdAliquota" name="vdAliquota" inputmode="decimal" maxlength="6" value="${esc(x.aliquota)}"></div></div>
+<label for="vdPagamento">Modalità di pagamento</label><span class="aiuto">Testo libero che compare nel preventivo. L'assistente non incassa niente al telefono.</span><textarea id="vdPagamento" name="vdPagamento" rows="3" maxlength="1500">${esc(x.pagamento)}</textarea>
+<label for="vdCondizioni">Condizioni</label><span class="aiuto">Testo libero in fondo al preventivo (tempi, rinnovi, recesso…).</span><textarea id="vdCondizioni" name="vdCondizioni" rows="4" maxlength="3000">${esc(x.condizioni)}</textarea>
+<div class="due"><div><label for="vdSconto">Sconto massimo (%)</label><span class="aiuto">Con 0 l'assistente non può offrire sconti.</span><input id="vdSconto" name="vdSconto" type="number" min="0" max="100" value="${esc(x.scontoMax)}"></div>
+<div><label for="vdFirma">Firma</label><span class="aiuto">In fondo al preventivo.</span><textarea id="vdFirma" name="vdFirma" rows="3" maxlength="600">${esc(x.firma)}</textarea></div></div>
+<input type="hidden" name="vdForm" value="1"></section>`;
+})()}
 
 <section class="card sez-pren" id="sez-servizi"><header><h2>Cosa offri</h2><p>Un servizio per riga: nome come lo direbbe il cliente (es. "Taglio donna"), durata in minuti (serve a calcolare gli orari liberi e a non sovrapporre gli appuntamenti) e prezzo in euro, solo il numero. Il prezzo è facoltativo: se lo lasci vuoto l'assistente non lo dice.</p></header>
 <div id="servizi"></div><noscript><textarea name="servizi">${esc(servizi)}</textarea></noscript>
@@ -1016,6 +1070,7 @@ f.addEventListener('submit',function(){
 // Tipo personalizzato: mostra il compito, nasconde le sezioni per gli appuntamenti
 function tipoVista(){var pers=document.getElementById('tipo').value==='personalizzato',pren=document.getElementById('pren').checked;
  document.querySelectorAll('.sez-compito').forEach(function(e){e.style.display=pers?'':'none'});
+ document.querySelectorAll('.sez-vendita').forEach(function(e){e.style.display=document.getElementById('tipo').value==='vendita'?'':'none'});
  document.querySelectorAll('.sez-pren').forEach(function(e){e.style.display=(!pers||pren)?'':'none'})}
 document.getElementById('tipo').addEventListener('change',tipoVista);document.getElementById('pren').addEventListener('change',tipoVista);tipoVista();
 // Copia gli orari del lunedì sugli altri giorni feriali

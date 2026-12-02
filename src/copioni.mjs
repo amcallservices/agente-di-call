@@ -9,6 +9,10 @@ export const COPIONI = {
     istruzioni: 'Chiama le persone dell\'elenco per parlare con loro con calma e capire cosa cercano. Spiega in una frase perché chiami, poi fai le domande una alla volta, ascolta e approfondisci. Se interessa, proponi il passo successivo (un appuntamento o l\'invio di informazioni). Se non è il momento, chiedi quando richiamare e ringrazia.',
     domande: ['Di cosa si occupa?', 'Cosa vorrebbe ottenere?', 'Ha già esperienza in questo campo?', 'Quando preferisce essere ricontattato?'],
   },
+  vendita: {
+    istruzioni: 'Chiama le persone dell\'elenco per proporre i servizi del catalogo. Presentati come assistente virtuale e di\' per conto di chi chiami, spiega in una frase perché chiami e chiedi se hanno 30 secondi. Poi fai una sola domanda per capire di cosa hanno bisogno, spiega in modo semplice il valore di quello che offri e, se c\'è interesse, proponi il pacchetto adatto e chiedi se vogliono ricevere il preventivo via email (e a quale indirizzo). Se non sono interessate, ringrazia con garbo e chiudi; se non vogliono più essere chiamate, scusati e non richiamarle.',
+    domande: ['Di cosa si occupa la sua attività?', 'Oggi come vi trovano i nuovi clienti?', 'Le interesserebbe ricevere un preventivo via email?'],
+  },
   callcenter: {
     istruzioni: 'Chiama a nome dell\'azienda le persone dell\'elenco per presentare il servizio e fissare un appuntamento con un operatore. Presentati, spiega in due frasi cosa offriamo e perché chiami, verifica se la persona è interessata e, se sì, proponi un appuntamento. Raccogli nome, recapito e motivo. Se non è interessata ringrazia e chiudi senza insistere; se chiede di non essere più chiamata, scusati e non richiamare.',
     domande: ['Quale esigenza ha in questo momento?', 'Preferisce essere richiamato o fissare un appuntamento?', 'Qual è il suo numero per le conferme?', 'In che fascia oraria è più comodo?'],

@@ -25,7 +25,7 @@ export const leggiNumero = (t) => {
 // Un contatto per riga, oppure più contatti separati da virgola o punto e virgola.
 // Vanno bene "Nome | numero", "Nome numero" e "Nome: numero" (anche solo il numero). Al massimo 1000 per elenco.
 export function leggiContatti(testo) {
-  const ok = [], scartati = [], visti = new Set();
+  const ok = [], scartati = [], visti = new Set(), doppi = [];
   const pezzi = String(testo || '').split(/[\n;,]/).map((x) => x.trim()).filter(Boolean);
   for (const r of pezzi) {
     let nome = '', numero = '';
@@ -37,11 +37,11 @@ export function leggiContatti(testo) {
       else numero = leggiNumero(r);
     }
     nome = nome.replace(/[:\-–]+\s*$/g, '').replace(/^\s*[:\-–]+/, '').trim().slice(0, 60);
-    if (numero && visti.has(numero)) continue;
+    if (numero && visti.has(numero)) { if (!doppi.includes(numero)) doppi.push(numero); continue; }
     if (numero) visti.add(numero);
     (numero ? ok : scartati).push({ nome, numero, riga: r });
   }
-  return { ok: ok.slice(0, MAX_ELENCO), scartati: scartati.map((x) => x.riga) };
+  return { ok: ok.slice(0, MAX_ELENCO), scartati: scartati.map((x) => x.riga), doppi };
 }
 
 // L'attività "finta" con cui parte la sessione: la persona.mjs la riconosce da .uscita
@@ -88,6 +88,10 @@ export const aziendaUscita = (r, agenda = null) => ({
 export async function aziendaDaRiga(riga) {
   const agenda = riga.agenda ? await perId(riga.agenda) : null;
   const a = aziendaUscita(riga, agenda);
+  if (riga.vendita) { // chiamata di una attività di tipo Vendita: catalogo e dati del preventivo
+    const att = agenda && agenda.id === riga.vendita ? agenda : await perId(riga.vendita);
+    if (att?.vendita) { a.vendita = att.vendita; a.uscita.attivitaVendita = att.id; a.uscita.attivitaNome = att.nome; }
+  }
   if (riga.proprietario) { const o = await perId(riga.proprietario); if (o) { a.piano = o.piano; a.crediti = o.crediti; } }
   return a;
 }
@@ -243,6 +247,41 @@ export async function creaElenco(contatti, comune, nome = '') {
     stato: 'attivo', motivo: '', creataIl: new Date().toISOString(),
   });
 }
+
+// Elenchi di una attività di tipo Vendita: prima di partire si controllano doppioni e numeri già chiamati.
+// "Non interessato" e "non richiamare" non si richiamano mai; gli altri casi si segnalano e si chiede cosa fare.
+export async function controllaDuplicati(ok, doppi, proprietario = '') {
+  const righe = (await elencaUscite(3000)).filter((r) => !r.prova && (r.proprietario || '') === (proprietario || '') && r.destinatario);
+  const storico = new Map();
+  for (const r of righe) { // la più recente per prima
+    const e = r.esito?.esito || (['finita', 'senza_risposta'].includes(r.stato) ? r.stato : '');
+    if (e && !storico.has(r.destinatario)) storico.set(r.destinatario, e);
+  }
+  const inCoda = new Set();
+  for (const e of await elenchiDi(proprietario)) if (e.stato !== 'finito') for (const c of e.contatti || []) if (['da_chiamare', 'in_coda'].includes(c.stato)) inCoda.add(c.numero);
+  const vietati = ok.filter((c) => ['rifiuta', 'non_chiamare'].includes(storico.get(c.numero)));
+  const già = ok.filter((c) => storico.has(c.numero) && !vietati.includes(c));
+  const inAltri = ok.filter((c) => inCoda.has(c.numero) && !storico.has(c.numero));
+  return { vietati, già, inAltri, doppi: doppi || [], storico };
+}
+// Restituisce { daChiamare, messaggio, ferma }: ferma = non partire, chiedi all'utente (scelta: 'chiedi' | 'salta' | 'includi')
+export async function preparaElencoVendita(ok, doppi, proprietario, scelta = 'chiedi') {
+  const d = await controllaDuplicati(ok, doppi, proprietario);
+  const segnalati = d.già.length + d.inAltri.length + d.doppi.length;
+  const fmt = (l) => l.slice(0, 5).map((c) => c.nome ? `${c.nome} ${c.numero}` : c.numero).join(', ') + (l.length > 5 ? `… (+${l.length - 5})` : '');
+  const parti = [];
+  if (d.vietati.length) parti.push(`${d.vietati.length} da non richiamare (non interessati o da non chiamare): tolti (${fmt(d.vietati)})`);
+  if (d.già.length) parti.push(`${d.già.length} già chiamati in passato (${fmt(d.già)})`);
+  if (d.inAltri.length) parti.push(`${d.inAltri.length} già presenti in un altro elenco in corso (${fmt(d.inAltri)})`);
+  if (d.doppi.length) parti.push(`${d.doppi.length} numeri ripetuti nel file (${d.doppi.slice(0, 5).join(', ')}${d.doppi.length > 5 ? '…' : ''}): li chiamo una volta sola`);
+  const base = ok.filter((c) => !d.vietati.includes(c));
+  if (segnalati && scelta === 'chiedi' && (d.già.length || d.inAltri.length)) {
+    return { daChiamare: [], ferma: true, messaggio: `Errore: elenco non avviato. Ho trovato: ${parti.join('; ')}. Scegli qui sotto "Se un numero è già stato chiamato" (salta o richiama) e premi di nuovo Avvia.` };
+  }
+  const daChiamare = scelta === 'includi' ? base : base.filter((c) => !d.già.includes(c) && !d.inAltri.includes(c));
+  return { daChiamare, ferma: false, messaggio: parti.length ? ` Controllo doppioni: ${parti.join('; ')}.` : '', saltati: ok.length - daChiamare.length };
+}
+
 export const elenchiDi = async (proprietario = '') => (await elencaRighe('elenco', 60)).filter((e) => (e.proprietario || '') === (proprietario || ''));
 export const riepilogoElenco = (e) => {
   const c = e.contatti || [], n = (s) => c.filter((x) => x.stato === s).length;

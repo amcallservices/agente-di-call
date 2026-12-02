@@ -8,6 +8,7 @@ import { controllaDisponibilita, prenota } from './strumenti.mjs';
 import { salvaEsito, salvaTrascrizione, trascrizioneLive, nuovaDiretta, recuperaInterrotte, esitoDopo } from './uscita.mjs';
 import { nuovoConto, aggiungiUso, registra } from './costi.mjs';
 import { salvaEmailCliente, inviaDopoChiamata } from './dopo.mjs';
+import { preparaPreventivo, inviaCopia, venditaIniziale } from './vendita.mjs';
 import { secondiMassimi, qualitaDa } from './crediti.mjs';
 import { aggiorna } from './db.mjs';
 
@@ -149,12 +150,14 @@ export function gestisciV1(chiamata, azienda) {
         modello, durataS, operazioni, conto, callSid: chiamata.callSid, origine: azienda.uscita?.id,
       });
       // prima la email al cliente (se prevista), così compare tra le operazioni del registro
-      inviaDopoChiamata(azienda, chiamata, operazioni).catch((e) => console.error('dopo la chiamata:', e.message)).then(() => {
+      // se il preventivo è già partito per email, quella è la email principale: niente seconda email "dopo la chiamata" con lo stesso indirizzo
+      (chiamata.preventivoInviato ? Promise.resolve() : inviaDopoChiamata(azienda, chiamata, operazioni)).catch((e) => console.error('dopo la chiamata:', e.message)).then(() => {
         const e = esitoDopo(chiamata);
         if (e) { if (azienda.uscita) aggiorna(azienda.uscita.id, e).catch(() => {}); else diretta?.dopo(e); }
       }).finally(salva);
     }
     if (azienda.uscita) salvaTrascrizione(azienda.uscita.id, trascrizione.join('\n'));
+    if (chiamata.preventivoId && !chiamata.copiaFatta && (chiamata.copiaFatta = true)) inviaCopia(chiamata.preventivoId, trascrizione.join('\n')).catch((e) => console.error('copia preventivo:', e.message));
     diretta?.fine();
     if (azienda.uscita) setTimeout(() => recuperaInterrotte().catch(() => {}), 3000); // chiude la riga appena Twilio conferma la fine
     if (turni.length) chiamata.log('⏱ ritardi (fine frase → primo audio):', turni.join(', '), 'ms');
@@ -272,6 +275,9 @@ export function gestisciV1(chiamata, azienda) {
       else if (c.name === 'controlla_disponibilita') risultato = await controllaDisponibilita(azienda, argomenti);
       else if (c.name === 'prenota') risultato = await prenota(azienda, argomenti, chiamata);
       else if (c.name === 'salva_email_cliente') risultato = salvaEmailCliente(azienda, argomenti, chiamata);
+      else if (c.name === 'prepara_preventivo' && (azienda.uscita ? azienda.vendita : azienda.tipo === 'vendita')) {
+        risultato = await preparaPreventivo(azienda, azienda.vendita || venditaIniziale(azienda.nome), argomenti, chiamata, { trascrizione: trascrizione.join('\n'), chiamataId: chiamata.callSid, numero: azienda.uscita ? azienda.uscita.destinatario : chiamata.chiamante });
+      }
     } catch (e) {
       chiamata.log('❌ errore strumento', c.name, e.message);
       risultato = { ok: false, errore: 'problema tecnico temporaneo: di\' al cliente che lo faranno richiamare' };
