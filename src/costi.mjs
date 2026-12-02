@@ -12,6 +12,18 @@ const PREZZI = {
 // USA/Canada 0,0476, altro SEE 0,0445, numero italiano 0,3473 (rotta "Italy - Mobile", la più cara). Con il numero USA di oggi si paga 0,0476.
 export const TWILIO = { entrata: 0.004, uscitaFisso: 0.0168, uscitaMobile: 0.0476 };
 
+// Zadarma: tariffe in $ al minuto da impostare con ZADARMA_USD_MIN_ENTRATA e ZADARMA_USD_MIN_USCITA (finché mancano il costo risulta 0 e il Registro lo segnala)
+export const tariffeZadarma = () => ({ entrata: Number(process.env.ZADARMA_USD_MIN_ENTRATA), uscita: Number(process.env.ZADARMA_USD_MIN_USCITA) });
+export const zadarmaSenzaTariffa = () => { const t = tariffeZadarma(); return !Number.isFinite(t.entrata) || !Number.isFinite(t.uscita); };
+// Le chiamate Twilio hanno un CallSid che inizia con CA; quelle che arrivano da OpenAI via SIP (Zadarma) hanno un altro identificativo
+export const fornitoreChiamata = (callSid) => (/^CA/.test(String(callSid || '')) ? 'twilio' : 'zadarma');
+export function costoZadarma(direzione, durataS) {
+  if (direzione === 'prova' || !durataS) return 0;
+  const t = tariffeZadarma();
+  const tariffa = direzione === 'entrata' ? t.entrata : t.uscita;
+  return Number.isFinite(tariffa) ? Math.ceil(durataS / 60) * tariffa : 0;
+}
+
 export const nuovoConto = () => ({ tIn: 0, tInC: 0, aIn: 0, aInC: 0, tOut: 0, aOut: 0 });
 
 export function aggiungiUso(c, u) {
@@ -37,11 +49,13 @@ export function costoTwilio(direzione, numero, durataS) {
 
 export async function registra({ azienda, aziendaId, direzione, numero, modello, durataS, operazioni, conto, callSid, origine }) {
   const openai = costoOpenAI(modello, conto);
-  const twilio = costoTwilio(direzione, numero, durataS);
+  const fornitore = fornitoreChiamata(callSid);
+  const twilio = fornitore === 'twilio' ? costoTwilio(direzione, numero, durataS) : 0;
+  const zadarma = fornitore === 'zadarma' ? costoZadarma(direzione, durataS) : 0;
   let crediti = 0;
   try { crediti = await addebita(aziendaId, direzione, qualitaDa(modello), durataS); } catch (e) { console.error('addebito non riuscito:', e.message); }
   try {
-    await creaUscita({ riga: 'registro', quando: new Date().toISOString(), azienda, aziendaId, direzione, numero: numero || '', modello, durataS: Math.round(durataS), operazioni, origine, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio, crediti, callSid });
+    await creaUscita({ riga: 'registro', quando: new Date().toISOString(), azienda, aziendaId, direzione, numero: numero || '', modello, durataS: Math.round(durataS), operazioni, origine, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costoZadarma: zadarma, fornitore, costo: openai + twilio + zadarma, crediti, callSid });
   } catch (e) { console.error('registro non salvato:', e.message); }
 }
 
@@ -100,8 +114,8 @@ const csv = (intest, righe) => '﻿' + [intest, ...righe].map((r) => r.map(cella
 const roma = (q) => new Date(q).toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }); // AAAA-MM-GG HH:MM:SS
 
 export function csvChiamate(righe) {
-  return csv(['data_ora', 'attivita', 'direzione', 'numero', 'modello', 'durata_secondi', 'durata_minuti', 'costo_openai_usd', 'costo_twilio_usd', 'costo_totale_usd', 'crediti_addebitati', 'operazioni', 'token_audio_in', 'token_audio_in_cache', 'token_audio_out', 'token_testo_in', 'token_testo_in_cache', 'token_testo_out', 'costo_stimato', 'call_sid'],
-    righe.map((r) => { const u = r.uso || {}; return [roma(r.quando), r.azienda, r.direzione, r.telefono || r.numero, r.modello, r.durataS || 0, (r.durataS || 0) / 60, r.costoOpenAI || 0, r.costoTwilio || 0, r.costo || 0, r.crediti || 0, (r.operazioni || []).length, u.aIn || 0, u.aInC || 0, u.aOut || 0, u.tIn || 0, u.tInC || 0, u.tOut || 0, r.stimato ? 'si' : 'no', r.callSid || '']; }));
+  return csv(['data_ora', 'attivita', 'direzione', 'numero', 'modello', 'durata_secondi', 'durata_minuti', 'costo_openai_usd', 'costo_twilio_usd', 'costo_zadarma_usd', 'costo_totale_usd', 'crediti_addebitati', 'operazioni', 'token_audio_in', 'token_audio_in_cache', 'token_audio_out', 'token_testo_in', 'token_testo_in_cache', 'token_testo_out', 'costo_stimato', 'call_sid'],
+    righe.map((r) => { const u = r.uso || {}; return [roma(r.quando), r.azienda, r.direzione, r.telefono || r.numero, r.modello, r.durataS || 0, (r.durataS || 0) / 60, r.costoOpenAI || 0, r.costoTwilio || 0, r.costoZadarma || 0, r.costo || 0, r.crediti || 0, (r.operazioni || []).length, u.aIn || 0, u.aInC || 0, u.aOut || 0, u.tIn || 0, u.tInC || 0, u.tOut || 0, r.stimato ? 'si' : 'no', r.callSid || '']; }));
 }
 
 export function csvOperazioni(righe) {
@@ -114,19 +128,19 @@ export function csvRiepilogo(righe) {
   const m = new Map();
   for (const r of righe) {
     const k = `${roma(r.quando).slice(0, 10)}|${r.azienda}|${r.direzione}`;
-    const x = m.get(k) || { n: 0, s: 0, oa: 0, tw: 0, op: 0 };
-    x.n++; x.s += r.durataS || 0; x.oa += r.costoOpenAI || 0; x.tw += r.costoTwilio || 0; x.op += (r.operazioni || []).length;
+    const x = m.get(k) || { n: 0, s: 0, oa: 0, tw: 0, za: 0, op: 0 };
+    x.n++; x.s += r.durataS || 0; x.oa += r.costoOpenAI || 0; x.tw += r.costoTwilio || 0; x.za += r.costoZadarma || 0; x.op += (r.operazioni || []).length;
     m.set(k, x);
   }
-  return csv(['giorno', 'attivita', 'direzione', 'chiamate', 'minuti', 'operazioni', 'costo_openai_usd', 'costo_twilio_usd', 'costo_totale_usd'],
-    [...m].sort().map(([k, x]) => [...k.split('|'), x.n, x.s / 60, x.op, x.oa, x.tw, x.oa + x.tw]));
+  return csv(['giorno', 'attivita', 'direzione', 'chiamate', 'minuti', 'operazioni', 'costo_openai_usd', 'costo_twilio_usd', 'costo_zadarma_usd', 'costo_totale_usd'],
+    [...m].sort().map(([k, x]) => [...k.split('|'), x.n, x.s / 60, x.op, x.oa, x.tw, x.za, x.oa + x.tw + x.za]));
 }
 
 // Un solo file con tutto: una riga per chiamata, con operazioni, esito, risposte e trascrizione (per le uscite)
 export function csvTutto(righe, uscite = []) {
   const perId = new Map(uscite.map((u) => [u.id, u]));
   const testoOp = (r) => (r.operazioni || []).map((o) => `${o.nome}${o.dettaglio ? `: ${o.dettaglio}` : ''}${o.ok ? '' : ' (errore)'}`).join(' | ');
-  return csv(['data_ora', 'attivita', 'direzione', 'contatto', 'numero', 'modello', 'durata_secondi', 'durata_minuti', 'costo_openai_usd', 'costo_twilio_usd', 'costo_totale_usd', 'crediti_addebitati', 'costo_stimato', 'operazioni', 'esito', 'riepilogo', 'risposte', 'da_richiamare', 'trascrizione', 'token_audio_in', 'token_audio_out', 'token_testo_in', 'token_testo_out', 'call_sid'],
+  return csv(['data_ora', 'attivita', 'direzione', 'contatto', 'numero', 'modello', 'durata_secondi', 'durata_minuti', 'costo_openai_usd', 'costo_twilio_usd', 'costo_zadarma_usd', 'costo_totale_usd', 'crediti_addebitati', 'costo_stimato', 'operazioni', 'esito', 'riepilogo', 'risposte', 'da_richiamare', 'trascrizione', 'token_audio_in', 'token_audio_out', 'token_testo_in', 'token_testo_out', 'call_sid'],
     righe.map((r) => { const u = perId.get(r.origine) || {}; const e = u.esito || {}; const k = r.uso || {};
-      return [roma(r.quando), r.azienda, r.direzione, u.contatto || '', r.telefono || r.numero, r.modello, r.durataS || 0, (r.durataS || 0) / 60, r.costoOpenAI || 0, r.costoTwilio || 0, r.costo || 0, r.crediti || 0, r.stimato ? 'si' : 'no', testoOp(r), e.esito || '', e.riepilogo || '', (e.risposte || []).map((x) => `${x.domanda}: ${x.risposta}`).join(' | '), e.richiamare_quando || '', u.trascrizione || '', (k.aIn || 0) + (k.aInC || 0), k.aOut || 0, (k.tIn || 0) + (k.tInC || 0), k.tOut || 0, r.callSid || '']; }));
+      return [roma(r.quando), r.azienda, r.direzione, u.contatto || '', r.telefono || r.numero, r.modello, r.durataS || 0, (r.durataS || 0) / 60, r.costoOpenAI || 0, r.costoTwilio || 0, r.costoZadarma || 0, r.costo || 0, r.crediti || 0, r.stimato ? 'si' : 'no', testoOp(r), e.esito || '', e.riepilogo || '', (e.risposte || []).map((x) => `${x.domanda}: ${x.risposta}`).join(' | '), e.richiamare_quando || '', u.trascrizione || '', (k.aIn || 0) + (k.aInC || 0), k.aOut || 0, (k.tIn || 0) + (k.tInC || 0), k.tOut || 0, r.callSid || '']; }));
 }
