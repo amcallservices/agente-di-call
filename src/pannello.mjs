@@ -1,6 +1,6 @@
 // Pagine HTML del pannello: login amministratore, elenco attività e scheda del cliente.
 import { campiDopoHtml, valoriDopo } from './dopo.mjs';
-import { valoriVendita, configMancante, statoEffettivo, NOMI_STATO as NOMI_STATO_PREV, euro, PERIODI } from './vendita.mjs';
+import { valoriVendita, configMancante, catalogoInTesto, statoEffettivo, NOMI_STATO as NOMI_STATO_PREV, euro, PERIODI } from './vendita.mjs';
 import { righeDaCsv, contattiDaRighe, righeDaXlsx, contattiDaFile } from './contatti-file.mjs';
 import { riepilogoElenco } from './uscita.mjs';
 import { TIPI, VOCI } from './modelli.mjs';
@@ -692,15 +692,44 @@ ${admin && r.attivitaNome ? `<p class="sub" style="margin:4px 0 0">Attività: ${
 ${r.erroreInvio ? `<p class="avviso" role="status">Non inviato: ${esc(r.erroreInvio)}</p>` : r.inviatoIl ? `<p class="sub" style="margin:4px 0 0">Inviato il ${esc(quando(r.inviatoIl))}${r.pdfAllegato === false ? ' (senza PDF)' : ' con il PDF'}</p>` : ''}
 <p class="sub" style="margin:4px 0 0">Chiamata ${r.canale === 'uscita' ? 'in uscita' : 'in entrata'}${r.chiamata?.numero ? ` con ${esc(r.chiamata.numero)}` : ''}${r.canale === 'uscita' ? ` · <a href="${admin ? '/admin/uscita' : `/a/${esc(a?.token || '')}/uscita`}">apri le chiamate in uscita</a>` : admin ? ' · <a href="/admin/registro">apri il registro</a>' : ''}</p>
 ${r.trascrizione ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Trascrizione della chiamata</summary><pre style="white-space:pre-wrap;font:inherit;margin:8px 0 0">${esc(r.trascrizione)}</pre></details>` : ''}
-<div class="azioni" style="margin-top:10px">${bottone('reinvia', 'Reinvia', ` onclick="return confirm('Rimandare il preventivo a ${esc(c.email).replace(/'/g, '')}?')"`, r.stato === 'da_inviare' ? '' : 'sec')}${r.stato !== 'accettato' ? `<form method="post" action="${base}" style="margin:0"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="stato" value="accettato"><button class="sec" name="azione" value="stato">Segna accettato</button></form>` : ''}${r.stato !== 'rifiutato' ? `<form method="post" action="${base}" style="margin:0"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="stato" value="rifiutato"><button class="sec" name="azione" value="stato">Segna rifiutato</button></form>` : ''}</div></article>`;
+<div class="azioni" style="margin-top:10px"><a class="btn sec" href="${base}/${esc(r.id)}">Apri e modifica</a>${bottone('reinvia', 'Reinvia', ` onclick="return confirm('Rimandare il preventivo a ${esc(c.email).replace(/'/g, '')}?')"`, r.stato === 'da_inviare' ? '' : 'sec')}${r.stato !== 'accettato' ? `<form method="post" action="${base}" style="margin:0"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="stato" value="accettato"><button class="sec" name="azione" value="stato">Segna accettato</button></form>` : ''}${r.stato !== 'rifiutato' ? `<form method="post" action="${base}" style="margin:0"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="stato" value="rifiutato"><button class="sec" name="azione" value="stato">Segna rifiutato</button></form>` : ''}</div></article>`;
   }).join('');
   return pagina('Preventivi', `<div class="app med">
 <div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span>${admin ? '<a class="btn sec pic" href="/admin">' + ico('back') + 'Tutte le attività</a>' : `<a class="btn sec pic" href="/a/${esc(a.token)}">${ico('back')}Torna alla scheda</a>`}</div>
 ${admin && !a ? navAdmin('preventivi') : ''}
 <div class="titolo"><div><h1>Preventivi${a ? `: ${esc(a.nome)}` : ''}</h1><p class="sub">Quelli preparati dall'assistente durante le chiamate, con lo stato di invio. Un preventivo inviato risulta "Scaduto" dopo la data di validità.</p></div><div class="azioni" style="margin:0"><a class="btn pic" href="${base}.csv">${ico('download')}Scarica CSV</a></div></div>
-${daInviare.length ? `<p class="avviso" role="status"><b>${daInviare.length} ${daInviare.length === 1 ? 'preventivo da inviare' : 'preventivi da inviare'}.</b> Controlla le impostazioni del catalogo (IVA, email di risposta, chi emette) e premi Reinvia.</p>` : ''}
+${daInviare.length ? `<p class="avviso" role="status"><b>${daInviare.length} ${daInviare.length === 1 ? 'preventivo da inviare' : 'preventivi da inviare'}.</b> Puoi aprirlo e completarlo, oppure premere Reinvia per mandarlo lo stesso.</p>` : ''}
 ${carte || '<section class="card"><p class="sub" style="margin:0">Ancora nessun preventivo. Compaiono qui quando l\'assistente ne prepara uno in chiamata.</p></section>'}
 </div>${messaggioHtml(messaggio)}`);
+}
+
+// Apertura e modifica di un singolo preventivo
+export function paginaPreventivoModifica(r, base, { admin = false, messaggio = '' } = {}) {
+  const c = r.cliente || {}, e = r.emittente || {};
+  const data = (d) => new Date(d).toISOString().slice(0, 10);
+  const sel = (v, k, t) => `<option value="${k}"${(r.iva?.regime || '') === k ? ' selected' : ''}>${t}</option>`;
+  const campo = (id, et, val, extra = '') => `<label for="${id}">${et}</label><input id="${id}" name="${id}" value="${esc(val)}"${extra}>`;
+  return pagina(r.num, `<div class="app med">
+<div class="top"><span class="marchio"><img src="/favicon.svg" alt="" width="26" height="26">Agente di call</span><a class="btn sec pic" href="${base}">${ico('back')}Tutti i preventivi</a></div>
+<div class="titolo"><div><h1>${esc(r.num)}</h1><p class="sub">${esc(NOMI_STATO_PREV[statoEffettivo(r)] || r.stato)}${r.inviatoIl ? `, inviato il ${esc(new Date(r.inviatoIl).toLocaleString('it-IT', { timeZone: 'Europe/Rome' }))}` : ''}. Puoi cambiare tutto: i totali li ricalcola il sistema quando salvi.</p></div></div>
+${r.erroreInvio ? `<p class="avviso" role="status">Non inviato: ${esc(r.erroreInvio)}. Puoi inviarlo lo stesso con "Salva e invia".</p>` : ''}
+<form method="post" action="${base}/${esc(r.id)}">
+<section class="card"><header><h2>Cliente</h2></header>
+<div class="due"><div>${campo('cNome', 'Nome e cognome', c.nome, ' maxlength="80"')}</div><div>${campo('cAzienda', 'Attività', c.azienda, ' maxlength="100"')}</div></div>
+<div class="due"><div>${campo('cEmail', 'Email', c.email, ' type="email" maxlength="120"')}</div><div>${campo('cCell', 'Cellulare', c.cellulare, ' maxlength="30" inputmode="tel"')}</div></div></section>
+<section class="card"><header><h2>Voci e prezzi</h2><p>Una voce per riga: Nome | Descrizione | Cosa include (separato da punto e virgola) | Una tantum in euro | Ricorrente in euro | annuale o mensile | Note.</p></header>
+<textarea id="voci" name="voci" rows="8" maxlength="12000" aria-label="Voci del preventivo">${esc(catalogoInTesto(r.voci || []))}</textarea>
+<div class="due"><div><label for="regime">Regime IVA</label><select id="regime" name="regime">${sel(0, '', 'Non specificata')}${sel(0, 'esclusa', 'Prezzi IVA esclusa')}${sel(0, 'inclusa', 'Prezzi IVA inclusa')}${sel(0, 'nessuna', 'Senza IVA')}</select></div><div>${campo('aliquota', 'Aliquota IVA (%)', r.iva?.aliquota ?? '', ' inputmode="decimal" maxlength="6"')}</div></div>
+<div class="due"><div>${campo('scade', 'Valido fino al', data(r.scade), ' type="date"')}</div><div>${campo('appuntamento', 'Appuntamento concordato', r.appuntamento || '', ' maxlength="120"')}</div></div>
+<label for="note">Note</label><textarea id="note" name="note" rows="2" maxlength="500">${esc(r.note || '')}</textarea></section>
+<section class="card"><header><h2>Chi emette, pagamento e condizioni</h2></header>
+<div class="due"><div>${campo('eNome', 'Chi emette il preventivo', e.emittente, ' maxlength="120"')}</div><div>${campo('eEmail', 'Email di risposta', e.emailRisposta, ' type="email" maxlength="120"')}</div></div>
+${campo('eTel', 'Telefono', e.telefono, ' maxlength="40"')}
+<label for="ePag">Modalità di pagamento</label><textarea id="ePag" name="ePag" rows="3" maxlength="1500">${esc(e.pagamento || '')}</textarea>
+<label for="eCond">Condizioni</label><textarea id="eCond" name="eCond" rows="4" maxlength="3000">${esc(e.condizioni || '')}</textarea>
+<label for="eFirma">Firma</label><textarea id="eFirma" name="eFirma" rows="3" maxlength="600">${esc(e.firma || '')}</textarea></section>
+<div class="azioni"><button name="azione" value="salva">Salva</button><button class="sec" name="azione" value="salva_invia" onclick="return confirm('Salvare e inviare il preventivo a ' + document.getElementById('cEmail').value + '?')">Salva e invia</button></div>
+</form></div>${messaggioHtml(messaggio)}`);
 }
 
 const NOMI_GIORNI = [['1', 'Lunedì'], ['2', 'Martedì'], ['3', 'Mercoledì'], ['4', 'Giovedì'], ['5', 'Venerdì'], ['6', 'Sabato'], ['0', 'Domenica']];

@@ -1050,3 +1050,34 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   globalThis.fetch = orig; srv.close(); delete process.env.BREVO_API_KEY; delete process.env.EMAIL_DA; CONFIG.adminPassword = '';
   console.log('✅ vendita: pannello, accessi, azioni ed elenchi ok');
 }
+
+// ── Vendita: invio forzato con dati mancanti e modifica del preventivo ──
+{
+  const V = await import('../src/vendita.mjs');
+  const { perId } = await import('../src/db.mjs');
+  const { paginaPreventivoModifica } = await import('../src/pannello.mjs');
+  process.env.BREVO_API_KEY = 'k'; process.env.EMAIL_DA = 'Agente <amcall.services@gmail.com>';
+  const orig = globalThis.fetch; const inviate = [];
+  globalThis.fetch = async (u, o) => { inviate.push(JSON.parse(o.body)); return { ok: true, status: 201 }; };
+  const v0 = V.venditaIniziale('Senza IVA'); // nessun regime, nessuna email di risposta
+  const att = { id: 'att-x', nome: 'Senza IVA', tipo: 'vendita', vendita: v0 };
+  const r = await V.preparaPreventivo(att, v0, { nome: 'Mario Rossi', email: 'mario@esempio.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, { log() {} }, {});
+  assert.equal(r.inviato, false); assert.equal(inviate.length, 0);
+  const id = r.numero_preventivo.toLowerCase();
+  // si apre, si modifica (nome, prezzo, IVA) e si invia lo stesso
+  const m = await V.modificaPreventivo(id, { cNome: 'Mario Rossi Srl', cEmail: 'mario@esempio.it', cCell: '333', voci: 'Sito su misura | Descrizione | A; B | 600 | 100 | mensile', regime: 'esclusa', aliquota: '22', scade: '2027-02-01', note: 'Nota', eNome: 'Io' }, { attivita: 'att-x' });
+  assert.equal(m.ok, true);
+  const p = await perId(id);
+  assert.equal(p.cliente.nome, 'Mario Rossi Srl'); assert.equal(p.totali.unaTantum.totale, 73200); assert.equal(p.totali.ricorrenti[0].totale, 12200); assert.equal(p.iva.regime, 'esclusa'); assert.match(p.scade, /^2027-02-01/);
+  assert.match((await V.modificaPreventivo(id, { cNome: 'x', cEmail: 'sbagliata', voci: 'A | | | 1' }, { tutti: true })).errore, /email|nome/);
+  assert.match((await V.modificaPreventivo(id, { cNome: 'Mario', cEmail: 'a@b.it', voci: 'A | | | 1' }, { attivita: 'altra' })).errore, /non trovato/);
+  assert.match(paginaPreventivoModifica(p, '/admin/preventivi', { admin: true }), /Salva e invia/);
+  assert.equal((await V.spedisciPreventivo(id, { force: true })).ok, true); assert.equal(inviate.length, 1);
+  assert.match(inviate[0].htmlContent, /Sito su misura/); assert.equal((await perId(id)).stato, 'inviato');
+  // senza regime IVA il testo lo dice e non inventa un'imposta
+  const r2 = await V.preparaPreventivo(att, v0, { nome: 'Anna Verdi', email: 'anna@esempio.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, { log() {} }, {});
+  await V.spedisciPreventivo(r2.numero_preventivo.toLowerCase(), { force: true });
+  assert.match(inviate[1].textContent, /IVA non specificata/); assert.doesNotMatch(inviate[1].textContent, /\+ IVA/);
+  globalThis.fetch = orig; delete process.env.BREVO_API_KEY; delete process.env.EMAIL_DA;
+  console.log('✅ vendita: invio forzato e modifica ok');
+}

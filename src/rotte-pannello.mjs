@@ -7,7 +7,7 @@ import { CONFIG, googleConfigurato } from './config.mjs';
 import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita, elencaRighe } from './db.mjs';
 import { fasceDa, leggiContatti, leggiNumero, metti, giàInviata, calendarioUscita, orariDa, creaElenco, elenchiDi, gestisciElenco, preparaElencoVendita } from './uscita.mjs';
 import { COPIONI } from './copioni.mjs';
-import { leggiVendita, venditaIniziale, preventiviDi, spedisciPreventivo, cambiaStato, csvPreventivi } from './vendita.mjs';
+import { leggiVendita, venditaIniziale, preventiviDi, spedisciPreventivo, cambiaStato, csvPreventivi, modificaPreventivo } from './vendita.mjs';
 import { collegato } from './google.mjs';
 import { nuovaAzienda, TIPI } from './modelli.mjs';
 import { assegnaNumero, togliNumero, leggiNumeriExtra } from './numeri.mjs';
@@ -16,7 +16,7 @@ import { avvisaAdmin, utenteDa, utentePerId, registraUtente, accedi, cookieSessi
 import { FILE_MARCHIO } from './marchio.mjs';
 import { baseUrl, robotsTxt, sitemapXml, llmsTxt, manifestJson } from './seo.mjs';
 import { regola, impostaPiano, bloccoUso, bloccoProva, MOTIVI, aCrediti, saldo, tariffa, NUMERI, numeriDi, abbonamentiDi, abbonamentoAttivo } from './crediti.mjs';
-import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaDiretta, paginaUscitaUtente, paginaAccesso, paginaPreventivi } from './pannello.mjs';
+import { paginaLogin, paginaAdmin, paginaAzienda, paginaHome, paginaPrivacy, paginaTermini, paginaUscita, paginaRegistro, paginaDiretta, paginaUscitaUtente, paginaAccesso, paginaPreventivi, paginaPreventivoModifica } from './pannello.mjs';
 import { urlAutorizzazione, collega } from './google.mjs';
 
 const firma = (v) => createHmac('sha256', CONFIG.adminPassword + CONFIG.segreto).update(v).digest('hex');
@@ -548,6 +548,36 @@ export async function gestisciPannello(req, res, url) {
     }
     return '';
   };
+  // Apertura e modifica di un preventivo (amministratore o proprietario)
+  const mpm = /^\/(admin|a\/([a-f0-9]+))\/preventivi\/(prev-\d{4}-\d+)$/.exec(percorso);
+  if (mpm) {
+    const admin = mpm[1] === 'admin';
+    let a = null;
+    if (admin) { if (!èAdmin(req)) { vai(res, '/admin'); return true; } }
+    else {
+      a = await perToken(mpm[2]);
+      if (!a || a.riga) { risposta(res, 404, 'text/plain', 'Pagina non trovata'); return true; }
+      if (a.proprietario && !èAdmin(req) && (await utenteDa(req))?.id !== a.proprietario) { vai(res, '/accedi'); return true; }
+    }
+    const base = admin ? '/admin/preventivi' : `/a/${a.token}/preventivi`;
+    const filtro = { attivita: a?.id || '', tutti: admin };
+    const r0 = await perId(mpm[3]);
+    if (!r0 || r0.riga !== 'preventivo' || (!admin && r0.attivita !== a.id)) { risposta(res, 404, 'text/plain', 'Preventivo non trovato'); return true; }
+    let msg = url.searchParams.get('msg') || '';
+    if (req.method === 'POST') {
+      const p = await corpo(req);
+      const m = await modificaPreventivo(r0.id, p, filtro);
+      if (m.errore) msg = `Errore: ${m.errore}`;
+      else if (p.azione === 'salva_invia') {
+        const e = emailAttiva() ? await spedisciPreventivo(r0.id, { force: true }) : await fetch(`${CONFIG.urlVoce}/preventivi/${CONFIG.segreto}/reinvia?id=${encodeURIComponent(r0.id)}`, { method: 'POST', signal: AbortSignal.timeout(25000) }).then(async (x) => { const t = await x.text(); return t === 'ok' ? { ok: true } : { ok: false, errore: t.slice(0, 120) }; }).catch(() => ({ ok: false, errore: 'il server delle chiamate non risponde' }));
+        msg = e.ok ? 'Salvato e inviato.' : `Errore: salvato, ma invio non riuscito (${e.errore})`;
+      } else msg = 'Salvato.';
+      if (!msg.startsWith('Errore')) { vai(res, `${base}/${r0.id}?msg=${encodeURIComponent(msg)}`); return true; }
+    }
+    html(res, paginaPreventivoModifica(await perId(r0.id), base, { admin, messaggio: msg }));
+    return true;
+  }
+
   if (percorso === '/admin/preventivi.csv' && req.method === 'GET') {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
     risposta(res, 200, 'text/csv; charset=utf-8', csvPreventivi(await preventiviDi({ tutti: true })), { 'Content-Disposition': `attachment; filename="preventivi-${new Date().toISOString().slice(0, 10)}.csv"` });

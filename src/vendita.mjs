@@ -103,7 +103,7 @@ export function calcola(v, voci, sconto = 0) {
   const ricorrenti = ['annuale', 'mensile'].map((per) => ({ periodo: per, ...spezzaIva(somma((r) => (r.periodo === per ? r.ricorrente : 0)), v.regimeIva, v.aliquota) })).filter((x) => x.totale > 0);
   return { righe, totali: { unaTantum, ricorrenti } };
 }
-const ivaTesto = (p) => p.iva?.regime === 'esclusa' ? `Prezzi IVA esclusa (aliquota ${p.iva.aliquota}%)` : p.iva?.regime === 'inclusa' ? `Prezzi IVA inclusa (aliquota ${p.iva.aliquota}%)` : 'Operazione senza applicazione dell\'IVA';
+const ivaTesto = (p) => p.iva?.regime === 'esclusa' ? `Prezzi IVA esclusa (aliquota ${p.iva.aliquota}%)` : p.iva?.regime === 'inclusa' ? `Prezzi IVA inclusa (aliquota ${p.iva.aliquota}%)` : p.iva?.regime === 'nessuna' ? 'Operazione senza applicazione dell\'IVA' : 'IVA non specificata';
 
 // ── Archivio: righe "preventivo" nella stessa tabella delle attività ────────
 const giorno = (d) => new Date(d).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -236,7 +236,7 @@ export async function spedisciPreventivo(id, { force = false } = {}) {
   const registra = (patch) => aggiorna(id, patch).catch(() => {});
   try {
     if (!emailAttiva()) { await registra({ stato: 'da_inviare', erroreInvio: 'email non configurata sul server' }); return { ok: false, errore: 'email non configurata sul server' }; }
-    const mancante = configMancante({ ...(p.emittente || {}), catalogo: [{ unaTantum: 1 }], regimeIva: p.iva?.regime, aliquota: p.iva?.aliquota });
+    const mancante = force ? [] : configMancante({ ...(p.emittente || {}), catalogo: [{ unaTantum: 1 }], regimeIva: p.iva?.regime, aliquota: p.iva?.aliquota });
     if (mancante.length) { const m = `impostazioni mancanti: ${mancante.join(', ')}`; await registra({ stato: 'da_inviare', erroreInvio: m }); return { ok: false, errore: m }; }
     const allegati = [];
     try { allegati.push({ nome: `${p.num}.pdf`, dati: pdfPreventivo(p) }); } catch (e) { console.error('PDF preventivo:', e.message); }
@@ -371,4 +371,28 @@ export function csvPreventivi(righe) {
   const rr = righe.map((p) => [p.num, giorno(p.data), giorno(p.scade), NOMI_STATO[statoEffettivo(p)] || p.stato, p.attivitaNome, p.canale === 'uscita' ? 'uscita' : 'entrata', p.cliente?.nome, p.cliente?.azienda, p.cliente?.email, p.cliente?.cellulare, (p.voci || []).map((x) => x.nome).join(' + '),
     e(p.totali?.unaTantum?.imponibile), e(p.totali?.unaTantum?.iva), e(p.totali?.unaTantum?.totale), e(p.totali?.ricorrenti?.find((x) => x.periodo === 'annuale')?.totale), e(p.totali?.ricorrenti?.find((x) => x.periodo === 'mensile')?.totale), p.appuntamento, p.inviatoIl ? giorno(p.inviatoIl) : '', p.erroreInvio]);
   return '﻿' + [intest, ...rr].map((r) => r.map(cella).join(';')).join('\r\n') + '\r\n';
+}
+
+// ── Modifica di un preventivo già creato (prima o dopo l'invio) ──
+export async function modificaPreventivo(id, p, { attivita = '', tutti = false } = {}) {
+  const r = await perId(id);
+  if (!r || r.riga !== 'preventivo' || (!tutti && r.attivita !== attivita)) return { errore: 'preventivo non trovato' };
+  const email = emailPulita(p.cEmail);
+  if (!emailValida(email)) return { errore: 'l\'email del cliente non è valida' };
+  const nome = taglia(p.cNome, 80); if (nome.length < 2) return { errore: 'scrivi il nome del cliente' };
+  const voci = leggiCatalogo(p.voci); if (!voci.length) return { errore: 'serve almeno una voce' };
+  const regime = ['esclusa', 'inclusa', 'nessuna'].includes(p.regime) ? p.regime : '';
+  const al = String(p.aliquota ?? '').replace(',', '.').trim();
+  const aliquota = regime === 'nessuna' || al === '' || !Number.isFinite(Number(al)) ? '' : Math.min(100, Math.max(0, Number(al)));
+  const { righe, totali } = calcola({ regimeIva: regime, aliquota }, voci, 0);
+  const scade = /^\d{4}-\d{2}-\d{2}$/.test(p.scade || '') ? new Date(`${p.scade}T12:00:00Z`).toISOString() : r.scade;
+  const emailRisp = emailPulita(p.eEmail);
+  await aggiorna(id, {
+    cliente: { nome, azienda: taglia(p.cAzienda, 100), email, cellulare: taglia(p.cCell, 30) },
+    voci: righe, sconto: 0, totali, iva: { regime, aliquota }, scade,
+    appuntamento: taglia(p.appuntamento, 120), note: taglia(p.note, 500),
+    emittente: { emittente: taglia(p.eNome, 120), emailRisposta: emailValida(emailRisp) ? emailRisp : '', telefono: taglia(p.eTel, 40), firma: taglia(p.eFirma, 600), pagamento: taglia(p.ePag, 1500), condizioni: taglia(p.eCond, 3000) },
+    modificatoIl: new Date().toISOString(),
+  });
+  return { ok: true };
 }
