@@ -642,6 +642,13 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal(emailPulita('Ancona, Savona, Torino, Empoli, Venezia, Imola, Savona, Imola, Torino, Empoli chiocciola gmail.com'), 'astevisite@gmail.com');
   assert.equal(emailPulita('roma chiocciola gmail punto com'), 'roma@gmail.com');
   assert.equal(emailPulita('anna-maria@gmail.com'), 'anna-maria@gmail.com');
+  assert.equal(emailPulita('mario punto rossi chiocciola gmail punto com'), 'mario.rossi@gmail.com');
+  assert.equal(emailPulita('mario trattino rossi chiocciola libero punto it'), 'mario-rossi@libero.it');
+  assert.equal(emailPulita('mario trattino basso rossi chiocciola gmail punto com'), 'mario_rossi@gmail.com');
+  assert.equal(emailPulita('m come Milano, a come Ancona, r come Roma, i come Imola, o come Otranto chiocciola gmail punto com'), 'mario@gmail.com');
+  assert.equal(emailPulita('a come Ancona doppia t come Torino chiocciola gmail punto com'), 'att@gmail.com');
+  assert.equal(emailPulita('Milano Ancona Roma punto Roma Imola Otranto chiocciola gmail.com'), 'mar.rio@gmail.com');
+  assert.equal(emailPulita('rossi più studio chiocciola gmail punto com'), 'rossi+studio@gmail.com');
   assert.equal(leggiEmail('astevisite@gmail.com'), 'a, s, t, e, v, i, s, i, t, e, chiocciola, gmail, punto, com');
   assert.equal(leggiEmail('anna_85@x.it'), 'a, n, n, a, trattino basso, otto, cinque, chiocciola, x, punto, it');
   const ris = salvaEmailCliente(az, { email: 'mattia chiocciola gmail punto com' }, {});

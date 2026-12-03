@@ -49,7 +49,37 @@ export function decodificaCitta(testo) {
   }
   return out.join('').replace(/\s+/g, ' ');
 }
-export const emailPulita = (e) => decodificaCitta(String(e || '')).toLowerCase().replace(/\s*chiocciola\s*/g, '@').replace(/(?:^|\s)(?:at|arroba)(?=\s|$)\s*/g, '@').replace(/(?:^|\s)(?:punto|dot)(?=\s|$)\s*/g, '.').replace(/\s+/g, '').replace(/^((?:[a-z0-9]-){3,}[a-z0-9]?)@/, (m) => m.replace(/-/g, '')).slice(0, 120);
+const PUNTO = new Set(['punto', 'dot', 'virgola']);
+const TRATTINO = new Set(['trattino', 'meno', 'dash', 'hyphen']);
+const BASSO = new Set(['underscore', 'sottolineato', 'underline']);
+const PIU = new Set(['più', 'piu', 'plus']);
+const CITTA_EXTRA = { bari: 'b', catania: 'c', padova: 'p', siena: 's', orvieto: 'o', zurigo: 'z', kursaal: 'k', quaranta: 'q', ics: 'x', ipsilon: 'y', jolly: 'j' };
+const lettDa = (w) => CITTA[w] || CITTA_EXTRA[w] || '';
+// Traduce a parole ciò che si dice dettando: simboli (punto, trattino, trattino basso, più), "A come Ancona", "doppia T", città di fila.
+function parole(testo) {
+  const t = String(testo || '').toLowerCase().replace(/[;,]+/g, ' ').split(/\s+/).filter(Boolean);
+  const out = [];
+  let doppia = false;
+  const metti = (x) => { out.push(doppia ? x + x : x); doppia = false; };
+  for (let i = 0; i < t.length; i++) {
+    const w = t[i], n = t[i + 1];
+    if (['doppia', 'doppio', 'doppie'].includes(w)) { doppia = true; continue; }
+    if (t[i + 1] === 'come' && t[i + 2] && (w.length === 1 || lettDa(w) || lettDa(t[i + 2]))) { metti(w.length === 1 ? w : lettDa(w) || lettDa(t[i + 2])); i += 2; continue; }
+    if (w === 'chiocciola' || w === 'arroba' || w === 'at') { out.push('@'); continue; }
+    if (PUNTO.has(w)) { out.push('.'); continue; }
+    if (TRATTINO.has(w)) { if (BASSO.has(n) || n === 'basso') { out.push('_'); i++; } else out.push('-'); continue; }
+    if (BASSO.has(w)) { out.push('_'); continue; }
+    if (PIU.has(w)) { out.push('+'); continue; }
+    if (lettDa(w)) { // città di fila: con almeno tre si decodificano, così un nome come "roma" resta com'è
+      let j = i; const run = [];
+      while (j < t.length && lettDa(t[j])) { run.push(lettDa(t[j])); j++; }
+      if (run.length >= 3) { out.push(...(doppia ? [run[0] + run[0], ...run.slice(1)] : run)); doppia = false; i = j - 1; continue; }
+    }
+    metti(w);
+  }
+  return out.join('');
+}
+export const emailPulita = (e) => parole(String(e || '').replace(/(chiocciola)/gi, ' $1 ')).replace(/^((?:[a-z0-9]-){3,}[a-z0-9]?)@/, (m) => m.replace(/-/g, '')).slice(0, 120);
 
 // Come si legge un indirizzo a voce: lettera per lettera, con i domini comuni come parole intere (così è sempre uguale e comprensibile)
 const CIFRE = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove'];

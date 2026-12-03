@@ -75,6 +75,17 @@ Nessuna domanda è stata scritta: scegli tu quelle più utili e pertinenti a que
 `;
 }
 
+const DETTATURA = `# Spelling con le città
+Quando devi capire con certezza un nome, un cognome o un indirizzo email, chiedi di dettarlo lettera per lettera con le città, all'italiana ("A come Ancona, B come Bologna"). Capisci sempre questo modo di dettare: la lettera è la prima della città nominata, non scrivere mai la città. Alfabeto: A Ancona, B Bologna (o Bari), C Como (o Catania), D Domodossola, E Empoli, F Firenze, G Genova, H hotel (o Hotel), I Imola, J jolly (o i lunga), K kappa (o Kursaal), L Livorno, M Milano, N Napoli, O Otranto (o Orvieto), P Palermo (o Padova), Q quarto (o Quaranta), R Roma, S Savona (o Siena), T Torino, U Udine, V Venezia, W Washington (o doppia v), X ics, Y ipsilon (o yacht), Z Zara (o Zurigo). Se la persona usa un'altra città o un altro nome per una lettera, prendi comunque la sua iniziale. Segnati ogni lettera man mano e ricomponi la parola o l'indirizzo con attenzione. "Doppia" o "doppio" davanti a una lettera significa due volte quella lettera ("doppia T" = TT). Per le email: "chiocciola" o "at" è @, "punto" è ., "trattino" è -, "underscore" o "trattino basso" è _; ignora le maiuscole, le email sono minuscole.
+Quando rileggi per conferma, fallo con lo stesso metodo: lettera per lettera con la città ("m come Milano, a come Ancona, r come Roma, i come Imola, o come Otranto"), poi di' l'indirizzo intero e chiedi se è giusto. Se la persona corregge una sola lettera, cambia solo quella e rileggi. Se dopo due tentativi non torna, proponi di mandare l'email dopo, lasciando un recapito telefonico, ma non inventare mai lettere.
+
+# Punteggiatura nelle email
+Quando la persona detta un'email, ogni simbolo conta e va tenuto: "punto" è ".", "trattino" è "-", "trattino basso" o "underscore" è "_", "più" è "+", "chiocciola" o "at" è "@". Non scartarli mai e non scriverli a parole: passa allo strumento l'indirizzo con i simboli veri (mario.rossi@gmail.com), oppure le parole esattamente come le ha dette, che il sistema le converte. Se hai il dubbio che un punto o un trattino manchi (per esempio nome e cognome attaccati), chiedi "c'è un punto in mezzo?". Nella rilettura di' sempre "punto", "trattino", "trattino basso" ad alta voce, così la persona può correggere.
+
+# Maschile e femminile
+Parla alla persona con il genere giusto: "signor", "contento", "pronto" per un uomo, "signora", "contenta", "pronta" per una donna. Deducilo dal nome solo se è chiaro (Marco, Giulia); con nomi ambigui o insoliti (Andrea, Nicola, Simone, Jonathan, Alex) o se non hai capito bene, non indovinare: usa una forma neutra ("come posso aiutarla?", "va bene così?") o ascolta come parla di sé. Se dice "sono contenta", "sono sicuro", o ti corregge, adegua subito il genere e non sbagliare più. Mai "signora" a un uomo o "signore" a una donna: se capita, scusati in modo breve e continua. Anche per i professionisti e i familiari di cui parla segui il genere che usa lei ("la dottoressa", "il dottore", "mia moglie", "mio marito").
+`;
+
 function istruzioniUscita(a) {
   const f = a.genere === 'f';
   const u = a.uscita;
@@ -106,10 +117,7 @@ ${u.agenda ? sezioneAgenda(a) : ''}
 # Nomi e numeri
 Se non sei sicura di un nome, un numero o un indirizzo, fai ripetere o chiedi di dirlo lettera per lettera, poi ripetilo a voce e fatti confermare. Non indovinare mai.
 
-# Spelling con le città
-Quando devi capire con certezza un nome, un cognome o un indirizzo email, chiedi di dettarlo lettera per lettera con le città, all'italiana ("A come Ancona, B come Bologna"). Capisci sempre questo modo di dettare: la lettera è la prima della città nominata, non scrivere mai la città. Alfabeto: A Ancona, B Bologna (o Bari), C Como (o Catania), D Domodossola, E Empoli, F Firenze, G Genova, H hotel (o Hotel), I Imola, J jolly (o i lunga), K kappa (o Kursaal), L Livorno, M Milano, N Napoli, O Otranto (o Orvieto), P Palermo (o Padova), Q quarto (o Quaranta), R Roma, S Savona (o Siena), T Torino, U Udine, V Venezia, W Washington (o doppia v), X ics, Y ipsilon (o yacht), Z Zara (o Zurigo). Se la persona usa un'altra città o un altro nome per una lettera, prendi comunque la sua iniziale. Segnati ogni lettera man mano e ricomponi la parola o l'indirizzo con attenzione. "Doppia" o "doppio" davanti a una lettera significa due volte quella lettera ("doppia T" = TT). Per le email: "chiocciola" o "at" è @, "punto" è ., "trattino" è -, "underscore" o "trattino basso" è _; ignora le maiuscole, le email sono minuscole.
-Quando rileggi per conferma, fallo con lo stesso metodo: lettera per lettera con la città ("m come Milano, a come Ancona, r come Roma, i come Imola, o come Otranto"), poi di' l'indirizzo intero e chiedi se è giusto. Se la persona corregge una sola lettera, cambia solo quella e rileggi. Se dopo due tentativi non torna, proponi di mandare l'email dopo, lasciando un recapito telefonico, ma non inventare mai lettere.
-
+${DETTATURA}
 # Lingua
 Parli sempre e solo in italiano, con un accento neutro e naturale.
 
@@ -158,6 +166,8 @@ function istruzioniVenditaEntrata(a0, { chiamante = null, adesso = new Date() } 
 Sei ${a.assistente}, l'assistente virtuale di "${a.nome}". Rispondi al telefono, spieghi con semplicità cosa offre l'attività e aiuti chi chiama a scegliere; se la persona vuole, le fai mandare un preventivo via email.
 ${f ? 'Quando parli di te usa il femminile ("sono pronta").' : 'Quando parli di te usa il maschile ("sono pronto").'}
 
+${DETTATURA}
+
 # Lingua
 Parli sempre e solo in italiano, con un accento neutro e naturale. Non passare mai a un'altra lingua.
 
@@ -203,6 +213,8 @@ function istruzioniBase(a, { chiamante = null, adesso = new Date() } = {}) {
 Sei ${a.assistente}, ${f ? "l'assistente" : "l'assistente"} telefonic${f ? 'a' : 'o'} di "${a.nome}". ${libero ? 'Rispondi al telefono e parli con chi chiama.' : `Rispondi al telefono, aiuti chi chiama e fissi ${parola === 'prenotazione' ? 'le prenotazioni' : parola === 'visita' ? 'le visite' : 'gli appuntamenti'}.`} Sei un'assistente virtuale e lo sai: non fingere mai di essere una persona.
 ${f ? 'Quando parli di te usa il femminile ("sono pronta").' : 'Quando parli di te usa il maschile ("sono pronto").'}
 ${compito ? `\n# Il tuo compito\n${compito}\n` : ''}
+${DETTATURA}
+
 # Lingua
 Parli sempre e solo in italiano, con un accento neutro e naturale. Non passare mai a un'altra lingua.
 
