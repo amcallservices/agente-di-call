@@ -4,7 +4,7 @@ import { leggiDopo, campiDopoDaValori } from './dopo.mjs';
 import { importaStorico, ricalcolaZadarma, csvChiamate, csvOperazioni, csvRiepilogo, csvTutto } from './costi.mjs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
-import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita, elencaRighe } from './db.mjs';
+import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita, elencaRighe, perRiga } from './db.mjs';
 import { fasceDa, leggiContatti, leggiNumero, metti, giàInviata, calendarioUscita, orariDa, creaElenco, elenchiDi, gestisciElenco, preparaElencoVendita } from './uscita.mjs';
 import { COPIONI } from './copioni.mjs';
 import { leggiVendita, venditaIniziale, preventiviDi, spedisciPreventivo, cambiaStato, csvPreventivi, modificaPreventivo } from './vendita.mjs';
@@ -224,7 +224,7 @@ export async function gestisciPannello(req, res, url) {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
     await importaStorico().catch((e) => console.error('storico:', e.message));
     await ricalcolaZadarma().catch((e) => console.error('ricalcolo Zadarma:', e.message));
-    html(res, paginaRegistro(await elencaRighe('registro', 300), url.searchParams.get('tolte') ? `Eliminate ${url.searchParams.get('tolte')} righe dal registro.` : ''));
+    html(res, paginaRegistro(await elencaRighe('registro', 300), url.searchParams.get('tolte') ? `Eliminate ${url.searchParams.get('tolte')} righe dal registro.` : '', await perRiga('zadarma_vero').catch(() => null)));
     return true;
   }
   const mc = percorso.match(/^\/admin\/registro\/(chiamate|operazioni|riepilogo|tutto)\.csv$/);

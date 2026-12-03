@@ -13,6 +13,7 @@ import { paginaProvaBrowser } from './prova-browser.mjs';
 import { gestisciPannello } from './rotte-pannello.mjs';
 import { gestisciWebhook, sipPronto } from './sip-openai.mjs';
 import { saldoZadarma, zadarmaPronto } from './zadarma.mjs';
+import { aggiornaSpeseZadarma } from './zadarma-spese.mjs';
 import { spedisciPreventivo } from './vendita.mjs';
 import { aziendaDaRiga, avviaCoda, avanzaElenchi, fineChiamata, twilioPronto, recuperaInterrotte, riprendiCoda, riagganciaChiamata, rimandaEmail } from './uscita.mjs';
 import { perId, aggiorna } from './db.mjs';
@@ -197,4 +198,4 @@ server.on('upgrade', (req, socket, head) => {
 });
 setInterval(() => { for (const [g, v] of gettoni) if (v.scade < Date.now()) gettoni.delete(g); }, 60000).unref();
 
-server.listen(CONFIG.porta, () => { console.log(`Receptionist in ascolto sulla porta ${CONFIG.porta}`); recuperaInterrotte().catch(() => {}); riprendiCoda().catch(() => {}); setInterval(() => { recuperaInterrotte().catch(() => {}); riprendiCoda().catch(() => {}); }, 15000); });
+server.listen(CONFIG.porta, () => { console.log(`Receptionist in ascolto sulla porta ${CONFIG.porta}`); const spese = () => aggiornaSpeseZadarma().catch((e) => console.error('spese Zadarma:', e.message)); spese(); setInterval(spese, 15 * 60000).unref(); recuperaInterrotte().catch(() => {}); riprendiCoda().catch(() => {}); setInterval(() => { recuperaInterrotte().catch(() => {}); riprendiCoda().catch(() => {}); }, 15000); });

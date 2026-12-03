@@ -298,6 +298,27 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   console.log('✅ costi Zadarma ok');
 }
 
+// ── Zadarma: spesa vera dalle statistiche ──
+{
+  const { aggiornaSpeseZadarma } = await import('../src/zadarma-spese.mjs');
+  const { perRiga, elimina } = await import('../src/db.mjs');
+  const { paginaRegistro } = await import('../src/pannello.mjs');
+  const vera = globalThis.fetch, prima = { k: process.env.ZADARMA_KEY, s: process.env.ZADARMA_SECRET };
+  process.env.ZADARMA_KEY = 'k'; process.env.ZADARMA_SECRET = 's';
+  const stats = [{ id: '1', callstart: '2026-12-03 19:46:42', to: 393331234567, billseconds: 10, billcost: 0.0055, currency: 'EUR', disposition: 'answered' }, { id: '2', callstart: '2026-12-03 19:49:07', to: 393331234567, billseconds: 11, billcost: 0.006, currency: 'EUR', disposition: 'answered' }];
+  globalThis.fetch = async (url) => ({ ok: true, json: async () => (String(url).includes('balance') ? { status: 'success', balance: 4.37, currency: 'EUR' } : { status: 'success', stats }) });
+  assert.equal(await aggiornaSpeseZadarma(), true);
+  assert.equal(await aggiornaSpeseZadarma(), true); // la seconda volta non raddoppia
+  globalThis.fetch = vera;
+  for (const [n, v] of [['ZADARMA_KEY', prima.k], ['ZADARMA_SECRET', prima.s]]) if (v === undefined) delete process.env[n]; else process.env[n] = v;
+  const z = await perRiga('zadarma_vero');
+  assert.equal(z.chiamate.length, 2);
+  const h = paginaRegistro([], '', z);
+  assert.ok(h.includes('0,0115 €') && h.includes('21 secondi') && h.includes('4,3700 €'));
+  await elimina(z.id);
+  console.log('✅ spesa vera Zadarma ok');
+}
+
 // ── Crediti ──
 {
   const k = await import('../src/crediti.mjs');
