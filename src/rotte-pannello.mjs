@@ -1,7 +1,7 @@
 // Le pagine del pannello (amministratore, scheda del cliente, collegamento Google).
 // Le usano sia Vercel (api/index.mjs) sia il server voce (voce.mjs).
 import { leggiDopo, campiDopoDaValori } from './dopo.mjs';
-import { importaStorico, csvChiamate, csvOperazioni, csvRiepilogo, csvTutto } from './costi.mjs';
+import { importaStorico, ricalcolaZadarma, csvChiamate, csvOperazioni, csvRiepilogo, csvTutto } from './costi.mjs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CONFIG, googleConfigurato } from './config.mjs';
 import { elenca, perToken, perId, crea, aggiorna, elimina, elencaUscite, creaUscita, elencaRighe } from './db.mjs';
@@ -223,6 +223,7 @@ export async function gestisciPannello(req, res, url) {
   if (req.method === 'GET' && percorso === '/admin/registro') {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
     await importaStorico().catch((e) => console.error('storico:', e.message));
+    await ricalcolaZadarma().catch((e) => console.error('ricalcolo Zadarma:', e.message));
     html(res, paginaRegistro(await elencaRighe('registro', 300), url.searchParams.get('tolte') ? `Eliminate ${url.searchParams.get('tolte')} righe dal registro.` : ''));
     return true;
   }
@@ -230,6 +231,7 @@ export async function gestisciPannello(req, res, url) {
   if (req.method === 'GET' && mc) {
     if (!èAdmin(req)) { vai(res, '/admin'); return true; }
     await importaStorico().catch(() => {});
+    await ricalcolaZadarma().catch(() => {});
     const righe = await elencaRighe('registro', 5000);
     const testo = mc[1] === 'tutto' ? csvTutto(righe, await elencaUscite(500)) : { chiamate: csvChiamate, operazioni: csvOperazioni, riepilogo: csvRiepilogo }[mc[1]](righe);
     risposta(res, 200, 'text/csv; charset=utf-8', testo, { 'Content-Disposition': `attachment; filename="registro-${mc[1]}-${new Date().toISOString().slice(0, 10)}.csv"` });

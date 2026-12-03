@@ -274,6 +274,30 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   console.log('✅ csv e storico ok');
 }
 
+// ── Zadarma: al secondo, righe passate ricalcolate una volta sola, canone nel Registro ──
+{
+  const c = await import('../src/costi.mjs');
+  const { creaUscita, elencaRighe, elimina } = await import('../src/db.mjs');
+  const { paginaRegistro } = await import('../src/pannello.mjs');
+  const prima = { e: process.env.ZADARMA_USD_MIN_ENTRATA, u: process.env.ZADARMA_USD_MIN_USCITA };
+  process.env.ZADARMA_USD_MIN_ENTRATA = '0'; process.env.ZADARMA_USD_MIN_USCITA = '0.036';
+  assert.ok(Math.abs(c.costoZadarma('uscita', 30) - 0.018) < 1e-12);
+  assert.equal(c.costoZadarma('entrata', 90), 0);
+  const vecchia = await creaUscita({ riga: 'registro', quando: '2026-12-01T10:00:00Z', azienda: 'Z', direzione: 'uscita', durataS: 100, fornitore: 'zadarma', costoOpenAI: 0.1, costoTwilio: 0, costoZadarma: 0, costo: 0.1 });
+  const u = await creaUscita({ destinatario: '+393331234567', sid: 'zadarma-x', stato: 'finita', durataS: 60, creataIl: '2026-12-01T10:00:00Z' });
+  const comeTwilio = await creaUscita({ riga: 'registro', origine: u.id, quando: '2026-12-01T11:00:00Z', azienda: 'Z', direzione: 'uscita', durataS: 60, costoOpenAI: 0.2, costoTwilio: 0.0476, costo: 0.2476 });
+  await c.ricalcolaZadarma();
+  const righe = await elencaRighe('registro', 500);
+  const a = righe.find((r) => r.id === vecchia.id), b = righe.find((r) => r.id === comeTwilio.id);
+  assert.ok(Math.abs(a.costoZadarma - 0.06) < 1e-12 && Math.abs(a.costo - 0.16) < 1e-12);
+  assert.ok(b.costoTwilio === 0 && Math.abs(b.costo - 0.236) < 1e-12);
+  assert.equal(await c.ricalcolaZadarma(), 0);
+  assert.ok(paginaRegistro([a]).includes('Canone fisso'));
+  for (const r of [a, b, u]) await elimina(r.id);
+  for (const [k, v] of [['ZADARMA_USD_MIN_ENTRATA', prima.e], ['ZADARMA_USD_MIN_USCITA', prima.u]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  console.log('✅ costi Zadarma ok');
+}
+
 // ── Crediti ──
 {
   const k = await import('../src/crediti.mjs');

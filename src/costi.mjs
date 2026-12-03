@@ -12,8 +12,9 @@ const PREZZI = {
 // USA/Canada 0,0476, altro SEE 0,0445, numero italiano 0,3473 (rotta "Italy - Mobile", la più cara). Con il numero USA di oggi si paga 0,0476.
 export const TWILIO = { entrata: 0.004, uscitaFisso: 0.0168, uscitaMobile: 0.0476 };
 
-// Zadarma: tariffe in $ al minuto da impostare con ZADARMA_USD_MIN_ENTRATA e ZADARMA_USD_MIN_USCITA (finché mancano il costo risulta 0 e il Registro lo segnala)
-export const tariffeZadarma = () => ({ entrata: Number(process.env.ZADARMA_USD_MIN_ENTRATA), uscita: Number(process.env.ZADARMA_USD_MIN_USCITA) });
+// Zadarma: tariffe in $ al minuto (entrata gratis, uscita verso i cellulari italiani 0,033 € = circa 0,036 $), modificabili con ZADARMA_USD_MIN_ENTRATA e ZADARMA_USD_MIN_USCITA.
+// I valori predefiniti servono anche al pannello su Vercel, che non vede le variabili del server voce.
+export const tariffeZadarma = () => ({ entrata: Number(process.env.ZADARMA_USD_MIN_ENTRATA ?? 0), uscita: Number(process.env.ZADARMA_USD_MIN_USCITA ?? 0.036) });
 export const zadarmaSenzaTariffa = () => { const t = tariffeZadarma(); return !Number.isFinite(t.entrata) || !Number.isFinite(t.uscita); };
 // Le chiamate Twilio hanno un CallSid che inizia con CA; quelle che arrivano da OpenAI via SIP (Zadarma) hanno un altro identificativo
 export const fornitoreChiamata = (callSid) => (/^CA/.test(String(callSid || '')) ? 'twilio' : 'zadarma');
@@ -21,8 +22,13 @@ export function costoZadarma(direzione, durataS) {
   if (direzione === 'prova' || !durataS) return 0;
   const t = tariffeZadarma();
   const tariffa = direzione === 'entrata' ? t.entrata : t.uscita;
-  return Number.isFinite(tariffa) ? Math.ceil(durataS / 60) * tariffa : 0;
+  return Number.isFinite(tariffa) ? (durataS / 60) * tariffa : 0; // Zadarma conta i secondi, non i minuti iniziati
 }
+// Canone fisso del numero italiano, in euro al mese IVA esclusa: non dipende dalle chiamate, il Registro lo mostra a parte
+export const canoneZadarmaEur = () => Number(process.env.ZADARMA_CANONE_EUR_MESE ?? 6) || 0;
+const CALCOLO_ZADARMA = 2; // versione del calcolo: le righe fatte con una versione precedente si ricalcolano una volta sola
+const tariffaNota = (direzione) => Number.isFinite(tariffeZadarma()[direzione]); // direzione: entrata o uscita
+const passataDaZadarma = (uscita) => String(uscita?.sid || '').startsWith('zadarma-');
 
 export const nuovoConto = () => ({ tIn: 0, tInC: 0, aIn: 0, aInC: 0, tOut: 0, aOut: 0 });
 
@@ -55,7 +61,7 @@ export async function registra({ azienda, aziendaId, direzione, numero, modello,
   let crediti = 0;
   try { crediti = await addebita(aziendaId, direzione, qualitaDa(modello), durataS); } catch (e) { console.error('addebito non riuscito:', e.message); }
   try {
-    await creaUscita({ riga: 'registro', quando: new Date().toISOString(), azienda, aziendaId, direzione, numero: numero || '', modello, durataS: Math.round(durataS), operazioni, origine, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costoZadarma: zadarma, fornitore, costo: openai + twilio + zadarma, crediti, callSid });
+    await creaUscita({ riga: 'registro', quando: new Date().toISOString(), azienda, aziendaId, direzione, numero: numero || '', modello, durataS: Math.round(durataS), operazioni, origine, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costoZadarma: zadarma, ...(fornitore === 'zadarma' && tariffaNota(direzione) ? { calcZadarma: CALCOLO_ZADARMA } : {}), fornitore, costo: openai + twilio + zadarma, crediti, callSid });
   } catch (e) { console.error('registro non salvato:', e.message); }
 }
 
@@ -77,8 +83,11 @@ function datiStorico(r) {
   const modello = r.qualita === 'alta' ? 'gpt-realtime' : 'gpt-realtime-2.1-mini';
   const direzione = r.destinatario ? 'uscita' : 'prova'; // senza numero era una prova nel browser
   const operazioni = r.esito?.esito ? [{ nome: 'salva_esito', ok: true, quando: t, dettaglio: r.esito.esito }] : [];
-  const openai = costoOpenAI(modello, conto), twilio = costoTwilio(direzione, r.destinatario, durataS);
-  return { quando: t, azienda: `${r.mittente || r.nome || 'Chiamate'} (chiamate in uscita)`, aziendaId: r.proprietario || '', direzione, telefono: r.destinatario || '', numero: '', modello, durataS, operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costo: openai + twilio, stima: STIMA };
+  const fornitore = passataDaZadarma(r) ? 'zadarma' : 'twilio';
+  const openai = costoOpenAI(modello, conto);
+  const twilio = fornitore === 'twilio' ? costoTwilio(direzione, r.destinatario, durataS) : 0;
+  const zadarma = fornitore === 'zadarma' ? costoZadarma(direzione, durataS) : 0;
+  return { quando: t, azienda: `${r.mittente || r.nome || 'Chiamate'} (chiamate in uscita)`, aziendaId: r.proprietario || '', direzione, telefono: r.destinatario || '', numero: '', modello, durataS, operazioni, uso: conto, costoOpenAI: openai, costoTwilio: twilio, costoZadarma: zadarma, ...(fornitore === 'zadarma' && tariffaNota(direzione) ? { calcZadarma: CALCOLO_ZADARMA } : {}), fornitore, costo: openai + twilio + zadarma, stima: STIMA };
 }
 export async function importaStorico() {
   const { elencaUscite, elencaRighe, aggiorna } = await import('./db.mjs');
@@ -99,6 +108,24 @@ export async function importaStorico() {
       await creaUscita({ riga: 'registro', origine: r.id, stimato: true, crediti: 0, ...datiStorico(r) });
       n++;
     } catch (e) { console.error('storico:', e.message); }
+  }
+  return n;
+}
+
+// Chiamate Zadarma già nel registro (salvate senza tariffa, a minuti interi o contate come Twilio): si ricalcolano dalla durata
+export async function ricalcolaZadarma() {
+  const { elencaUscite, elencaRighe, aggiorna } = await import('./db.mjs');
+  const [uscite, reg] = await Promise.all([elencaUscite(500), elencaRighe('registro', 2000)]);
+  const daZadarma = new Set(uscite.filter(passataDaZadarma).map((u) => u.id));
+  let n = 0;
+  for (const r of reg) {
+    const zadarma = r.fornitore === 'zadarma' || daZadarma.has(r.origine);
+    if (!zadarma || r.calcZadarma === CALCOLO_ZADARMA || !['entrata', 'uscita'].includes(r.direzione) || !tariffaNota(r.direzione)) continue;
+    const costoZ = costoZadarma(r.direzione, r.durataS);
+    try {
+      await aggiorna(r.id, { fornitore: 'zadarma', costoTwilio: 0, costoZadarma: costoZ, costo: (r.costoOpenAI || 0) + costoZ, calcZadarma: CALCOLO_ZADARMA });
+      n++;
+    } catch (e) { console.error('ricalcolo Zadarma:', e.message); }
   }
   return n;
 }
