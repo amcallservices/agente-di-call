@@ -648,11 +648,13 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal(emailPulita('m come Milano, a come Ancona, r come Roma, i come Imola, o come Otranto chiocciola gmail punto com'), 'mario@gmail.com');
   assert.equal(emailPulita('a come Ancona doppia t come Torino chiocciola gmail punto com'), 'att@gmail.com');
   assert.equal(emailPulita('Milano Ancona Roma punto Roma Imola Otranto chiocciola gmail.com'), 'mar.rio@gmail.com');
+  assert.equal(emailPulita('mattia due t chiocciola gmail punto com'), 'mattiatt@gmail.com');
+  assert.equal(leggiEmail('mattia@gmail.com'), 'm, a, doppia t, i, a, chiocciola, gmail, punto, com');
   assert.equal(emailPulita('rossi più studio chiocciola gmail punto com'), 'rossi+studio@gmail.com');
   assert.equal(leggiEmail('astevisite@gmail.com'), 'a, s, t, e, v, i, s, i, t, e, chiocciola, gmail, punto, com');
-  assert.equal(leggiEmail('anna_85@x.it'), 'a, n, n, a, trattino basso, otto, cinque, chiocciola, x, punto, it');
+  assert.equal(leggiEmail('anna_85@x.it'), 'a, doppia n, a, trattino basso, otto, cinque, chiocciola, x, punto, it');
   const ris = salvaEmailCliente(az, { email: 'mattia chiocciola gmail punto com' }, {});
-  assert.equal(ris.rileggi_alla_persona, 'm, a, t, t, i, a, chiocciola, gmail, punto, com');
+  assert.equal(ris.rileggi_alla_persona, 'm, a, doppia t, i, a, chiocciola, gmail, punto, com');
   assert.ok(istruzioni({ ...nuovaAzienda({ nome: 'S', tipo: 'generico' }), dopo: d }).includes('rileggi_alla_persona'));
   console.log('✅ dopo la chiamata ok');
 }

@@ -64,6 +64,7 @@ function parole(testo) {
   for (let i = 0; i < t.length; i++) {
     const w = t[i], n = t[i + 1];
     if (['doppia', 'doppio', 'doppie'].includes(w)) { doppia = true; continue; }
+    if (w === 'due' && n && (n.length === 1 || t[i + 2] === 'come') && /^[a-z]/.test(n)) { doppia = true; continue; }
     if (t[i + 1] === 'come' && t[i + 2] && (w.length === 1 || lettDa(w) || lettDa(t[i + 2]))) { metti(w.length === 1 ? w : lettDa(w) || lettDa(t[i + 2])); i += 2; continue; }
     if (w === 'chiocciola' || w === 'arroba' || w === 'at') { out.push('@'); continue; }
     if (PUNTO.has(w)) { out.push('.'); continue; }
@@ -85,7 +86,9 @@ export const emailPulita = (e) => parole(String(e || '').replace(/(chiocciola)/g
 const CIFRE = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove'];
 const DOMINI = new Set(['gmail', 'hotmail', 'outlook', 'libero', 'yahoo', 'icloud', 'live', 'tiscali', 'virgilio', 'alice', 'fastwebnet', 'pec', 'msn', 'aruba', 'legalmail', 'proton', 'protonmail']);
 const SUFFISSI = new Set(['com', 'it', 'net', 'org', 'eu', 'info', 'biz', 'edu', 'gov', 'me', 'io', 'co', 'uk', 'de', 'fr', 'es']);
-const lettere = (t) => [...t].map((c) => (/\d/.test(c) ? CIFRE[Number(c)] : c === '.' ? 'punto' : c === '-' ? 'trattino' : c === '_' ? 'trattino basso' : c === '+' ? 'più' : c)).join(', ');
+const lettera1 = (c) => (/\d/.test(c) ? CIFRE[Number(c)] : c === '.' ? 'punto' : c === '-' ? 'trattino' : c === '_' ? 'trattino basso' : c === '+' ? 'più' : c);
+// Le lettere uguali di fila si leggono "doppia t" (o "tripla t"), così la doppia si sente e si può correggere
+const lettere = (t) => { const out = []; const c = [...t]; for (let i = 0; i < c.length; i++) { let n = 1; while (/[a-z]/.test(c[i]) && c[i + n] === c[i]) n++; out.push(n === 1 ? lettera1(c[i]) : n === 2 ? `doppia ${c[i]}` : `${n} volte ${c[i]}`); i += n - 1; } return out.join(', '); };
 export function leggiEmail(e) {
   const [locale, dominio = ''] = String(e || '').split('@');
   const parti = dominio.split('.');
