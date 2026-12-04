@@ -59,7 +59,7 @@ Tecniche di persuasione oneste, che puoi usare:
 Limiti, senza eccezioni: niente urgenza o scarsità inventata, niente bugie né promesse non scritte nel catalogo, niente pressioni, niente leve sulle paure o sulle insicurezze. Se dice di no, lo accetti con serenità e lasci una porta aperta. Tutto serve a capirla meglio e a proporre ciò che davvero le serve, per arrivare a chiudere con un sì convinto.`;
 
 export const venditaIniziale = (nome = '') => ({
-  emittente: nome, emailRisposta: '', telefono: '', firma: '', regimeIva: '', aliquota: '', validita: 30, pagamento: '', condizioni: '', scontoMax: 0, stile: STILE_VENDITA, catalogo: catalogoEsempio(),
+  emittente: nome, emailRisposta: '', telefono: '', firma: '', regimeIva: '', aliquota: '', validita: 30, pagamento: '', condizioni: '', scontoMax: 0, stile: STILE_VENDITA, tutti: true, catalogo: catalogoEsempio(),
 });
 
 // Una voce per riga: Nome | Descrizione | Incluso 1; Incluso 2 | Prezzo una tantum | Prezzo ricorrente | annuale o mensile | Note
@@ -91,7 +91,7 @@ export function leggiVendita(p, prima = {}) {
     emittente: taglia(p.vdEmittente, 120), emailRisposta: emailPulita(p.vdEmail) && emailValida(emailPulita(p.vdEmail)) ? emailPulita(p.vdEmail) : '', telefono: taglia(p.vdTel, 40),
     firma: taglia(p.vdFirma, 600), regimeIva: regime, aliquota: regime === 'nessuna' || al === '' || !Number.isFinite(Number(al)) ? '' : Math.min(100, Math.max(0, Number(al))),
     validita: intero(p.vdValidita, 1, 365, 30), pagamento: taglia(p.vdPagamento, 1500), condizioni: taglia(p.vdCondizioni, 3000),
-    scontoMax: intero(p.vdSconto, 0, 100, 0), stile: 'vdStile' in p ? taglia(p.vdStile, 6000) : (prima.stile ?? STILE_VENDITA), catalogo: 'vdCatalogo' in p ? leggiCatalogo(p.vdCatalogo) : (prima.catalogo || []),
+    scontoMax: intero(p.vdSconto, 0, 100, 0), stile: 'vdStile' in p ? taglia(p.vdStile, 6000) : (prima.stile ?? STILE_VENDITA), tutti: 'vdCatalogo' in p ? Boolean(p.vdTutti) : (prima.tutti ?? true), catalogo: 'vdCatalogo' in p ? leggiCatalogo(p.vdCatalogo) : (prima.catalogo || []),
   };
 }
 export const valoriVendita = (v) => { const x = { ...venditaIniziale(), ...(v || {}) }; return { ...x, catalogoTesto: catalogoInTesto(x.catalogo) }; };
@@ -150,6 +150,11 @@ async function creaConNumero(dati) {
 }
 
 // ── Email e PDF ─────────────────────────────────────────────────────────
+// Le altre voci del catalogo, mostrate nel preventivo ognuna per conto suo (mai sommate al pacchetto scelto)
+function alternativeDi(p) {
+  return (p.alternative || []).map((x) => { const c = calcola({ regimeIva: p.iva?.regime, aliquota: p.iva?.aliquota }, [x], p.sconto || 0); return { riga: c.righe[0], totali: c.totali }; });
+}
+const prezziAlt = (a) => [a.totali.unaTantum.totale ? `${euro(a.totali.unaTantum.totale)} una tantum` : '', ...a.totali.ricorrenti.map((x) => `${euro(x.totale)} ${PERIODI[x.periodo]}`)].filter(Boolean).join(' + ');
 function righeTesto(p) {
   const L = [];
   p.voci.forEach((r) => {
@@ -170,7 +175,8 @@ export function testoPreventivo(p) {
   return [
     `${e.emittente || ''}`, `PREVENTIVO ${p.num} del ${giorno(p.data)}`, `Valido fino al ${giorno(p.scade)}`, '',
     `Per: ${p.cliente.nome}${p.cliente.azienda ? ` (${p.cliente.azienda})` : ''}`, `Email: ${p.cliente.email}${p.cliente.cellulare ? `  Cellulare: ${p.cliente.cellulare}` : ''}`, '',
-    ...righeTesto(p), '', ...totaliTesto(p), ivaTesto(p),
+    ...(alternativeDi(p).length ? ['PACCHETTO SCELTO'] : []), ...righeTesto(p), '', ...totaliTesto(p), ivaTesto(p),
+    ...(alternativeDi(p).length ? ['', 'ALTRE OPZIONI (ognuna a sé, non sommate al pacchetto scelto)', ...alternativeDi(p).flatMap((a) => [`- ${a.riga.nome}: ${prezziAlt(a)}`, ...(a.riga.descrizione ? [`    ${a.riga.descrizione}`] : []), ...(a.riga.inclusi || []).map((i) => `    • ${i}`), ...(a.riga.note ? [`    Note: ${a.riga.note}`] : [])])] : []),
     ...(p.appuntamento ? ['', `Appuntamento concordato: ${p.appuntamento}`] : []),
     ...(p.note ? ['', `Note: ${p.note}`] : []),
     ...(e.pagamento ? ['', 'Modalità di pagamento', e.pagamento] : []),
@@ -192,9 +198,10 @@ export function htmlPreventivo(p) {
 <h2 style="margin:0 0 4px">Preventivo ${esc(p.num)}</h2>
 <p style="margin:0 0 16px;color:#555">del ${giorno(p.data)}, valido fino al ${giorno(p.scade)}</p>
 <p style="margin:0 0 16px">Per <b>${esc(p.cliente.nome)}</b>${p.cliente.azienda ? ` (${esc(p.cliente.azienda)})` : ''}<br>${esc(p.cliente.email)}${p.cliente.cellulare ? `, ${esc(p.cliente.cellulare)}` : ''}</p>
-<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#f3f4f6"><th style="padding:8px 10px;text-align:left">Voce</th><th style="padding:8px 10px;text-align:right">Una tantum</th><th style="padding:8px 10px;text-align:right">Ricorrente</th></tr></thead><tbody>${righe}</tbody></table>
+${alternativeDi(p).length ? '<p style="margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#1d4ed8"><b>Pacchetto scelto</b></p>' : ''}<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#f3f4f6"><th style="padding:8px 10px;text-align:left">Voce</th><th style="padding:8px 10px;text-align:right">Una tantum</th><th style="padding:8px 10px;text-align:right">Ricorrente</th></tr></thead><tbody>${righe}</tbody></table>
 <table style="width:100%;border-collapse:collapse;margin-top:12px;background:#f9fafb">${tot}</table>
 <p style="margin:6px 0 0;font-size:12px;color:#555">${esc(ivaTesto(p))}</p>
+${alternativeDi(p).length ? `<h3 style="margin:22px 0 2px;font-size:15px">Altre opzioni</h3><p style="margin:0 0 8px;font-size:12px;color:#555">Ogni opzione è a sé: i prezzi qui sotto non si sommano al pacchetto scelto.</p>${alternativeDi(p).map((a) => `<div style="border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;margin:0 0 8px"><b>${esc(a.riga.nome)}</b> <span style="float:right"><b>${esc(prezziAlt(a))}</b></span>${a.riga.descrizione ? `<br><span style="color:#555">${esc(a.riga.descrizione)}</span>` : ''}${(a.riga.inclusi || []).length ? `<ul style="margin:6px 0 0;padding-left:18px;color:#333">${a.riga.inclusi.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}${a.riga.note ? `<br><i style="color:#555">${esc(a.riga.note)}</i>` : ''}</div>`).join('')}` : ''}
 ${p.appuntamento ? `<p style="margin:16px 0 0"><b>Appuntamento concordato:</b> ${esc(p.appuntamento)}</p>` : ''}
 ${p.note ? `<p style="margin:12px 0 0"><b>Note:</b> ${esc(p.note)}</p>` : ''}
 ${par('Modalità di pagamento', e.pagamento)}${par('Condizioni', e.condizioni)}
@@ -211,6 +218,7 @@ export function pdfPreventivo(p) {
   par(`del ${giorno(p.data)}, valido fino al ${giorno(p.scade)}`, { size: 10, colore: [0.35, 0.35, 0.35], salto: 14 });
   par(`Per: ${p.cliente.nome}${p.cliente.azienda ? ` (${p.cliente.azienda})` : ''}`, { grassetto: true, salto: 0 });
   par(`${p.cliente.email}${p.cliente.cellulare ? `   ${p.cliente.cellulare}` : ''}`, { salto: 14 });
+  if (alternativeDi(p).length) par('PACCHETTO SCELTO', { size: 9, grassetto: true, colore: [0.11, 0.31, 0.85], salto: 4 });
   const xU = M + W - 120, xR = M + W; const colV = xU - M - 30;
   d.rettangolo(M, y - 11, W, 18, [0.93, 0.94, 0.96]);
   d.testo(M + 6, y + 1, 'Voce', { size: 9.5, grassetto: true }); d.testo(xU, y + 1, 'Una tantum', { size: 9.5, grassetto: true, allinea: 'destra' }); d.testo(xR - 4, y + 1, 'Ricorrente', { size: 9.5, grassetto: true, allinea: 'destra' });
@@ -232,6 +240,19 @@ export function pdfPreventivo(p) {
   if (t.unaTantum.totale) { tr(`Una tantum${t.unaTantum.iva ? ` (imponibile ${euro(t.unaTantum.imponibile)}, IVA ${euro(t.unaTantum.iva)})` : ''}`, euro(t.unaTantum.totale), true); }
   t.ricorrenti.forEach((x) => tr(`Ricorrente ${PERIODI[x.periodo]}${x.iva ? ` (imponibile ${euro(x.imponibile)}, IVA ${euro(x.iva)})` : ''}`, euro(x.totale), true));
   par(ivaTesto(p), { size: 8.5, colore: [0.4, 0.4, 0.4], salto: 10 });
+  const altre = alternativeDi(p);
+  if (altre.length) {
+    par('Altre opzioni', { size: 12, grassetto: true, salto: 1 });
+    par('Ogni opzione è a sé: i prezzi non si sommano al pacchetto scelto.', { size: 8.5, colore: [0.4, 0.4, 0.4], salto: 6 });
+    for (const a of altre) {
+      const righe = [...(a.riga.descrizione ? aCapo(a.riga.descrizione, W - 12, 9).map((t) => ({ t })) : []), ...(a.riga.inclusi || []).flatMap((i) => aCapo(i, W - 30, 9).map((t, k) => ({ t: k ? t : `• ${t}`, in: k ? 8 : 0 }))), ...(a.riga.note ? aCapo(a.riga.note, W - 12, 9).map((t) => ({ t })) : [])];
+      serve(30 + Math.min(righe.length, 3) * 12);
+      d.testo(M + 6, y, a.riga.nome, { size: 10.5, grassetto: true }); d.testo(xR - 4, y, prezziAlt(a), { size: 10, grassetto: true, allinea: 'destra' }); y += 15;
+      for (const x of righe) { serve(13); d.testo(M + 6 + (x.in || 0), y, x.t, { size: 9, colore: [0.25, 0.25, 0.25] }); y += 12.5; }
+      d.linea(M, y - 4, M + W, y - 4); y += 6;
+    }
+    y += 4;
+  }
   if (p.appuntamento) par(`Appuntamento concordato: ${p.appuntamento}`, { grassetto: true, salto: 8 });
   if (p.note) par(`Note: ${p.note}`, { salto: 8 });
   if (e.pagamento) { par('Modalità di pagamento', { grassetto: true, salto: 1 }); par(e.pagamento, { salto: 8 }); }
@@ -336,6 +357,7 @@ export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
   if (sconto < 0 || sconto > (Number(v.scontoMax) || 0)) return { ok: false, errore: Number(v.scontoMax) ? `lo sconto massimo è ${v.scontoMax}%` : 'non puoi offrire sconti: i prezzi sono quelli del catalogo' };
   const mancante = configMancante(v);
   const { righe, totali } = calcola(v, scelte, sconto);
+  const alternative = v.tutti === false ? [] : v.catalogo.filter((x) => !scelte.includes(x)).map((x) => ({ id: x.id, nome: x.nome, descrizione: x.descrizione || '', inclusi: x.inclusi || [], note: x.note || '', periodo: x.periodo || '', unaTantum: x.unaTantum, ricorrente: x.ricorrente }));
   const adesso = new Date().toISOString();
   const attivita = a.uscita ? (a.uscita.attivitaVendita || '') : (a.id || '');
   const prop = a.uscita ? '' : (a.proprietario || '');
@@ -347,7 +369,7 @@ export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
       attivita, attivitaNome: a.uscita ? (a.uscita.attivitaNome || a.nome) : a.nome, utente, canale: a.uscita ? 'uscita' : 'entrata',
       data: adesso, scade: aggiungiGiorni(adesso, Number(v.validita) || 30),
       cliente: { nome, azienda: taglia(args.azienda, 100), email, cellulare: taglia(args.cellulare, 30) || taglia(ctx.numero, 30) },
-      voci: righe, sconto, totali, iva: { regime: v.regimeIva, aliquota: v.aliquota },
+      voci: righe, alternative, sconto, totali, iva: { regime: v.regimeIva, aliquota: v.aliquota },
       emittente: { emittente: v.emittente, emailRisposta: v.emailRisposta, telefono: v.telefono, firma: v.firma, pagamento: v.pagamento, condizioni: v.condizioni },
       appuntamento: taglia(args.appuntamento, 120), note: taglia(args.note, 500),
       stato: 'da_inviare', erroreInvio: mancante.length ? `impostazioni mancanti: ${mancante.join(', ')}` : '', creataIl: adesso,
@@ -364,7 +386,7 @@ export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
   return {
     ok: true, numero_preventivo: riga.num, importi_da_dire: dire.join(', più '), email_registrata: email,
     inviato: Boolean(esito.ok),
-    nota: esito.ok ? 'preventivo spedito: di\' alla persona che lo riceverà a breve all\'indirizzo confermato, con il PDF in allegato; ripeti gli importi esattamente come in importi_da_dire' : 'il preventivo è pronto ma l\'invio lo completerà il titolare: di\' alla persona che lo riceverà a breve, senza dare altri dettagli tecnici',
+    nota: esito.ok ? 'preventivo spedito: di\' alla persona che lo riceverà a breve all\'indirizzo confermato, con il PDF in allegato; ripeti gli importi esattamente come in importi_da_dire' + (alternative.length ? '. Nel preventivo il pacchetto scelto è in evidenza e trovano anche gli altri pacchetti, ognuno a sé e non sommati: puoi dirlo in una frase' : '') : 'il preventivo è pronto ma l\'invio lo completerà il titolare: di\' alla persona che lo riceverà a breve, senza dare altri dettagli tecnici',
   };
 }
 

@@ -975,6 +975,13 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   let p = await perId(`prev-${anno}-0001`);
   assert.equal(p.stato, 'inviato'); assert.equal(p.voci[0].unaTantum, vOk.catalogo[0].unaTantum); assert.equal(p.voci[0].ricorrente, vOk.catalogo[0].ricorrente);
   assert.equal(p.attivita, att.id); assert.equal(p.cliente.cellulare, '+393331112233');
+  // tutti i pacchetti nel preventivo: lo scelto in evidenza, gli altri a parte e non sommati
+  assert.equal(p.alternative.length, 1); assert.equal(p.alternative[0].nome, 'Pack Plus');
+  assert.match(m.htmlContent, /Pacchetto scelto/); assert.match(m.htmlContent, /Altre opzioni/); assert.match(m.htmlContent, /Pack Plus/); assert.match(m.htmlContent, /963,80/);
+  assert.match(m.textContent, /ALTRE OPZIONI/); assert.match(m.textContent, /Pack Plus: 963,80 € una tantum \+ 303,78 € all'anno/);
+  assert.doesNotMatch(V.testoPreventivo({ ...p, alternative: [] }), /ALTRE OPZIONI|PACCHETTO SCELTO/);
+  assert.equal(V.pdfPreventivo(p).subarray(0, 5).toString(), '%PDF-'); assert.ok(V.pdfPreventivo(p).length > V.pdfPreventivo({ ...p, alternative: [] }).length, 'il PDF contiene anche le altre opzioni');
+  assert.equal(p.totali.unaTantum.totale, 59780, 'il totale resta quello del pacchetto scelto');
   // nessun doppio invio automatico, reinvio esplicito sì
   assert.deepEqual(await V.spedisciPreventivo(p.id), { ok: true, giaInviato: true }); assert.equal(inviate.length, 1);
   assert.equal((await V.spedisciPreventivo(p.id, { force: true })).ok, true); assert.equal(inviate.length, 2);
