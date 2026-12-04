@@ -6,6 +6,14 @@ import { emailPulita, emailValida, leggiEmail } from './dopo.mjs';
 import { Pdf, larghezza, aCapo } from './pdf-mini.mjs';
 
 const taglia = (s, n) => String(s ?? '').trim().slice(0, n);
+// Sito vetrina: accetta "esempio.it" o un indirizzo completo; solo http/https, altrimenti vuoto
+export function leggiSito(v) {
+  let u = String(v ?? '').trim().split(/\s+/)[0] || '';
+  if (!u) return '';
+  if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
+  if (u.length > 300) return '';
+  try { const x = new URL(u); return /^https?:$/.test(x.protocol) && x.hostname.includes('.') ? u : ''; } catch { return ''; }
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slug = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'voce';
 export const MAX_VOCI = 30;
@@ -59,7 +67,7 @@ Tecniche di persuasione oneste, che puoi usare:
 Limiti, senza eccezioni: niente urgenza o scarsità inventata, niente bugie né promesse non scritte nel catalogo, niente pressioni, niente leve sulle paure o sulle insicurezze. Se dice di no, lo accetti con serenità e lasci una porta aperta. Tutto serve a capirla meglio e a proporre ciò che davvero le serve, per arrivare a chiudere con un sì convinto.`;
 
 export const venditaIniziale = (nome = '') => ({
-  emittente: nome, emailRisposta: '', telefono: '', firma: '', regimeIva: '', aliquota: '', validita: 30, pagamento: '', condizioni: '', scontoMax: 0, stile: STILE_VENDITA, tutti: true, catalogo: catalogoEsempio(),
+  emittente: nome, emailRisposta: '', telefono: '', sito: '', firma: '', regimeIva: '', aliquota: '', validita: 30, pagamento: '', condizioni: '', scontoMax: 0, stile: STILE_VENDITA, tutti: true, catalogo: catalogoEsempio(),
 });
 
 // Una voce per riga: Nome | Descrizione | Incluso 1; Incluso 2 | Prezzo una tantum | Prezzo ricorrente | annuale o mensile | Note
@@ -88,7 +96,7 @@ export function leggiVendita(p, prima = {}) {
   const regime = ['esclusa', 'inclusa', 'nessuna'].includes(p.vdRegime) ? p.vdRegime : '';
   const al = String(p.vdAliquota ?? '').replace(',', '.').trim();
   return {
-    emittente: taglia(p.vdEmittente, 120), emailRisposta: emailPulita(p.vdEmail) && emailValida(emailPulita(p.vdEmail)) ? emailPulita(p.vdEmail) : '', telefono: taglia(p.vdTel, 40),
+    emittente: taglia(p.vdEmittente, 120), emailRisposta: emailPulita(p.vdEmail) && emailValida(emailPulita(p.vdEmail)) ? emailPulita(p.vdEmail) : '', telefono: taglia(p.vdTel, 40), sito: leggiSito(p.vdSito),
     firma: taglia(p.vdFirma, 600), regimeIva: regime, aliquota: regime === 'nessuna' || al === '' || !Number.isFinite(Number(al)) ? '' : Math.min(100, Math.max(0, Number(al))),
     validita: intero(p.vdValidita, 1, 365, 30), pagamento: taglia(p.vdPagamento, 1500), condizioni: taglia(p.vdCondizioni, 3000),
     scontoMax: intero(p.vdSconto, 0, 100, 0), stile: 'vdStile' in p ? taglia(p.vdStile, 6000) : (prima.stile ?? STILE_VENDITA), tutti: 'vdCatalogo' in p ? Boolean(p.vdTutti) : (prima.tutti ?? true), catalogo: 'vdCatalogo' in p ? leggiCatalogo(p.vdCatalogo) : (prima.catalogo || []),
@@ -182,6 +190,7 @@ export function testoPreventivo(p) {
     ...(e.pagamento ? ['', 'Modalità di pagamento', e.pagamento] : []),
     ...(e.condizioni ? ['', 'Condizioni', e.condizioni] : []),
     ...(e.firma || e.telefono ? ['', e.firma || '', e.telefono ? `Tel. ${e.telefono}` : ''] : []),
+    ...(e.sito ? ['', `Il nostro sito: ${e.sito}`] : []),
   ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n');
 }
 export function htmlPreventivo(p) {
@@ -206,6 +215,7 @@ ${p.appuntamento ? `<p style="margin:16px 0 0"><b>Appuntamento concordato:</b> $
 ${p.note ? `<p style="margin:12px 0 0"><b>Note:</b> ${esc(p.note)}</p>` : ''}
 ${par('Modalità di pagamento', e.pagamento)}${par('Condizioni', e.condizioni)}
 ${e.firma || e.telefono ? `<p style="margin:24px 0 0;white-space:pre-line">${esc(e.firma || '')}${e.telefono ? `\nTel. ${esc(e.telefono)}` : ''}</p>` : ''}
+${e.sito ? `<p style="margin:16px 0 0">Il nostro sito: <a href="${esc(e.sito)}">${esc(e.sito)}</a></p>` : ''}
 <p style="margin:20px 0 0;font-size:12px;color:#777">In allegato trovi il preventivo in PDF.</p></div>`;
 }
 export function pdfPreventivo(p) {
@@ -257,7 +267,8 @@ export function pdfPreventivo(p) {
   if (p.note) par(`Note: ${p.note}`, { salto: 8 });
   if (e.pagamento) { par('Modalità di pagamento', { grassetto: true, salto: 1 }); par(e.pagamento, { salto: 8 }); }
   if (e.condizioni) { par('Condizioni', { grassetto: true, salto: 1 }); par(e.condizioni, { size: 9, salto: 8 }); }
-  if (e.firma || e.telefono) par(`${e.firma || ''}${e.telefono ? `\nTel. ${e.telefono}` : ''}`, { salto: 0 });
+  if (e.firma || e.telefono) par(`${e.firma || ''}${e.telefono ? `\nTel. ${e.telefono}` : ''}`, { salto: e.sito ? 8 : 0 });
+  if (e.sito) par(`Il nostro sito: ${e.sito}`, { salto: 0 });
   return d.buffer();
 }
 
@@ -370,7 +381,7 @@ export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
       data: adesso, scade: aggiungiGiorni(adesso, Number(v.validita) || 30),
       cliente: { nome, azienda: taglia(args.azienda, 100), email, cellulare: taglia(args.cellulare, 30) || taglia(ctx.numero, 30) },
       voci: righe, alternative, sconto, totali, iva: { regime: v.regimeIva, aliquota: v.aliquota },
-      emittente: { emittente: v.emittente, emailRisposta: v.emailRisposta, telefono: v.telefono, firma: v.firma, pagamento: v.pagamento, condizioni: v.condizioni },
+      emittente: { emittente: v.emittente, emailRisposta: v.emailRisposta, telefono: v.telefono, sito: leggiSito(v.sito), firma: v.firma, pagamento: v.pagamento, condizioni: v.condizioni },
       appuntamento: taglia(args.appuntamento, 120), note: taglia(args.note, 500),
       stato: 'da_inviare', erroreInvio: mancante.length ? `impostazioni mancanti: ${mancante.join(', ')}` : '', creataIl: adesso,
       chiamata: { id: ctx.chiamataId || '', canale: a.uscita ? 'uscita' : 'entrata', numero: ctx.numero || '' },
@@ -433,7 +444,7 @@ export async function modificaPreventivo(id, p, { attivita = '', tutti = false }
     cliente: { nome, azienda: taglia(p.cAzienda, 100), email, cellulare: taglia(p.cCell, 30) },
     voci: righe, sconto: 0, totali, iva: { regime, aliquota }, scade,
     appuntamento: taglia(p.appuntamento, 120), note: taglia(p.note, 500),
-    emittente: { emittente: taglia(p.eNome, 120), emailRisposta: emailValida(emailRisp) ? emailRisp : '', telefono: taglia(p.eTel, 40), firma: taglia(p.eFirma, 600), pagamento: taglia(p.ePag, 1500), condizioni: taglia(p.eCond, 3000) },
+    emittente: { emittente: taglia(p.eNome, 120), emailRisposta: emailValida(emailRisp) ? emailRisp : '', telefono: taglia(p.eTel, 40), sito: r.emittente?.sito || '', firma: taglia(p.eFirma, 600), pagamento: taglia(p.ePag, 1500), condizioni: taglia(p.eCond, 3000) },
     modificatoIl: new Date().toISOString(),
   });
   return { ok: true };

@@ -166,7 +166,7 @@ function sezioneVendita(a, entrata) {
 # Catalogo (le uniche cose che puoi proporre)
 ${catalogoParlato(v) || '- Il catalogo è vuoto: non proporre nulla e di\' che lo faranno richiamare.'}
 ${ivaParlata(v)}
-Regole sul catalogo, senza eccezioni:
+${v.sito ? `Sito vetrina: ${v.sito}\nSe è utile (per esempio quando parli del catalogo o la persona vuole vedere esempi) puoi citarlo a voce, dettandolo con calma e senza "https" (per esempio il nome del sito e il dominio), e puoi dire che lo troverà anche nella email insieme al preventivo. Non inventare cosa c'è nel sito: di' solo che è il sito dell'attività.\n` : ''}Regole sul catalogo, senza eccezioni:
 - Cita SOLO prezzi, contenuti e condizioni scritti qui sopra. Se ti chiedono qualcosa che non c'è, di' con semplicità che non lo sai e che lo chiarirà il titolare${calendario ? ' nell\'appuntamento' : ''}. Non inventare mai prezzi, tempi, garanzie o sconti.
 - I conti non li fai tu: i totali li calcola lo strumento prepara_preventivo e li leggi dal suo risultato (importi_da_dire).
 - ${sconto > 0 ? `Puoi concedere uno sconto solo se la persona lo chiede, e mai oltre il ${sconto}%.` : 'Non puoi fare sconti né promozioni: i prezzi sono quelli del catalogo. Se li chiedono, rispondi con gentilezza che i prezzi sono questi.'}

@@ -1142,3 +1142,18 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   globalThis.fetch = orig; delete process.env.BREVO_API_KEY; delete process.env.EMAIL_DA;
   console.log('✅ vendita: invio forzato e modifica ok');
 }
+
+{
+  // Sito vetrina: validato, citato in chiamata (entrata e uscita) e nel preventivo (testo, html)
+  const V = await import('../src/vendita.mjs');
+  assert.equal(V.leggiSito('www.miosito.it'), 'https://www.miosito.it');
+  assert.equal(V.leggiSito('https://miosito.it/vetrina'), 'https://miosito.it/vetrina');
+  assert.equal(V.leggiSito('javascript:alert(1)'), ''); assert.equal(V.leggiSito('pippo'), ''); assert.equal(V.leggiSito(''), '');
+  const v = V.leggiVendita({ vdSito: 'miosito.it', vdEmittente: 'X' });
+  assert.equal(v.sito, 'https://miosito.it');
+  const a = nuovaAzienda({ nome: 'Web', tipo: 'vendita' }); a.vendita = { ...V.venditaIniziale('Web'), sito: 'https://miosito.it' };
+  assert.match(istruzioni(a), /Sito vetrina: https:\/\/miosito\.it/);
+  const p = { num: 'P1', data: new Date().toISOString(), scade: new Date().toISOString(), cliente: { nome: 'A', email: 'a@b.it' }, voci: [], totali: { unaTantum: { totale: 0 }, ricorrenti: [] }, iva: {}, emittente: { emittente: 'Web', sito: 'https://miosito.it' } };
+  assert.match(V.testoPreventivo(p), /Il nostro sito: https:\/\/miosito\.it/); assert.match(V.htmlPreventivo(p), /href="https:\/\/miosito\.it"/);
+  console.log('✅ vendita: sito vetrina ok');
+}
