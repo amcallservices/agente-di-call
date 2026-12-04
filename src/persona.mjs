@@ -2,7 +2,7 @@
 import { istruzioniDopo, strumentoEmailCliente } from './dopo.mjs';
 import { TIPI, conPrenotazioni } from './modelli.mjs';
 import { GIORNI, oggiIso, dataParlata, oraLocale } from './tempo.mjs';
-import { catalogoParlato, ivaParlata, strumentoPreventivo, venditaIniziale } from './vendita.mjs';
+import { catalogoParlato, ivaParlata, strumentoPreventivo, venditaIniziale, STILE_VENDITA } from './vendita.mjs';
 import { collegato } from './google.mjs';
 
 export function saluto(a) {
@@ -159,6 +159,7 @@ Rispondi solo a ciò che hai capito bene. Se l'audio è disturbato, chiedi genti
 // ── Tipo "Vendita": catalogo, regole di vendita e preventivo ──
 function sezioneVendita(a, entrata) {
   const v = a.vendita || {};
+  const stile = String(v.stile ?? STILE_VENDITA).trim();
   const sconto = Number(v.scontoMax) || 0;
   const calendario = entrata ? collegato(a) : Boolean(a.uscita?.agenda);
   return `
@@ -171,7 +172,7 @@ Regole sul catalogo, senza eccezioni:
 - ${sconto > 0 ? `Puoi concedere uno sconto solo se la persona lo chiede, e mai oltre il ${sconto}%.` : 'Non puoi fare sconti né promozioni: i prezzi sono quelli del catalogo. Se li chiedono, rispondi con gentilezza che i prezzi sono questi.'}
 - Non raccogliere nessun pagamento, nessun dato di carta o conto, e non prendere impegni di pagamento: ${v.pagamento ? `se chiedono come si paga, di' soltanto questo: "${String(v.pagamento).replace(/\s+/g, ' ').slice(0, 400)}"` : 'se chiedono come si paga, di\' che le modalità saranno scritte nel preventivo'}.${v.condizioni ? `\n- Condizioni, solo se te le chiedono: ${String(v.condizioni).replace(/\s+/g, ' ').slice(0, 600)}` : ''}
 
-# Come si porta avanti una vendita (una traccia: adattala alla conversazione, non recitarla)
+${stile ? `# Stile di conversazione e tecniche di vendita\n${stile}\n\n` : ''}# Come si porta avanti una vendita (una traccia: adattala alla conversazione, non recitarla)
 1. Sintonia: ascolta, chiedi di che attività si occupa e cosa le serve davvero. Una domanda alla volta.
 2. Spiega in modo semplice, con parole di tutti i giorni, cosa offri e a cosa le serve, collegandoti a quello che ha detto di sé. Niente elenchi lunghi.
 3. Obiezioni: ascolta, riconosci il dubbio, rispondi con calma usando solo il catalogo. Mai pressioni o urgenze inventate.

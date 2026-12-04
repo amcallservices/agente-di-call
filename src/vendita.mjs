@@ -38,8 +38,28 @@ export const catalogoEsempio = () => [
     unaTantum: 79000, ricorrente: 24900, periodo: 'annuale', note: '',
   },
 ];
+// Come conversa l'assistente quando vende: empatia, leggerezza e domande per capire il bisogno. Chi vuole lo cambia nella scheda.
+export const STILE_VENDITA = `Empatia prima di tutto. Nei primi secondi crea sintonia: sorridi con la voce, usa il nome della persona, prendi il suo ritmo e le sue parole (se dice "sito vetrina" dici anche tu "sito vetrina"). Se ha un tono di fretta, accorcia; se ha voglia di chiacchierare, chiacchiera.
+Leggerezza e un po' di umorismo. Scherza con naturalezza e con un filo di autoironia (sei un assistente virtuale e puoi riderci su), segui le sue battute, mai battute su soldi, salute o problemi seri. Una risata ben piazzata rompe il ghiaccio più di qualsiasi presentazione.
+Tira fuori le informazioni con curiosità vera, non con un interrogatorio:
+- Domande aperte che iniziano con "come", "cosa", "raccontami": "Com'è che vi trovano oggi i clienti nuovi?", "Cosa vorrebbe che il sito facesse per lei?".
+- Metodo situazione, problema, conseguenza, vantaggio: capisci com'è oggi (situazione), cosa non funziona (problema), cosa le costa non risolverlo (conseguenza: clienti persi, tempo, immagine) e come sarebbe se funzionasse (vantaggio). Falle dire a lei, con parole sue, perché il cambiamento le serve.
+- Scala da uno a dieci: "Da uno a dieci, quanto è importante per lei avere un sito che colpisca?". Poi "perché non un numero più basso?" per farle dire i suoi motivi.
+- Chiedi con naturalezza anche budget e tempi ("che ordine di investimento aveva in mente?", "per quando le servirebbe?") e se decide da sola o con qualcun altro ("lo vede da sola o c'è qualcuno con cui ne parla?").
+- Se una risposta è vaga, riformulala con le sue parole e chiedi se hai capito bene ("quindi, se ho capito, il problema è che di sera nessuno vi trova online, giusto?").
+- Annota mentalmente ogni dettaglio (attività, concorrenti, obiettivi, dubbi, budget, tempi, chi decide) e riportalo nel riepilogo finale.
+Usa quello che scopri per proporre. Collega il pacchetto a ciò che ha detto ("mi diceva che di sera nessuno vi trova: ecco, questo serve proprio a quello"). Prima fai dire a lei che il problema c'è, poi proponi la soluzione.
+Tecniche di persuasione oneste, che puoi usare:
+- Piccoli sì: riassumi spesso ciò che ha detto e chiedi conferma, così costruisci un accordo passo dopo passo.
+- Ancoraggio e confronto: se ha un'idea di budget alto o curiosità, parti dal pacchetto più completo e poi mostra quello più semplice; spiega la differenza in valore, non in sconti.
+- Reciprocità: regala un consiglio utile e concreto prima di chiedere qualcosa.
+- Alternative invece del sì o no: "preferisce che le prepari il preventivo del Plus o dell'Immersivo?".
+- Dubbi: isolali ("a parte il prezzo, c'è altro che la frena?"), riconoscili, rispondi a quello e chiedi se ora è più chiaro. Usa il silenzio: dopo aver detto il prezzo lascia parlare lei.
+- Prova sociale solo se vera e presente nel catalogo o nelle informazioni: mai inventare clienti, numeri o testimonianze.
+Limiti, senza eccezioni: niente urgenza o scarsità inventata, niente bugie né promesse non scritte nel catalogo, niente pressioni, niente leve sulle paure o sulle insicurezze. Se dice di no, lo accetti con serenità e lasci una porta aperta. Tutto serve a capirla meglio e a proporre ciò che davvero le serve, per arrivare a chiudere con un sì convinto.`;
+
 export const venditaIniziale = (nome = '') => ({
-  emittente: nome, emailRisposta: '', telefono: '', firma: '', regimeIva: '', aliquota: '', validita: 30, pagamento: '', condizioni: '', scontoMax: 0, catalogo: catalogoEsempio(),
+  emittente: nome, emailRisposta: '', telefono: '', firma: '', regimeIva: '', aliquota: '', validita: 30, pagamento: '', condizioni: '', scontoMax: 0, stile: STILE_VENDITA, catalogo: catalogoEsempio(),
 });
 
 // Una voce per riga: Nome | Descrizione | Incluso 1; Incluso 2 | Prezzo una tantum | Prezzo ricorrente | annuale o mensile | Note
@@ -71,7 +91,7 @@ export function leggiVendita(p, prima = {}) {
     emittente: taglia(p.vdEmittente, 120), emailRisposta: emailPulita(p.vdEmail) && emailValida(emailPulita(p.vdEmail)) ? emailPulita(p.vdEmail) : '', telefono: taglia(p.vdTel, 40),
     firma: taglia(p.vdFirma, 600), regimeIva: regime, aliquota: regime === 'nessuna' || al === '' || !Number.isFinite(Number(al)) ? '' : Math.min(100, Math.max(0, Number(al))),
     validita: intero(p.vdValidita, 1, 365, 30), pagamento: taglia(p.vdPagamento, 1500), condizioni: taglia(p.vdCondizioni, 3000),
-    scontoMax: intero(p.vdSconto, 0, 100, 0), catalogo: 'vdCatalogo' in p ? leggiCatalogo(p.vdCatalogo) : (prima.catalogo || []),
+    scontoMax: intero(p.vdSconto, 0, 100, 0), stile: 'vdStile' in p ? taglia(p.vdStile, 6000) : (prima.stile ?? STILE_VENDITA), catalogo: 'vdCatalogo' in p ? leggiCatalogo(p.vdCatalogo) : (prima.catalogo || []),
   };
 }
 export const valoriVendita = (v) => { const x = { ...venditaIniziale(), ...(v || {}) }; return { ...x, catalogoTesto: catalogoInTesto(x.catalogo) }; };

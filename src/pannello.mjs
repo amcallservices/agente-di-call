@@ -1004,6 +1004,7 @@ ${mancano.length ? `<p class="avviso" role="status"><b>Prima di mandare preventi
 <label for="vdCondizioni">Condizioni</label><span class="aiuto">Testo libero in fondo al preventivo (tempi, rinnovi, recesso…).</span><textarea id="vdCondizioni" name="vdCondizioni" rows="4" maxlength="3000">${esc(x.condizioni)}</textarea>
 <div class="due"><div><label for="vdSconto">Sconto massimo (%)</label><span class="aiuto">Con 0 l'assistente non può offrire sconti.</span><input id="vdSconto" name="vdSconto" type="number" min="0" max="100" value="${esc(x.scontoMax)}"></div>
 <div><label for="vdFirma">Firma</label><span class="aiuto">In fondo al preventivo.</span><textarea id="vdFirma" name="vdFirma" rows="3" maxlength="600">${esc(x.firma)}</textarea></div></div>
+<label for="vdStile">Stile di conversazione e tecniche di vendita</label><span class="aiuto">Come parla l'assistente quando vende, in chiamata in entrata e in uscita: empatia, umorismo, domande per capire il bisogno, come gestire i dubbi. Puoi cambiarlo come vuoi.</span><textarea id="vdStile" name="vdStile" rows="12" maxlength="6000">${esc(x.stile)}</textarea>
 <input type="hidden" name="vdForm" value="1"></section>`;
 })()}
 
