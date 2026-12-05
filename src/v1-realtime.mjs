@@ -2,7 +2,7 @@
 // e risponde a voce da solo. L'audio passa così com'è, senza conversioni.
 import WebSocket from 'ws';
 import { CONFIG } from './config.mjs';
-import { istruzioni, saluto, strumenti } from './persona.mjs';
+import { istruzioni, saluto, aperturaChiamata, strumenti } from './persona.mjs';
 import { amplifica, guadagnoDi, ambienteDi, modelloDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
 import { salvaEsito, salvaTrascrizione, trascrizioneLive, nuovaDiretta, recuperaInterrotte, esitoDopo } from './uscita.mjs';
@@ -71,7 +71,7 @@ function apriSessione(chiamante, azienda) {
     ws.send(JSON.stringify({ type: 'session.update', session: configurazioneSessione(azienda, chiamante) }));
     ws.send(JSON.stringify({
       type: 'response.create',
-      response: { instructions: `Rispondi al telefono dicendo, con tono cordiale e naturale: "${saluto(azienda)}"` },
+      response: { instructions: aperturaChiamata(azienda) },
     }));
     s.pronta = true;
     for (const m of s.inAttesa) ws.send(m);
@@ -167,6 +167,23 @@ export function gestisciV1(chiamata, azienda) {
     if (turni.length) chiamata.log('⏱ ritardi (fine frase → primo audio):', turni.join(', '), 'ms');
   };
 
+  // Mentre la persona detta (email, nome, numeri) il modello aspetta più a lungo dopo ogni pausa, così non la interrompe
+  // tra una lettera e l'altra; finita la rilettura torna alla prontezza normale. Solo con i turni semantici.
+  let dettatura = false; let finDettatura = null;
+  const attesaDettatura = (si) => {
+    if (si === dettatura || CONFIG.v1.turni !== 'semantico' || ambienteDi(azienda).soglia != null) return;
+    dettatura = si; clearTimeout(finDettatura);
+    try {
+      sessione.ws.send(JSON.stringify({ type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: si ? 'low' : CONFIG.v1.prontezza, create_response: true, interrupt_response: ambienteDi(azienda).interrompi } } } } }));
+      chiamata.log(si ? 'dettatura: attesa più lunga' : 'dettatura finita: attesa normale');
+    } catch (err) { chiamata.log('attesa dettatura non cambiata', err.message); }
+    if (si) finDettatura = setTimeout(() => attesaDettatura(false), 90000);
+  };
+  const regolaAttesa = (testo) => {
+    if (/(è giusto|è corretto|è esatto|giusto\?|corretto\?|ho inviato|le arriverà|riceverà)/i.test(testo)) attesaDettatura(false);
+    else if (/(lettera per lettera|mi detta|può dettare|dettarmi|me lo detti|me la detti|la ascolto)/i.test(testo)) attesaDettatura(true);
+  };
+
   async function evento(e) {
     switch (e.type) {
       case 'input_audio_buffer.speech_started':
@@ -207,6 +224,7 @@ export function gestisciV1(chiamata, azienda) {
         chiamata.log(`🤖 ${e.transcript}`);
         trascrizione.push(`Assistente: ${e.transcript}`);
         aggiornaLive();
+        regolaAttesa(e.transcript || '');
         break;
 
       case 'conversation.item.input_audio_transcription.failed':

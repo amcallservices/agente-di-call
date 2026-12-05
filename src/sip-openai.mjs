@@ -10,7 +10,7 @@ import { CONFIG, DATI } from './config.mjs';
 import { perNumero, elenca } from './db.mjs';
 import { puòChiamare, qualitaDa } from './crediti.mjs';
 import { modelloDi } from './volume.mjs';
-import { saluto } from './persona.mjs';
+import { saluto, aperturaChiamata } from './persona.mjs';
 import { aziendaDaRiga, chiusaSip } from './uscita.mjs';
 import { richiestaInAttesa, prendiRichiesta, finitaSip } from './zadarma.mjs';
 import { aggiorna } from './db.mjs';
@@ -160,7 +160,7 @@ async function accetta(d) {
   s.ascoltatore = (dati) => s.eventi.push(dati);
   ws.on('message', s.ascoltatore);
   ws.on('open', () => {
-    ws.send(JSON.stringify({ type: 'response.create', response: { instructions: `Rispondi al telefono dicendo, con tono cordiale e naturale: "${saluto(azienda)}"` } }));
+    ws.send(JSON.stringify({ type: 'response.create', response: { instructions: aperturaChiamata(azienda) } }));
     s.pronta = true;
     for (const m of s.inAttesa) ws.send(m);
     s.inAttesa = [];

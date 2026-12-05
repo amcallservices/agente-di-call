@@ -184,7 +184,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const c = u.leggiContatti('Mario Rossi | +39 333 1234567\n3391234567\nsbagliato | 12');
   assert.equal(c.ok.length, 2); assert.equal(c.scartati.length, 1); assert.equal(c.ok[0].nome, 'Mario Rossi');
   const a = u.aziendaUscita({ id: 'x', mittente: 'Studio Rossi', contatto: 'Mario', istruzioni: 'Chiedi se conferma domani.' });
-  assert.ok(saluto(a).includes('assistente virtuale') && saluto(a).includes('Mario'));
+  { const { aperturaChiamata } = await import('../src/persona.mjs'); assert.ok(saluto(a).includes('assistente virtuale') && saluto(a).includes('Studio Rossi')); const ap = aperturaChiamata(a); assert.ok(ap.includes('chi sei') && ap.includes('per quale motivo chiami') && ap.includes('Mario') && ap.indexOf('per quale motivo chiami') < ap.indexOf('Mario')); assert.match(istruzioni(a), /TACI e ascolta/); assert.match(istruzioni(a), /Pazienza mentre la persona detta/); }
   assert.ok(istruzioni(a).includes('Chiedi se conferma domani.'));
   assert.deepEqual(strumenti(a).map((t) => t.name), ['salva_esito', 'termina_chiamata']);
   const { paginaUscita } = await import('../src/pannello.mjs');
