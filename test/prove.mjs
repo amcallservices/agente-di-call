@@ -1157,3 +1157,11 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.match(V.testoPreventivo(p), /Il nostro sito: https:\/\/miosito\.it/); assert.match(V.htmlPreventivo(p), /href="https:\/\/miosito\.it"/);
   console.log('✅ vendita: sito vetrina ok');
 }
+
+{
+  // Il nome generico non basta per preparare il preventivo
+  const V = await import('../src/vendita.mjs');
+  const r = await V.preparaPreventivo({ nome: 'X', tipo: 'vendita', vendita: V.venditaIniziale('X') }, V.venditaIniziale('X'), { nome: 'Cliente', email: 'a@b.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, {}, {});
+  assert.equal(r.ok, false); assert.match(r.errore, /nome e cognome/);
+  console.log('✅ vendita: nome generico rifiutato');
+}

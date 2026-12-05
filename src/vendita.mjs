@@ -359,7 +359,7 @@ export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
   if (!email || !emailValida(email)) return { ok: false, errore: 'l\'email manca o non sembra valida: fattela dettare lettera per lettera' };
   if (args.email_riconfermata !== true) return { ok: false, errore: 'rileggi l\'email alla persona lettera per lettera e chiedi se è giusta; solo dopo richiama lo strumento', rileggi_alla_persona: leggiEmail(email) };
   const nome = taglia(args.nome, 80);
-  if (nome.length < 2) return { ok: false, errore: 'manca il nome della persona: chiediglielo' };
+  if (nome.length < 2 || /^(cliente|sconosciut[oa]?|anonim[oa]?|utente|signor[ae]?|n\/?a|non so|non noto|ignoto)$/i.test(nome)) return { ok: false, errore: 'manca il nome e cognome della persona: chiediglielo a voce prima di preparare il preventivo, non inventarlo' };
   const ids = [...new Set((Array.isArray(args.voci) ? args.voci : []).map((x) => String(x).trim()))];
   if (!ids.length) return { ok: false, errore: 'scegli almeno una voce del catalogo', voci_valide: v.catalogo.map((x) => ({ id: x.id, nome: x.nome })) };
   const scelte = ids.map((i) => v.catalogo.find((x) => x.id === i) || v.catalogo.find((x) => x.nome.toLowerCase() === i.toLowerCase()));
