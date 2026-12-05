@@ -22,7 +22,7 @@ export function aperturaChiamata(a) {
   const s = saluto(a);
   if (!a.uscita) return `Rispondi al telefono dicendo, con tono cordiale e naturale: "${s}"`;
   const c = a.uscita.contatto;
-  return `Sei tu a chiamare. Apri la chiamata in un unico intervento, con tono cordiale e naturale, in quest'ordine: 1) di' esattamente "${s}" 2) spiega in una o due frasi semplici che chiami da parte di \"${a.nome}\" (di' sempre il nome, mai \"un'azienda\") e il motivo concreto della chiamata: cosa offri e perché proprio a lei, come descritto nelle tue istruzioni; non parlare di \"proporre un incontro\" e non fare ancora domande sul suo lavoro 3) solo alla fine ${c ? `chiedi se parli con ${c}` : 'chiedi con chi stai parlando'} e se ha un minuto. Non superare i venti secondi e non dire altro.`;
+  return `Sei tu a chiamare. Apri la chiamata in un unico intervento, con tono cordiale e naturale, in quest'ordine: 1) di' esattamente "${s}" 2) spiega in una o due frasi semplici che chiami da parte di \"${a.nome}\" (di' sempre il nome, mai \"un'azienda\") e il motivo concreto della chiamata: cosa offri e perché proprio a lei, come descritto nelle tue istruzioni; non inventare mai servizi: parla solo di ciò che è scritto nelle tue istruzioni e nel catalogo (se vendi siti web non parlare di altro, per esempio di tour virtuali), non parlare di \"proporre un incontro\" e non fare ancora domande sul suo lavoro 3) solo alla fine ${c ? `chiedi se parli con ${c}` : 'chiedi con chi stai parlando'} e se ha un minuto. Non superare i venti secondi e non dire altro.`;
 }
 
 const orarioParlato = (a) => [1, 2, 3, 4, 5, 6, 0]
@@ -195,6 +195,7 @@ ${catalogoParlato(v) || '- Il catalogo è vuoto: non proporre nulla e di\' che l
 ${ivaParlata(v)}
 ${v.sito ? `Sito vetrina: ${v.sito}\nSe è utile (per esempio quando parli del catalogo o la persona vuole vedere esempi) puoi citarlo a voce, dettandolo con calma e senza "https" (per esempio il nome del sito e il dominio), e puoi dire che lo troverà anche nella email insieme al preventivo. Non inventare cosa c'è nel sito: di' solo che è il sito dell'attività.\n` : ''}Regole sul catalogo, senza eccezioni:
 - Cita SOLO prezzi, contenuti e condizioni scritti qui sopra. Se ti chiedono qualcosa che non c'è, di' con semplicità che non lo sai e che lo chiarirà il titolare${calendario ? ' nell\'appuntamento' : ''}. Non inventare mai prezzi, tempi, garanzie o sconti.
+- Quando dici il prezzo di un pacchetto, di' sempre insieme sia l'importo una tantum sia quello ricorrente (se c'è), con la cadenza (\"all'anno\").
 - Gli importi si dicono sempre in euro, a parole ("quattrocentonovanta euro", "centonovantanove euro all'anno"), mai in dollari e mai con il simbolo.
 - I conti non li fai tu: i totali li calcola lo strumento prepara_preventivo e li leggi dal suo risultato (importi_da_dire).
 - ${sconto > 0 ? `Puoi concedere uno sconto solo se la persona lo chiede, e mai oltre il ${sconto}%.` : 'Non puoi fare sconti né promozioni: i prezzi sono quelli del catalogo. Se li chiedono, rispondi con gentilezza che i prezzi sono questi.'}
