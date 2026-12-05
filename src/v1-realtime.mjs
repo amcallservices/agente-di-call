@@ -42,7 +42,11 @@ export function configurazioneSessione(azienda, chiamante) {
     audio: {
       input: {
         format: { type: 'audio/pcmu' },
-        turn_detection: { type: 'server_vad', threshold: amb.soglia ?? v.soglia, prefix_padding_ms: 400, silence_duration_ms: amb.silenzioMs ?? v.silenzioMs, create_response: true, interrupt_response: amb.interrompi },
+        // Ambiente normale: il modello capisce dal senso della frase quando l'altro ha finito (non interrompe chi esita).
+        // Ambiente rumoroso: resta il rilevamento a soglia di silenzio, più robusto con il rumore.
+        turn_detection: v.turni === 'semantico' && amb.soglia == null
+          ? { type: 'semantic_vad', eagerness: v.prontezza, create_response: true, interrupt_response: amb.interrompi }
+          : { type: 'server_vad', threshold: amb.soglia ?? v.soglia, prefix_padding_ms: 400, silence_duration_ms: amb.silenzioMs ?? v.silenzioMs, create_response: true, interrupt_response: amb.interrompi },
         ...(v.rumore !== 'off' ? { noise_reduction: { type: v.rumore } } : {}),
         transcription: { model: 'gpt-4o-transcribe', language: 'it' }, // solo per i log
       },
