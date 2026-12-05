@@ -65,6 +65,7 @@ function parole(testo) {
     const w = t[i], n = t[i + 1];
     if (['doppia', 'doppio', 'doppie'].includes(w)) { doppia = true; continue; }
     if (w === 'due' && n && (n.length === 1 || t[i + 2] === 'come') && /^[a-z]/.test(n)) { doppia = true; continue; }
+    if (t[i + 1] === 'di' && t[i + 2] && w.length === 1 && lettDa(t[i + 2]) === w) { metti(w); i += 2; continue; } // "I di Imola"
     if (t[i + 1] === 'come' && t[i + 2] && (w.length === 1 || lettDa(w) || lettDa(t[i + 2]))) { metti(w.length === 1 ? w : lettDa(w) || lettDa(t[i + 2])); i += 2; continue; }
     if (w === 'chiocciola' || w === 'arroba' || w === 'at') { out.push('@'); continue; }
     if (PUNTO.has(w)) { out.push('.'); continue; }
@@ -79,6 +80,20 @@ function parole(testo) {
     metti(w);
   }
   return out.join('');
+}
+// Se l'ultimo messaggio con la chiocciola è stato dettato con le città, restituisce l'indirizzo decodificato dal parlato
+// (più affidabile di quello che il modello scrive da solo). Vuoto se non c'è una dettatura chiara.
+export function emailSpellataDi(righe) {
+  const utente = (righe || []).filter((r) => String(r).startsWith('Persona: ')).map((r) => String(r).slice(9)).slice(-6);
+  for (let i = utente.length - 1; i >= 0; i--) {
+    const r = utente[i];
+    if (!/@|chiocciola|\bat\b|gmail|hotmail|libero|outlook|yahoo/i.test(r)) continue;
+    const coppie = (r.toLowerCase().match(/(?:^|[\s,.;])[a-z]\s+(?:di|come)\s+[a-zàèéìòù]+/g) || []).length;
+    if (coppie < 5) return '';
+    const e = emailPulita(r).replace(/[.\-_+]+$/, '');
+    return emailValida(e) ? e : '';
+  }
+  return '';
 }
 export const emailPulita = (e) => parole(String(e || '').replace(/(chiocciola)/gi, ' $1 ')).replace(/^((?:[a-z0-9]-){3,}[a-z0-9]?)@/, (m) => m.replace(/-/g, '')).slice(0, 120);
 

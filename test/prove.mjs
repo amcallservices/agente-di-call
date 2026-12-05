@@ -184,7 +184,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const c = u.leggiContatti('Mario Rossi | +39 333 1234567\n3391234567\nsbagliato | 12');
   assert.equal(c.ok.length, 2); assert.equal(c.scartati.length, 1); assert.equal(c.ok[0].nome, 'Mario Rossi');
   const a = u.aziendaUscita({ id: 'x', mittente: 'Studio Rossi', contatto: 'Mario', istruzioni: 'Chiedi se conferma domani.' });
-  { const { aperturaChiamata } = await import('../src/persona.mjs'); assert.ok(saluto(a).includes('assistente virtuale') && saluto(a).includes('Studio Rossi')); const ap = aperturaChiamata(a); assert.ok(ap.includes('chi sei') && ap.includes('per quale motivo chiami') && ap.includes('Mario') && ap.indexOf('per quale motivo chiami') < ap.indexOf('Mario')); assert.match(istruzioni(a), /TACI e ascolta/); assert.match(istruzioni(a), /Pazienza mentre la persona detta/); }
+  { const { aperturaChiamata } = await import('../src/persona.mjs'); assert.ok(saluto(a).includes('assistente virtuale') && saluto(a).includes('Studio Rossi')); const ap = aperturaChiamata(a); assert.ok(ap.includes('Studio Rossi') && ap.includes('motivo concreto') && ap.includes('Mario') && ap.indexOf('motivo concreto') < ap.indexOf('Mario')); assert.match(istruzioni(a), /TACI e ascolta/); assert.match(istruzioni(a), /Pazienza mentre la persona detta/); }
   assert.ok(istruzioni(a).includes('Chiedi se conferma domani.'));
   assert.deepEqual(strumenti(a).map((t) => t.name), ['salva_esito', 'termina_chiamata']);
   const { paginaUscita } = await import('../src/pannello.mjs');
@@ -1164,4 +1164,19 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const r = await V.preparaPreventivo({ nome: 'X', tipo: 'vendita', vendita: V.venditaIniziale('X') }, V.venditaIniziale('X'), { nome: 'Cliente', email: 'a@b.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, {}, {});
   assert.equal(r.ok, false); assert.match(r.errore, /nome e cognome/);
   console.log('✅ vendita: nome generico rifiutato');
+}
+
+{
+  // Dettatura "I di Imola": decodificata dal parlato e usata al posto dell'indirizzo scritto dal modello
+  const { emailPulita, emailSpellataDi } = await import('../src/dopo.mjs');
+  const det = 'I di Imola, S di Savona, A di Ancona, B di Bologna, E di Empoli, L di Livorno, S di Savona, P di Palermo, R di Roma, I di Imola, N di Napoli, G di Genova, 98@gmail.com.';
+  assert.equal(emailPulita(det).replace(/\.$/, ''), 'isabelspring98@gmail.com');
+  assert.equal(emailSpellataDi(['Persona: Sì', `Persona: ${det}`]), 'isabelspring98@gmail.com');
+  assert.equal(emailSpellataDi([`Persona: ${det}`, 'Persona: no, è isabel-spring98@gmail.com']), ''); // una correzione successiva non spellata vince sul modello
+  assert.equal(emailPulita('mario di roma'), 'mariodiroma');
+  const { istruzioni, aperturaChiamata } = await import('../src/persona.mjs');
+  const { aziendaUscita } = await import('../src/uscita.mjs');
+  const a = aziendaUscita({ id: 'y', mittente: 'Software House 3D', contatto: '', istruzioni: 'Proponi siti 3D.' });
+  assert.match(aperturaChiamata(a), /mai \"un'azienda\"/); assert.ok(istruzioni(a).length > 500);
+  console.log('✅ dettatura con "di" e apertura in uscita ok');
 }

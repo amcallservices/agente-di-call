@@ -351,9 +351,28 @@ export const strumentoPreventivo = (a) => ({
 });
 
 // a = attività (in entrata) oppure attività di uscita; v = impostazioni di vendita. ctx: { trascrizione, canale, chiamataId, numero }
+function importiParlati(totali, v) {
+  const parlato = (c) => `${Math.floor(c / 100)} euro${c % 100 ? ` e ${c % 100} centesimi` : ''}`;
+  const d = [];
+  if (totali?.unaTantum?.totale) d.push(`${parlato(totali.unaTantum.totale)} una tantum${v?.regimeIva === 'esclusa' ? ' più IVA' : ''}`);
+  (totali?.ricorrenti || []).forEach((x) => d.push(`${parlato(x.totale)} ${PERIODI[x.periodo]}${v?.regimeIva === 'esclusa' ? ' più IVA' : ''}`));
+  return d.join(', più ');
+}
 export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
   if (!v) return { ok: false, errore: 'il catalogo non è disponibile' };
-  if (chiamata.preventivoId) return { ok: false, errore: 'in questa chiamata il preventivo è già stato preparato: non farne un altro, di\' solo che lo riceverà a breve' };
+  if (chiamata.preventivoId) {
+    // Correzione dell'indirizzo: stesso preventivo, reinviato alla email giusta (una persona può accorgersi dell'errore subito)
+    const nuova = emailPulita(args.email).replace(/[.\-_+]+$/, '');
+    const prec = await perId(chiamata.preventivoId).catch(() => null);
+    if (nuova && emailValida(nuova) && prec?.cliente?.email && prec.cliente.email.toLowerCase() !== nuova.toLowerCase() && (chiamata.reinvii || 0) < 3) {
+      if (args.email_riconfermata !== true) return { ok: false, errore: 'rileggi il nuovo indirizzo alla persona lettera per lettera con le città e chiedi se è giusto; poi richiama lo strumento', rileggi_alla_persona: leggiEmail(nuova) };
+      await aggiorna(prec.id, { cliente: { ...prec.cliente, email: nuova }, stato: 'da_inviare', erroreInvio: '' });
+      const es = await spedisciPreventivo(prec.id, { force: true });
+      chiamata.reinvii = (chiamata.reinvii || 0) + 1;
+      return { ok: true, reinviato: Boolean(es.ok), numero_preventivo: prec.num, email_registrata: nuova, importi_da_dire: importiParlati(prec.totali, v), nota: es.ok ? 'preventivo reinviato all\'indirizzo corretto: scusati per l\'errore e di\' che lo riceverà a breve; NON è un secondo preventivo' : 'reinvio non riuscito: di\' che lo faranno inviare a mano e prendi un recapito' };
+    }
+    return { ok: false, errore: 'in questa chiamata il preventivo è già stato preparato: non farne un altro, di\' solo che lo riceverà a breve' };
+  }
   if (args.consenso_esplicito !== true) return { ok: false, errore: 'serve il consenso: chiedi alla persona se vuole ricevere il preventivo via email e aspetta che dica di sì, poi richiama lo strumento' };
   const email = emailPulita(args.email);
   if (!email || !emailValida(email)) return { ok: false, errore: 'l\'email manca o non sembra valida: fattela dettare lettera per lettera' };
@@ -390,12 +409,9 @@ export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
   chiamata.preventivoId = riga.id;
   const esito = mancante.length ? { ok: false, errore: 'impostazioni mancanti' } : await spedisciPreventivo(riga.id);
   if (esito.ok) chiamata.preventivoInviato = true;
-  const parlato = (c) => `${Math.floor(c / 100)} euro${c % 100 ? ` e ${c % 100} centesimi` : ''}`;
-  const dire = [];
-  if (totali.unaTantum.totale) dire.push(`${parlato(totali.unaTantum.totale)} una tantum${v.regimeIva === 'esclusa' ? ' più IVA' : ''}`);
-  totali.ricorrenti.forEach((x) => dire.push(`${parlato(x.totale)} ${PERIODI[x.periodo]}${v.regimeIva === 'esclusa' ? ' più IVA' : ''}`));
+  const dire = [importiParlati(totali, v)];
   return {
-    ok: true, numero_preventivo: riga.num, importi_da_dire: dire.join(', più '), email_registrata: email,
+    ok: true, numero_preventivo: riga.num, importi_da_dire: dire[0], email_registrata: email,
     inviato: Boolean(esito.ok),
     nota: esito.ok ? 'preventivo spedito: di\' alla persona che lo riceverà a breve all\'indirizzo confermato, con il PDF in allegato; ripeti gli importi esattamente come in importi_da_dire' + (alternative.length ? '. Nel preventivo il pacchetto scelto è in evidenza e trovano anche gli altri pacchetti, ognuno a sé e non sommati: puoi dirlo in una frase' : '') : 'il preventivo è pronto ma l\'invio lo completerà il titolare: di\' alla persona che lo riceverà a breve, senza dare altri dettagli tecnici',
   };

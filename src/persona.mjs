@@ -22,7 +22,7 @@ export function aperturaChiamata(a) {
   const s = saluto(a);
   if (!a.uscita) return `Rispondi al telefono dicendo, con tono cordiale e naturale: "${s}"`;
   const c = a.uscita.contatto;
-  return `Sei tu a chiamare. Apri la chiamata in un unico intervento, con tono cordiale e naturale, in quest'ordine: 1) di' esattamente "${s}" 2) spiega in una o due frasi semplici chi sei, per conto di chi chiami e per quale motivo chiami (usa le tue istruzioni: cosa proponi e perché proprio a lei), senza fare ancora domande sul suo lavoro 3) solo alla fine ${c ? `chiedi se parli con ${c}` : 'chiedi con chi stai parlando'} e se ha un minuto. Non superare i venti secondi e non dire altro.`;
+  return `Sei tu a chiamare. Apri la chiamata in un unico intervento, con tono cordiale e naturale, in quest'ordine: 1) di' esattamente "${s}" 2) spiega in una o due frasi semplici che chiami da parte di \"${a.nome}\" (di' sempre il nome, mai \"un'azienda\") e il motivo concreto della chiamata: cosa offri e perché proprio a lei, come descritto nelle tue istruzioni; non parlare di \"proporre un incontro\" e non fare ancora domande sul suo lavoro 3) solo alla fine ${c ? `chiedi se parli con ${c}` : 'chiedi con chi stai parlando'} e se ha un minuto. Non superare i venti secondi e non dire altro.`;
 }
 
 const orarioParlato = (a) => [1, 2, 3, 4, 5, 6, 0]

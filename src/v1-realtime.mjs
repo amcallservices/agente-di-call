@@ -7,7 +7,7 @@ import { amplifica, guadagnoDi, ambienteDi, modelloDi } from './volume.mjs';
 import { controllaDisponibilita, prenota } from './strumenti.mjs';
 import { salvaEsito, salvaTrascrizione, trascrizioneLive, nuovaDiretta, recuperaInterrotte, esitoDopo } from './uscita.mjs';
 import { nuovoConto, aggiungiUso, registra } from './costi.mjs';
-import { salvaEmailCliente, inviaDopoChiamata } from './dopo.mjs';
+import { salvaEmailCliente, inviaDopoChiamata, emailSpellataDi, emailPulita } from './dopo.mjs';
 import { preparaPreventivo, inviaCopia, venditaIniziale } from './vendita.mjs';
 import { secondiMassimi, qualitaDa } from './crediti.mjs';
 import { aggiorna } from './db.mjs';
@@ -293,6 +293,11 @@ export function gestisciV1(chiamata, azienda) {
 
     let risultato = { ok: false, errore: 'strumento sconosciuto' };
     try {
+      // L'indirizzo dettato con le città si decodifica dal parlato: se il modello ne ha scritto uno diverso, vale quello dettato
+      if (argomenti && typeof argomenti.email === 'string' && argomenti.email) {
+        const dettata = emailSpellataDi(trascrizione);
+        if (dettata && emailPulita(argomenti.email).replace(/[.\-_+]+$/, '') !== dettata) { chiamata.log(`email corretta dalla dettatura: ${argomenti.email} -> ${dettata}`); argomenti.email = dettata; }
+      }
       if (c.name === 'salva_esito' && azienda.uscita) { await salvaEsito(azienda.uscita.id, { ...argomenti, quando: new Date().toISOString() }); risultato = { ok: true }; }
       else if (c.name === 'controlla_disponibilita') risultato = await controllaDisponibilita(azienda, argomenti);
       else if (c.name === 'prenota') risultato = await prenota(azienda, argomenti, chiamata);
