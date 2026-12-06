@@ -169,12 +169,14 @@ export function gestisciV1(chiamata, azienda) {
 
   // Mentre la persona detta (email, nome, numeri) il modello aspetta più a lungo dopo ogni pausa, così non la interrompe
   // tra una lettera e l'altra; finita la rilettura torna alla prontezza normale. Solo con i turni semantici.
-  let dettatura = false; let finDettatura = null;
+  let dettatura = false; let finDettatura = null; let rispostaDettatura = null;
+  // Durante la dettatura NON si risponde da soli ai silenzi: si risponde solo dopo una pausa lunga o a indirizzo finito
+  const rispondiDopo = (ms) => { clearTimeout(rispostaDettatura); rispostaDettatura = setTimeout(() => { if (dettatura) invia({ type: 'response.create' }); }, ms); };
   const attesaDettatura = (si) => {
     if (si === dettatura || CONFIG.v1.turni !== 'semantico' || ambienteDi(azienda).soglia != null) return;
-    dettatura = si; clearTimeout(finDettatura);
+    dettatura = si; clearTimeout(finDettatura); if (!si) clearTimeout(rispostaDettatura);
     try {
-      sessione.ws.send(JSON.stringify({ type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: si ? 'low' : CONFIG.v1.prontezza, create_response: true, interrupt_response: ambienteDi(azienda).interrompi } } } } }));
+      sessione.ws.send(JSON.stringify({ type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: si ? 'low' : CONFIG.v1.prontezza, create_response: !si, interrupt_response: ambienteDi(azienda).interrompi } } } } }));
       chiamata.log(si ? 'dettatura: attesa più lunga' : 'dettatura finita: attesa normale');
     } catch (err) { chiamata.log('attesa dettatura non cambiata', err.message); }
     if (si) finDettatura = setTimeout(() => attesaDettatura(false), 90000);
@@ -187,6 +189,7 @@ export function gestisciV1(chiamata, azienda) {
   async function evento(e) {
     switch (e.type) {
       case 'input_audio_buffer.speech_started':
+        clearTimeout(rispostaDettatura);
         clienteHaParlato = true;
         ultimaVoceMs = Date.now();
         // il cliente parla sopra: smetti subito e taglia la risposta nel punto che ha sentito
@@ -201,6 +204,7 @@ export function gestisciV1(chiamata, azienda) {
         break;
 
       case 'input_audio_buffer.speech_stopped':
+        if (dettatura) rispondiDopo(3500);
         ultimaVoceMs = Date.now();
         tFineParlato = Date.now();
         break;
@@ -234,6 +238,8 @@ export function gestisciV1(chiamata, azienda) {
       case 'conversation.item.input_audio_transcription.completed':
         chiamata.log(`👤 ${e.transcript?.trim()}`);
         trascrizione.push(`Persona: ${e.transcript?.trim()}`);
+        // indirizzo arrivato in fondo ("…gmail punto com"): si può rispondere subito dopo una breve pausa
+        if (dettatura && /(gmail|hotmail|libero|outlook|yahoo|icloud|virgilio|tiscali)[\s.,]*(punto|\.)?[\s,]*(com|it|net|org)[\s.,!?]*$/i.test(e.transcript || '')) rispondiDopo(1500);
         aggiornaLive();
         break;
 
