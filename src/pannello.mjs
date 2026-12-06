@@ -469,19 +469,20 @@ if(cerca)cerca.addEventListener('input',function(){q=cerca.value.trim().toLowerC
 const ETICHETTE_ESITO = { appuntamento_fissato: 'Appuntamento fissato', completata: 'Completata', rifiuta: 'Ha rifiutato', da_richiamare: 'Da richiamare', persona_assente: 'Persona assente', segreteria: 'Segreteria', non_chiamare: 'Non chiamare più' };
 
 // Carica contatti da un file CSV o Excel: il file si legge nel browser e riempie il campo Contatti, da controllare prima di avviare
-export const contattiFileHtml = () => `<div style="margin:6px 0 10px"><label for="cf" style="margin-top:0">Oppure carica un file CSV o Excel</label><span class="aiuto">Un file .csv o .xlsx con i numeri di telefono (e, se vuoi, i nomi). Capisco da solo le colonne. Si legge qui nel tuo browser: i numeri si aggiungono al campo qui sotto, li controlli e poi premi "Avvia le chiamate".</span><input id="cf" type="file" accept=".csv,.xlsx,.xlsm,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><input type="hidden" name="nomeElenco" id="cfn" value=""><p class="sub" id="cfs" role="status" style="margin:6px 0 0"></p></div>
+export const contattiFileHtml = () => `<div style="margin:6px 0 10px"><label for="cf" style="margin-top:0">Oppure carica uno o più file CSV o Excel</label><span class="aiuto">Uno o più file .csv o .xlsx (puoi sceglierne diversi insieme) con i numeri di telefono (e, se vuoi, i nomi). Capisco da solo le colonne. Si legge qui nel tuo browser: i numeri si aggiungono al campo qui sotto, li controlli e poi premi "Avvia le chiamate".</span><input id="cf" type="file" multiple accept=".csv,.xlsx,.xlsm,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><input type="hidden" name="nomeElenco" id="cfn" value=""><p class="sub" id="cfs" role="status" style="margin:6px 0 0"></p></div>
 <script>(function(){${righeDaCsv}
 ${contattiDaRighe}
 ${righeDaXlsx}
 ${contattiDaFile}
 var inp=document.getElementById('cf'),st=document.getElementById('cfs'),nm=document.getElementById('cfn');
 if(!inp)return;
-inp.addEventListener('change',async function(){var f=inp.files[0];if(!f)return;var co=document.getElementById('co');st.textContent='Leggo il file…';
-try{var r=await contattiDaFile(f.name,new Uint8Array(await f.arrayBuffer()));
-if(!r.n){st.textContent='Non ho trovato numeri di telefono in questo file: controlla che ci sia una colonna con i numeri.';inp.value='';return;}
-co.value=(co.value.trim()?co.value.trim()+String.fromCharCode(10):'')+r.testo;nm.value=f.name.replace(/[.][^.]+$/,'');
-st.textContent="Letti "+r.n+" contatti da "+f.name+". Controlla l'elenco qui sotto e premi Avvia le chiamate.";}
-catch(e){st.textContent='Errore: '+e.message;}
+inp.addEventListener('change',async function(){var fs=Array.prototype.slice.call(inp.files||[]);if(!fs.length)return;var co=document.getElementById('co');st.textContent='Leggo '+(fs.length>1?fs.length+' file…':'il file…');
+var tot=0,nomi=[],testi=[],vuoti=[],err=[];
+for(var i=0;i<fs.length;i++){var f=fs[i];try{var r=await contattiDaFile(f.name,new Uint8Array(await f.arrayBuffer()));
+if(!r.n){vuoti.push(f.name);continue;}tot+=r.n;testi.push(r.testo);nomi.push(f.name.replace(/[.][^.]+$/,''));}catch(e){err.push(f.name+' ('+e.message+')');}}
+if(testi.length){co.value=(co.value.trim()?co.value.trim()+String.fromCharCode(10):'')+testi.join(String.fromCharCode(10));nm.value=nomi.length>1?nomi.length+' file ('+nomi.slice(0,3).join(', ')+(nomi.length>3?'…':'')+')':nomi[0];}
+var m=tot?'Letti '+tot+' contatti da '+testi.length+(testi.length>1?' file':' file')+". Controlla l'elenco qui sotto e premi Avvia le chiamate.":'Non ho trovato numeri di telefono: controlla che ci sia una colonna con i numeri.';
+if(vuoti.length)m+=' Senza numeri: '+vuoti.join(', ')+'.';if(err.length)m+=' Errore: '+err.join('; ')+'.';st.textContent=m;
 inp.value='';});})();</script>`;
 
 // Selettore "chi chiama e cosa dice": l'attività da cui partono le chiamate e il copione consigliato per il suo tipo di attività.
