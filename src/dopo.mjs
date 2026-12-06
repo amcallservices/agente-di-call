@@ -61,14 +61,14 @@ const lettDa = (w) => CITTA[w] || CITTA_EXTRA[w] || '';
 function parole(testo) {
   const t = String(testo || '').toLowerCase().replace(/doppi[ao]\s+(?:vu|v|vi)\b/g, 'doppiavu').replace(/[;,]+/g, ' ').split(/\s+/).filter(Boolean);
   const out = [];
-  let doppia = false;
+  let doppia = false; let inDett = false;
   const metti = (x) => { out.push(doppia ? x + x : x); doppia = false; };
   for (let i = 0; i < t.length; i++) {
     const w = t[i], n = t[i + 1];
     if (['doppia', 'doppio', 'doppie'].includes(w)) { doppia = true; continue; }
     if (w === 'due' && n && (n.length === 1 || t[i + 2] === 'come') && /^[a-z]/.test(n)) { doppia = true; continue; }
     // "I di Imola", "Y di Y", "W di Washington": la lettera è la prima, la città dopo "di" serve solo a farsi capire
-    if ((t[i + 1] === 'di' || t[i + 1] === 'come') && t[i + 2] && w.length === 1 && /^[a-z]$/.test(w) && (t[i + 2].startsWith(w) || lettDa(t[i + 2]))) { metti(lettDa(t[i + 2]) || w); i += 2; continue; }
+    if ((t[i + 1] === 'di' || t[i + 1] === 'come') && t[i + 2] && w.length === 1 && /^[a-z]$/.test(w) && (t[i + 2].startsWith(w) || lettDa(t[i + 2]))) { metti(lettDa(t[i + 2]) || w); inDett = true; i += 2; continue; }
     // "..., Domodossola e Y di Y": quella "e" è una congiunzione, non una lettera
     if (w === 'e' && n && n.length === 1 && (t[i + 2] === 'di' || t[i + 2] === 'come') && t[i + 3] && t[i + 3].startsWith(n)) continue;
     if (t[i + 1] === 'come' && t[i + 2] && (w.length === 1 || lettDa(w) || lettDa(t[i + 2]))) { metti(w.length === 1 ? w : lettDa(w) || lettDa(t[i + 2])); i += 2; continue; }
@@ -78,6 +78,8 @@ function parole(testo) {
     if (BASSO.has(w)) { out.push('_'); continue; }
     if (PIU.has(w)) { out.push('+'); continue; }
     if (NOMI_LETTERA.has(w)) { metti(lettDa(w)); continue; }
+    // dentro una dettatura "T di Torino, E di Empoli, Domodossola, y98": una città detta da sola vale la sua lettera
+    if (inDett && lettDa(w) && !(n === 'di' || n === 'come')) { metti(lettDa(w)); continue; }
     if (lettDa(w)) { // città di fila: con almeno tre si decodificano, così un nome come "roma" resta com'è
       let j = i; const run = [];
       while (j < t.length && lettDa(t[j])) { run.push(lettDa(t[j])); j++; }

@@ -1230,3 +1230,9 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal(emailSpellataDi(['Persona: Ecco, Torino, Empoli, Roma, Empoli, Savona, Ancona, Genova, Otranto, Livorno, Domodossola, y98@gmail.com']), 'teresagoldy98@gmail.com');
   console.log('✅ dettatura reale: parole iniziali, lettera sbagliata, email intera');
 }
+
+{
+  const { emailSpellataDi } = await import('../src/dopo.mjs');
+  assert.equal(emailSpellataDi(['Persona: Allora, T di Torino, E di Empoli, R di Roma, E di Empoli, S di Savona, A di Ancona, G di Genova, O di Otranto, L di Livorno, Domodossola, y98@gmail.com.']), 'teresagoldy98@gmail.com');
+  console.log('✅ città detta da sola dentro la dettatura');
+}
