@@ -1190,3 +1190,10 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.match(V.catalogoParlato({ catalogo: V.venditaIniziale('X').catalogo }), /a voce: "quattrocentonovanta euro"/);
   console.log('✅ prezzi a parole, dettatura "Y di Y", rilettura con città');
 }
+
+{
+  const { emailSpellataDi } = await import('../src/dopo.mjs');
+  assert.equal(emailSpellataDi(['Persona: Torino, Empoli, Roma, Empoli, Savona, Ancona, Genova, Otranto, Livorno, Domodossola, y98@gmail.com.']), 'teresagoldy98@gmail.com');
+  assert.equal(emailSpellataDi(['Persona: la mia mail è anna punto rossi chiocciola gmail punto com']), '');
+  console.log('✅ dettatura con sole città decodificata');
+}

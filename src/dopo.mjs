@@ -92,7 +92,10 @@ export function emailSpellataDi(righe) {
     const r = utente[i];
     if (!/@|chiocciola|\bat\b|gmail|hotmail|libero|outlook|yahoo/i.test(r)) continue;
     const coppie = (r.toLowerCase().match(/(?:^|[\s,.;])[a-z]\s+(?:di|come)\s+[a-zàèéìòù]+/g) || []).length;
-    if (coppie < 5) return '';
+    // anche solo le città, senza lettere ("Torino, Empoli, Roma..."): bastano almeno sei città dell'alfabeto
+    const nomi = new Set([...Object.keys(CITTA), ...Object.keys(CITTA_EXTRA)]);
+    const soloCitta = (r.toLowerCase().match(/[a-zàèéìòù]+/g) || []).filter((w) => nomi.has(w)).length;
+    if (coppie < 5 && soloCitta < 6) return '';
     const e = emailPulita(r).replace(/[.\-_+]+$/, '');
     return emailValida(e) ? e : '';
   }
