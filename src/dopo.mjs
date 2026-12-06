@@ -53,11 +53,13 @@ const PUNTO = new Set(['punto', 'dot', 'virgola']);
 const TRATTINO = new Set(['trattino', 'meno', 'dash', 'hyphen']);
 const BASSO = new Set(['underscore', 'sottolineato', 'underline']);
 const PIU = new Set(['più', 'piu', 'plus']);
-const CITTA_EXTRA = { bari: 'b', catania: 'c', padova: 'p', siena: 's', orvieto: 'o', zurigo: 'z', kursaal: 'k', quaranta: 'q', ics: 'x', ipsilon: 'y', jolly: 'j' };
+const CITTA_EXTRA = { bari: 'b', catania: 'c', padova: 'p', siena: 's', orvieto: 'o', zurigo: 'z', kursaal: 'k', quaranta: 'q', ics: 'x', ipsilon: 'y', ypsilon: 'y', ipsylon: 'y', ypsylon: 'y', yacht: 'y', doppiavu: 'w', washington: 'w', xilofono: 'x' };
+// nomi di lettera che non sono città: si capiscono anche da soli ("ipsilon", "ics", "kappa", "doppia vu")
+const NOMI_LETTERA = new Set(['ipsilon', 'ypsilon', 'ipsylon', 'ypsylon', 'ics', 'kappa', 'jolly', 'doppiavu']);
 const lettDa = (w) => CITTA[w] || CITTA_EXTRA[w] || '';
 // Traduce a parole ciò che si dice dettando: simboli (punto, trattino, trattino basso, più), "A come Ancona", "doppia T", città di fila.
 function parole(testo) {
-  const t = String(testo || '').toLowerCase().replace(/[;,]+/g, ' ').split(/\s+/).filter(Boolean);
+  const t = String(testo || '').toLowerCase().replace(/doppi[ao]\s+(?:vu|v|vi)\b/g, 'doppiavu').replace(/[;,]+/g, ' ').split(/\s+/).filter(Boolean);
   const out = [];
   let doppia = false;
   const metti = (x) => { out.push(doppia ? x + x : x); doppia = false; };
@@ -66,7 +68,7 @@ function parole(testo) {
     if (['doppia', 'doppio', 'doppie'].includes(w)) { doppia = true; continue; }
     if (w === 'due' && n && (n.length === 1 || t[i + 2] === 'come') && /^[a-z]/.test(n)) { doppia = true; continue; }
     // "I di Imola", "Y di Y", "W di Washington": la lettera è la prima, la città dopo "di" serve solo a farsi capire
-    if ((t[i + 1] === 'di' || t[i + 1] === 'come') && t[i + 2] && w.length === 1 && /^[a-z]$/.test(w) && t[i + 2].startsWith(w)) { metti(w); i += 2; continue; }
+    if ((t[i + 1] === 'di' || t[i + 1] === 'come') && t[i + 2] && w.length === 1 && /^[a-z]$/.test(w) && (t[i + 2].startsWith(w) || lettDa(t[i + 2]) === w)) { metti(w); i += 2; continue; }
     // "..., Domodossola e Y di Y": quella "e" è una congiunzione, non una lettera
     if (w === 'e' && n && n.length === 1 && (t[i + 2] === 'di' || t[i + 2] === 'come') && t[i + 3] && t[i + 3].startsWith(n)) continue;
     if (t[i + 1] === 'come' && t[i + 2] && (w.length === 1 || lettDa(w) || lettDa(t[i + 2]))) { metti(w.length === 1 ? w : lettDa(w) || lettDa(t[i + 2])); i += 2; continue; }
@@ -75,6 +77,7 @@ function parole(testo) {
     if (TRATTINO.has(w)) { if (BASSO.has(n) || n === 'basso') { out.push('_'); i++; } else out.push('-'); continue; }
     if (BASSO.has(w)) { out.push('_'); continue; }
     if (PIU.has(w)) { out.push('+'); continue; }
+    if (NOMI_LETTERA.has(w)) { metti(lettDa(w)); continue; }
     if (lettDa(w)) { // città di fila: con almeno tre si decodificano, così un nome come "roma" resta com'è
       let j = i; const run = [];
       while (j < t.length && lettDa(t[j])) { run.push(lettDa(t[j])); j++; }
@@ -111,7 +114,7 @@ const lettera1 = (c) => (/\d/.test(c) ? CIFRE[Number(c)] : c === '.' ? 'punto' :
 // Le lettere uguali di fila si leggono "doppia t" (o "tripla t"), così la doppia si sente e si può correggere
 const lettere = (t) => { const out = []; const c = [...t]; for (let i = 0; i < c.length; i++) { let n = 1; while (/[a-z]/.test(c[i]) && c[i + n] === c[i]) n++; out.push(n === 1 ? lettera1(c[i]) : n === 2 ? `doppia ${c[i]}` : `${n} volte ${c[i]}`); i += n - 1; } return out.join(', '); };
 // Come rileggere l'indirizzo alla persona: ogni lettera con la sua città, esattamente come la si detta ("T di Torino, E di Empoli...")
-const NOME_CITTA = { a: 'Ancona', b: 'Bologna', c: 'Como', d: 'Domodossola', e: 'Empoli', f: 'Firenze', g: 'Genova', h: 'Hotel', i: 'Imola', j: 'Jolly', k: 'Kappa', l: 'Livorno', m: 'Milano', n: 'Napoli', o: 'Otranto', p: 'Palermo', q: 'Quarto', r: 'Roma', s: 'Savona', t: 'Torino', u: 'Udine', v: 'Venezia', w: 'Washington', x: 'Xilofono', y: 'Yacht', z: 'Zara' };
+const NOME_CITTA = { a: 'Ancona', b: 'Bologna', c: 'Como', d: 'Domodossola', e: 'Empoli', f: 'Firenze', g: 'Genova', h: 'Hotel', i: 'Imola', j: 'Jolly', k: 'Kappa', l: 'Livorno', m: 'Milano', n: 'Napoli', o: 'Otranto', p: 'Palermo', q: 'Quarto', r: 'Roma', s: 'Savona', t: 'Torino', u: 'Udine', v: 'Venezia', w: 'Washington', x: 'Xilofono', y: 'Ipsilon', z: 'Zara' };
 const CIFRE_PAROLE = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove'];
 const conCitta = (txt) => {
   const out = []; const c = [...String(txt || '').toLowerCase()];

@@ -1197,3 +1197,11 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal(emailSpellataDi(['Persona: la mia mail è anna punto rossi chiocciola gmail punto com']), '');
   console.log('✅ dettatura con sole città decodificata');
 }
+
+{
+  const { emailSpellataDi } = await import('../src/dopo.mjs');
+  const b = 'T di Torino, E di Empoli, R di Roma, E di Empoli, S di Savona, A di Ancona, G di Genova, O di Otranto, L di Livorno, D di Domodossola, ';
+  for (const fine of ['Y di ypsilon, 98 chiocciola gmail punto com', 'Y come ipsilon 98@gmail.com', 'ipsilon 98@gmail.com']) assert.equal(emailSpellataDi([`Persona: ${b}${fine}`]), 'teresagoldy98@gmail.com');
+  assert.equal(emailSpellataDi(['Persona: A di Ancona, N di Napoli, N di Napoli, A di Ancona, K di kappa, J di jolly, W di doppia vu, X di ics, Y di ipsilon chiocciola gmail punto com']), 'annakjwxy@gmail.com');
+  console.log('✅ dettatura: Y di ipsilon, K di kappa, W di doppia vu, X di ics');
+}
