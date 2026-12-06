@@ -68,7 +68,7 @@ function parole(testo) {
     if (['doppia', 'doppio', 'doppie'].includes(w)) { doppia = true; continue; }
     if (w === 'due' && n && (n.length === 1 || t[i + 2] === 'come') && /^[a-z]/.test(n)) { doppia = true; continue; }
     // "I di Imola", "Y di Y", "W di Washington": la lettera è la prima, la città dopo "di" serve solo a farsi capire
-    if ((t[i + 1] === 'di' || t[i + 1] === 'come') && t[i + 2] && w.length === 1 && /^[a-z]$/.test(w) && (t[i + 2].startsWith(w) || lettDa(t[i + 2]) === w)) { metti(w); i += 2; continue; }
+    if ((t[i + 1] === 'di' || t[i + 1] === 'come') && t[i + 2] && w.length === 1 && /^[a-z]$/.test(w) && (t[i + 2].startsWith(w) || lettDa(t[i + 2]))) { metti(lettDa(t[i + 2]) || w); i += 2; continue; }
     // "..., Domodossola e Y di Y": quella "e" è una congiunzione, non una lettera
     if (w === 'e' && n && n.length === 1 && (t[i + 2] === 'di' || t[i + 2] === 'come') && t[i + 3] && t[i + 3].startsWith(n)) continue;
     if (t[i + 1] === 'come' && t[i + 2] && (w.length === 1 || lettDa(w) || lettDa(t[i + 2]))) { metti(w.length === 1 ? w : lettDa(w) || lettDa(t[i + 2])); i += 2; continue; }
@@ -98,8 +98,14 @@ export function emailSpellataDi(righe) {
     // anche solo le città, senza lettere ("Torino, Empoli, Roma..."): bastano almeno sei città dell'alfabeto
     const nomi = new Set([...Object.keys(CITTA), ...Object.keys(CITTA_EXTRA)]);
     const soloCitta = (r.toLowerCase().match(/[a-zàèéìòù]+/g) || []).filter((w) => nomi.has(w)).length;
-    if (coppie < 5 && soloCitta < 6) return '';
-    const e = emailPulita(r).replace(/[.\-_+]+$/, '');
+    if (coppie < 5 && soloCitta < 6) {
+      // nessuna dettatura con le città: vale un indirizzo già scritto per intero ("l'email è teresagoldy98@gmail.com")
+      const intera = ((r.toLowerCase().match(/[a-z0-9][a-z0-9._+-]*@[a-z0-9-]+(?:\.[a-z0-9-]+)+/g) || []).pop() || '').replace(/[.\-_+]+$/, '');
+      return intera && emailValida(intera) ? intera : '';
+    }
+    // si parte dalla prima lettera dettata: parole come "allora" o "ecco" prima non fanno parte dell'indirizzo
+    const inizio = r.search(new RegExp(`(?:^|[\\s,.;])(?:[a-zA-Z]\\s+(?:di|come)\\s+[a-zA-ZàèéìòùÀ-ú]+|(?:${[...nomi].join('|')}))(?=[\\s,.;]|$)`, 'i'));
+    const e = emailPulita(inizio > 0 ? r.slice(inizio) : r).replace(/[.\-_+]+$/, '');
     return emailValida(e) ? e : '';
   }
   return '';

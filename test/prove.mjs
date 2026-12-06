@@ -1175,7 +1175,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const det = 'I di Imola, S di Savona, A di Ancona, B di Bologna, E di Empoli, L di Livorno, S di Savona, P di Palermo, R di Roma, I di Imola, N di Napoli, G di Genova, 98@gmail.com.';
   assert.equal(emailPulita(det).replace(/\.$/, ''), 'isabelspring98@gmail.com');
   assert.equal(emailSpellataDi(['Persona: Sì', `Persona: ${det}`]), 'isabelspring98@gmail.com');
-  assert.equal(emailSpellataDi([`Persona: ${det}`, 'Persona: no, è isabel-spring98@gmail.com']), ''); // una correzione successiva non spellata vince sul modello
+  assert.equal(emailSpellataDi([`Persona: ${det}`, 'Persona: no, è isabel-spring98@gmail.com']), 'isabel-spring98@gmail.com'); // una correzione successiva scritta per intero vince sulla dettatura
   assert.equal(emailPulita('mario di roma'), 'mariodiroma');
   const { istruzioni, aperturaChiamata } = await import('../src/persona.mjs');
   const { aziendaUscita } = await import('../src/uscita.mjs');
@@ -1220,4 +1220,13 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   r = await V.preparaPreventivo(att, att.vendita, { ...base, email: 'teresagoldi98@gmail.com' }, ch, {});
   assert.equal(r.ok, false); assert.match(r.rileggi_alla_persona, /D di Domodossola, I di Imola/);
   console.log('✅ parte solo l\'indirizzo riletto alla persona');
+}
+
+{
+  const { emailSpellataDi } = await import('../src/dopo.mjs');
+  const D = 'Persona: Allora, T di Torino, E di Empoli, R di Roma, E di Empoli, S di Savona, A di Ancona, G di Genova, O di Otranto, L di Livorno, I di Domodossola, Y98@gmail.com';
+  assert.equal(emailSpellataDi([D]), 'teresagoldy98@gmail.com', 'parole iniziali scartate e città che vince sulla lettera trascritta male');
+  assert.equal(emailSpellataDi([D, "Persona: No, non hai capito. L'email è teresagoldy98@gmail.com."]), 'teresagoldy98@gmail.com');
+  assert.equal(emailSpellataDi(['Persona: Ecco, Torino, Empoli, Roma, Empoli, Savona, Ancona, Genova, Otranto, Livorno, Domodossola, y98@gmail.com']), 'teresagoldy98@gmail.com');
+  console.log('✅ dettatura reale: parole iniziali, lettera sbagliata, email intera');
 }
