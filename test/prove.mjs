@@ -1,5 +1,8 @@
 // Prove senza telefono né chiavi: fusi orari, calcolo degli orari liberi, prompt.
 import assert from 'node:assert/strict';
+
+// Nei test la rilettura dell'email è già avvenuta: lo strumento invia solo l'indirizzo che ha fatto rileggere
+const prepV = async (a, v, args, ch, ctx) => { const V = await import('../src/vendita.mjs'); const { emailPulita } = await import('../src/dopo.mjs'); if (ch && args.email_riconfermata === true && ch.emailLetta === undefined) ch.emailLetta = emailPulita(args.email).replace(/[.\-_+]+$/, ''); return V.preparaPreventivo(a, v, args, ch, ctx); };
 import { rmSync } from 'node:fs';
 rmSync('/tmp/prove-receptionist', { recursive: true, force: true }); // ogni prova parte da un archivio vuoto
 process.env.CARTELLA_DATI = '/tmp/prove-receptionist';
@@ -951,14 +954,14 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const chiamata = () => ({ log() {}, callSid: 'CAtest1', chiamante: '+393331112233' });
   const richiesta = { nome: 'Mario Rossi', azienda: 'Parrucchieri Rossi', email: 'mario chiocciola gmail punto com', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true };
   let ch = chiamata();
-  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, consenso_esplicito: false }, ch)).errore, /consenso/);
-  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, email_riconfermata: false }, ch)).errore, /lettera per lettera/);
-  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, voci: [] }, ch)).errore, /almeno una voce/);
-  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, voci: ['inventata'] }, ch)).errore, /non è nel catalogo/);
-  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, sconto_percentuale: 5 }, ch)).errore, /non puoi offrire sconti/);
-  assert.match((await V.preparaPreventivo(att2, vOk, { ...richiesta, email: 'mario@' }, ch)).errore, /email/);
+  assert.match((await prepV(att2, vOk, { ...richiesta, consenso_esplicito: false }, ch)).errore, /consenso/);
+  assert.match((await prepV(att2, vOk, { ...richiesta, email_riconfermata: false }, ch)).errore, /lettera per lettera/);
+  assert.match((await prepV(att2, vOk, { ...richiesta, voci: [] }, ch)).errore, /almeno una voce/);
+  assert.match((await prepV(att2, vOk, { ...richiesta, voci: ['inventata'] }, ch)).errore, /non è nel catalogo/);
+  assert.match((await prepV(att2, vOk, { ...richiesta, sconto_percentuale: 5 }, ch)).errore, /non puoi offrire sconti/);
+  assert.match((await prepV(att2, vOk, { ...richiesta, email: 'mario@' }, ch)).errore, /email/);
   assert.equal(inviate.length, 0, 'senza consenso, email confermata e voci valide non parte nulla');
-  const r1 = await V.preparaPreventivo(att2, vOk, richiesta, ch, { numero: '+393331112233', chiamataId: 'CAtest1' });
+  const r1 = await prepV(att2, vOk, richiesta, ch, { numero: '+393331112233', chiamataId: 'CAtest1' });
   const anno = new Date().getFullYear();
   assert.equal(r1.ok, true); assert.equal(r1.inviato, true); assert.equal(r1.numero_preventivo, `PREV-${anno}-0001`); assert.equal(r1.email_registrata, 'mario@gmail.com');
   assert.match(r1.importi_da_dire, /cinquecentonovantasette euro e ottanta centesimi una tantum più IVA, più duecentoquarantadue euro e settantotto centesimi all'anno più IVA/);
@@ -970,7 +973,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const sx = Number(/startxref\n(\d+)/.exec(pdf.toString('latin1'))[1]); assert.equal(pdf.subarray(sx, sx + 4).toString(), 'xref', 'tabella xref valida');
   assert.equal(ch.preventivoInviato, true);
   // una sola volta per chiamata, anche se il modello riprova
-  assert.match((await V.preparaPreventivo(att2, vOk, richiesta, ch)).errore, /già stato preparato/); assert.equal(inviate.length, 1);
+  assert.match((await prepV(att2, vOk, richiesta, ch)).errore, /già stato preparato/); assert.equal(inviate.length, 1);
   // salvato: prezzi uguali al catalogo, stato inviato, numero crescente
   let p = await perId(`prev-${anno}-0001`);
   assert.equal(p.stato, 'inviato'); assert.equal(p.voci[0].unaTantum, vOk.catalogo[0].unaTantum); assert.equal(p.voci[0].ricorrente, vOk.catalogo[0].ricorrente);
@@ -991,18 +994,18 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.match((await perId(p.id)).trascrizione, /Buongiorno/);
   // secondo preventivo: numero successivo; sconto non oltre il massimo
   const vSc = { ...vOk, scontoMax: 10 };
-  assert.match((await V.preparaPreventivo({ ...att2, vendita: vSc }, vSc, { ...richiesta, sconto_percentuale: 15 }, chiamata())).errore, /massimo è 10%/);
-  const r2 = await V.preparaPreventivo({ ...att2, vendita: vSc }, vSc, { ...richiesta, voci: ['pack-plus'], sconto_percentuale: 10, appuntamento: 'giovedì 4 dicembre alle 10:30' }, chiamata());
+  assert.match((await prepV({ ...att2, vendita: vSc }, vSc, { ...richiesta, sconto_percentuale: 15 }, chiamata())).errore, /massimo è 10%/);
+  const r2 = await prepV({ ...att2, vendita: vSc }, vSc, { ...richiesta, voci: ['pack-plus'], sconto_percentuale: 10, appuntamento: 'giovedì 4 dicembre alle 10:30' }, chiamata());
   assert.equal(r2.numero_preventivo, `PREV-${anno}-0002`);
   p = await perId(`prev-${anno}-0002`); assert.equal(p.voci[0].unaTantum, 71100); assert.equal(p.voci[0].listinoUnaTantum, 79000); assert.match(inviate.at(-1).htmlContent, /giovedì 4 dicembre alle 10:30/);
   // impostazioni incomplete: salvato "da inviare", niente email, poi si completa e si reinvia
   const prima = inviate.length;
-  const r3 = await V.preparaPreventivo({ ...att2, vendita: v0 }, v0, richiesta, chiamata());
+  const r3 = await prepV({ ...att2, vendita: v0 }, v0, richiesta, chiamata());
   assert.equal(r3.ok, true); assert.equal(r3.inviato, false); assert.equal(inviate.length, prima, 'senza regime IVA non parte nulla');
   p = await perId(`prev-${anno}-0003`); assert.equal(p.stato, 'da_inviare'); assert.match(p.erroreInvio, /regime IVA/);
   // email non funzionante: resta "da inviare"
   globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => 'errore' });
-  const r4 = await V.preparaPreventivo(att2, vOk, richiesta, chiamata());
+  const r4 = await prepV(att2, vOk, richiesta, chiamata());
   assert.equal(r4.inviato, false); assert.equal((await perId(`prev-${anno}-0004`)).stato, 'da_inviare'); assert.match((await perId(`prev-${anno}-0004`)).erroreInvio, /500/);
   globalThis.fetch = async (u, o) => { inviate.push(JSON.parse(o.body)); return { ok: true, status: 201 }; };
   assert.equal((await V.spedisciPreventivo(`prev-${anno}-0004`, { force: true })).ok, true); assert.equal((await perId(`prev-${anno}-0004`)).stato, 'inviato');
@@ -1072,7 +1075,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   process.env.BREVO_API_KEY = 'k'; process.env.EMAIL_DA = 'Agente <amcall.services@gmail.com>';
   const orig = globalThis.fetch; const inviate = [];
   globalThis.fetch = async (u, o) => { if (String(u).includes('brevo')) { inviate.push(JSON.parse(o.body)); return { ok: true, status: 201 }; } return orig(u, o); };
-  const r = await V.preparaPreventivo(a1, a1.vendita, { nome: 'Luca Bianchi', email: 'luca@esempio.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, { log() {} }, { numero: '+393339990000' });
+  const r = await prepV(a1, a1.vendita, { nome: 'Luca Bianchi', email: 'luca@esempio.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, { log() {} }, { numero: '+393339990000' });
   assert.equal(r.inviato, true); assert.equal(inviate.length, 1);
   // elenco: l'utente vede il suo, l'altro utente no, l'admin vede tutti
   h = await (await chiedi(`${scheda}/preventivi`, { headers: { cookie: cU } })).text();
@@ -1122,7 +1125,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   globalThis.fetch = async (u, o) => { inviate.push(JSON.parse(o.body)); return { ok: true, status: 201 }; };
   const v0 = V.venditaIniziale('Senza IVA'); // nessun regime, nessuna email di risposta
   const att = { id: 'att-x', nome: 'Senza IVA', tipo: 'vendita', vendita: v0 };
-  const r = await V.preparaPreventivo(att, v0, { nome: 'Mario Rossi', email: 'mario@esempio.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, { log() {} }, {});
+  const r = await prepV(att, v0, { nome: 'Mario Rossi', email: 'mario@esempio.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, { log() {} }, {});
   assert.equal(r.inviato, false); assert.equal(inviate.length, 0);
   const id = r.numero_preventivo.toLowerCase();
   // si apre, si modifica (nome, prezzo, IVA) e si invia lo stesso
@@ -1136,7 +1139,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   assert.equal((await V.spedisciPreventivo(id, { force: true })).ok, true); assert.equal(inviate.length, 1);
   assert.match(inviate[0].htmlContent, /Sito su misura/); assert.equal((await perId(id)).stato, 'inviato');
   // senza regime IVA il testo lo dice e non inventa un'imposta
-  const r2 = await V.preparaPreventivo(att, v0, { nome: 'Anna Verdi', email: 'anna@esempio.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, { log() {} }, {});
+  const r2 = await prepV(att, v0, { nome: 'Anna Verdi', email: 'anna@esempio.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, { log() {} }, {});
   await V.spedisciPreventivo(r2.numero_preventivo.toLowerCase(), { force: true });
   assert.match(inviate[1].textContent, /IVA non specificata/); assert.doesNotMatch(inviate[1].textContent, /\+ IVA/);
   globalThis.fetch = orig; delete process.env.BREVO_API_KEY; delete process.env.EMAIL_DA;
@@ -1161,7 +1164,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
 {
   // Il nome generico non basta per preparare il preventivo
   const V = await import('../src/vendita.mjs');
-  const r = await V.preparaPreventivo({ nome: 'X', tipo: 'vendita', vendita: V.venditaIniziale('X') }, V.venditaIniziale('X'), { nome: 'Cliente', email: 'a@b.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, {}, {});
+  const r = await prepV({ nome: 'X', tipo: 'vendita', vendita: V.venditaIniziale('X') }, V.venditaIniziale('X'), { nome: 'Cliente', email: 'a@b.it', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true }, {}, {});
   assert.equal(r.ok, false); assert.match(r.errore, /nome e cognome/);
   console.log('✅ vendita: nome generico rifiutato');
 }
@@ -1204,4 +1207,17 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   for (const fine of ['Y di ypsilon, 98 chiocciola gmail punto com', 'Y come ipsilon 98@gmail.com', 'ipsilon 98@gmail.com']) assert.equal(emailSpellataDi([`Persona: ${b}${fine}`]), 'teresagoldy98@gmail.com');
   assert.equal(emailSpellataDi(['Persona: A di Ancona, N di Napoli, N di Napoli, A di Ancona, K di kappa, J di jolly, W di doppia vu, X di ics, Y di ipsilon chiocciola gmail punto com']), 'annakjwxy@gmail.com');
   console.log('✅ dettatura: Y di ipsilon, K di kappa, W di doppia vu, X di ics');
+}
+
+{
+  const V = await import('../src/vendita.mjs');
+  const att = { nome: 'X', tipo: 'vendita', vendita: V.venditaIniziale('X') }; const ch = { log() {} };
+  const base = { nome: 'Anna Rossi', voci: ['pack-base'], consenso_esplicito: true, email_riconfermata: true };
+  // confermata senza che sia stata riletta: si rilegge
+  let r = await V.preparaPreventivo(att, att.vendita, { ...base, email: 'teresagoldy98@gmail.com' }, ch, {});
+  assert.equal(r.ok, false); assert.match(r.rileggi_alla_persona, /^T di Torino/);
+  // il modello cambia indirizzo dopo la rilettura: non parte, si rilegge quello nuovo
+  r = await V.preparaPreventivo(att, att.vendita, { ...base, email: 'teresagoldi98@gmail.com' }, ch, {});
+  assert.equal(r.ok, false); assert.match(r.rileggi_alla_persona, /D di Domodossola, I di Imola/);
+  console.log('✅ parte solo l\'indirizzo riletto alla persona');
 }

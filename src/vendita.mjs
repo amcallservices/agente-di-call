@@ -382,6 +382,8 @@ export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
     const nuova = emailPulita(args.email).replace(/[.\-_+]+$/, '');
     const prec = await perId(chiamata.preventivoId).catch(() => null);
     if (nuova && emailValida(nuova) && prec?.cliente?.email && prec.cliente.email.toLowerCase() !== nuova.toLowerCase() && (chiamata.reinvii || 0) < 3) {
+      if (args.email_riconfermata === true && (chiamata.emailLetta || '').toLowerCase() !== nuova.toLowerCase()) args = { ...args, email_riconfermata: false };
+      if (args.email_riconfermata !== true) chiamata.emailLetta = nuova;
       if (args.email_riconfermata !== true) return { ok: false, errore: 'rileggi il nuovo indirizzo alla persona lettera per lettera con le città e chiedi se è giusto; poi richiama lo strumento', rileggi_alla_persona: leggiEmailCitta(nuova), istruzione: 'rileggi alla persona ESATTAMENTE questo testo, parola per parola' };
       await aggiorna(prec.id, { cliente: { ...prec.cliente, email: nuova }, stato: 'da_inviare', erroreInvio: '' });
       const es = await spedisciPreventivo(prec.id, { force: true });
@@ -393,6 +395,10 @@ export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
   if (args.consenso_esplicito !== true) return { ok: false, errore: 'serve il consenso: chiedi alla persona se vuole ricevere il preventivo via email e aspetta che dica di sì, poi richiama lo strumento' };
   const email = emailPulita(args.email);
   if (!email || !emailValida(email)) return { ok: false, errore: 'l\'email manca o non sembra valida: fattela dettare lettera per lettera' };
+  // L'indirizzo che parte è SOLO quello che lo strumento ha fatto rileggere alla persona: se il modello ne scrive un altro, si rilegge di nuovo
+  const daConfermare = (chiamata.emailLetta || '').toLowerCase();
+  if (args.email_riconfermata === true && daConfermare !== email.toLowerCase()) args = { ...args, email_riconfermata: false };
+  if (args.email_riconfermata !== true) chiamata.emailLetta = email;
   if (args.email_riconfermata !== true) return { ok: false, errore: 'rileggi l\'email alla persona lettera per lettera e chiedi se è giusta; solo dopo richiama lo strumento', rileggi_alla_persona: leggiEmailCitta(email), istruzione: 'rileggi alla persona ESATTAMENTE questo testo, parola per parola, poi chiedi se è giusto e aspetta il sì; solo dopo richiama lo strumento con email_riconfermata true' };
   const nome = taglia(args.nome, 80);
   if (nome.length < 2 || /^(cliente|sconosciut[oa]?|anonim[oa]?|utente|signor[ae]?|n\/?a|non so|non noto|ignoto)$/i.test(nome)) return { ok: false, errore: 'manca il nome e cognome della persona: chiediglielo a voce prima di preparare il preventivo, non inventarlo' };
