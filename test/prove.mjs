@@ -961,7 +961,7 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const r1 = await V.preparaPreventivo(att2, vOk, richiesta, ch, { numero: '+393331112233', chiamataId: 'CAtest1' });
   const anno = new Date().getFullYear();
   assert.equal(r1.ok, true); assert.equal(r1.inviato, true); assert.equal(r1.numero_preventivo, `PREV-${anno}-0001`); assert.equal(r1.email_registrata, 'mario@gmail.com');
-  assert.match(r1.importi_da_dire, /597 euro e 80 centesimi una tantum più IVA, più 242 euro e 78 centesimi all'anno più IVA/);
+  assert.match(r1.importi_da_dire, /cinquecentonovantasette euro e ottanta centesimi una tantum più IVA, più duecentoquarantadue euro e settantotto centesimi all'anno più IVA/);
   assert.equal(inviate.length, 1); const m = inviate[0];
   assert.deepEqual(m.to, [{ email: 'mario@gmail.com' }]); assert.deepEqual(m.replyTo, { email: 'info@studioweb.it' });
   assert.match(m.htmlContent, /<table/); assert.match(m.htmlContent, /Pack Base/); assert.match(m.htmlContent, /490,00/); assert.match(m.htmlContent, /Bonifico a 30 giorni/); assert.match(m.textContent, /PREVENTIVO PREV-/);
@@ -1179,4 +1179,14 @@ console.log('✅ tutte le prove passate; oggi per Roma è', oggiIso('Europe/Rome
   const a = aziendaUscita({ id: 'y', mittente: 'Software House 3D', contatto: '', istruzioni: 'Proponi siti 3D.' });
   assert.match(aperturaChiamata(a), /mai \"un'azienda\"/); assert.ok(istruzioni(a).length > 500);
   console.log('✅ dettatura con "di" e apertura in uscita ok');
+}
+
+{
+  const V = await import('../src/vendita.mjs'); const { emailPulita, emailSpellataDi, leggiEmailCitta } = await import('../src/dopo.mjs');
+  assert.equal(V.numeroInLettere(1490), 'millequattrocentonovanta'); assert.equal(V.numeroInLettere(329), 'trecentoventinove'); assert.equal(V.euroParlato(79000), 'settecentonovanta euro');
+  const det = 'T di Torino, E di Empoli, R di Roma, E di Empoli, S di Savona, A di Ancona, G di Genova, O di Otranto, L di Livorno, D di Domodossola e Y di Y 98@gmail.com.';
+  assert.equal(emailSpellataDi([`Persona: ${det}`]), 'teresagoldy98@gmail.com');
+  assert.match(leggiEmailCitta('teresagoldy98@gmail.com'), /^T di Torino, E di Empoli, R di Roma/);
+  assert.match(V.catalogoParlato({ catalogo: V.venditaIniziale('X').catalogo }), /a voce: "quattrocentonovanta euro"/);
+  console.log('✅ prezzi a parole, dettatura "Y di Y", rilettura con città');
 }

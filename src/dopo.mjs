@@ -65,7 +65,10 @@ function parole(testo) {
     const w = t[i], n = t[i + 1];
     if (['doppia', 'doppio', 'doppie'].includes(w)) { doppia = true; continue; }
     if (w === 'due' && n && (n.length === 1 || t[i + 2] === 'come') && /^[a-z]/.test(n)) { doppia = true; continue; }
-    if (t[i + 1] === 'di' && t[i + 2] && w.length === 1 && lettDa(t[i + 2]) === w) { metti(w); i += 2; continue; } // "I di Imola"
+    // "I di Imola", "Y di Y", "W di Washington": la lettera è la prima, la città dopo "di" serve solo a farsi capire
+    if ((t[i + 1] === 'di' || t[i + 1] === 'come') && t[i + 2] && w.length === 1 && /^[a-z]$/.test(w) && t[i + 2].startsWith(w)) { metti(w); i += 2; continue; }
+    // "..., Domodossola e Y di Y": quella "e" è una congiunzione, non una lettera
+    if (w === 'e' && n && n.length === 1 && (t[i + 2] === 'di' || t[i + 2] === 'come') && t[i + 3] && t[i + 3].startsWith(n)) continue;
     if (t[i + 1] === 'come' && t[i + 2] && (w.length === 1 || lettDa(w) || lettDa(t[i + 2]))) { metti(w.length === 1 ? w : lettDa(w) || lettDa(t[i + 2])); i += 2; continue; }
     if (w === 'chiocciola' || w === 'arroba' || w === 'at') { out.push('@'); continue; }
     if (PUNTO.has(w)) { out.push('.'); continue; }
@@ -104,6 +107,25 @@ const SUFFISSI = new Set(['com', 'it', 'net', 'org', 'eu', 'info', 'biz', 'edu',
 const lettera1 = (c) => (/\d/.test(c) ? CIFRE[Number(c)] : c === '.' ? 'punto' : c === '-' ? 'trattino' : c === '_' ? 'trattino basso' : c === '+' ? 'più' : c);
 // Le lettere uguali di fila si leggono "doppia t" (o "tripla t"), così la doppia si sente e si può correggere
 const lettere = (t) => { const out = []; const c = [...t]; for (let i = 0; i < c.length; i++) { let n = 1; while (/[a-z]/.test(c[i]) && c[i + n] === c[i]) n++; out.push(n === 1 ? lettera1(c[i]) : n === 2 ? `doppia ${c[i]}` : `${n} volte ${c[i]}`); i += n - 1; } return out.join(', '); };
+// Come rileggere l'indirizzo alla persona: ogni lettera con la sua città, esattamente come la si detta ("T di Torino, E di Empoli...")
+const NOME_CITTA = { a: 'Ancona', b: 'Bologna', c: 'Como', d: 'Domodossola', e: 'Empoli', f: 'Firenze', g: 'Genova', h: 'Hotel', i: 'Imola', j: 'Jolly', k: 'Kappa', l: 'Livorno', m: 'Milano', n: 'Napoli', o: 'Otranto', p: 'Palermo', q: 'Quarto', r: 'Roma', s: 'Savona', t: 'Torino', u: 'Udine', v: 'Venezia', w: 'Washington', x: 'Xilofono', y: 'Yacht', z: 'Zara' };
+const CIFRE_PAROLE = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove'];
+const conCitta = (txt) => {
+  const out = []; const c = [...String(txt || '').toLowerCase()];
+  for (let i = 0; i < c.length; i++) {
+    const x = c[i];
+    if (NOME_CITTA[x]) { const dop = c[i + 1] === x; out.push(`${dop ? 'doppia ' : ''}${x.toUpperCase()} di ${NOME_CITTA[x]}`); if (dop) i++; }
+    else if (/[0-9]/.test(x)) { let n = x; while (/[0-9]/.test(c[i + 1] || '')) n += c[++i]; out.push([...n].map((d) => CIFRE_PAROLE[d]).join(' ')); }
+    else if (x === '.') out.push('punto'); else if (x === '-') out.push('trattino'); else if (x === '_') out.push('trattino basso'); else if (x === '+') out.push('più');
+  }
+  return out.join(', ');
+};
+export function leggiEmailCitta(e) {
+  const [locale, dominio = ''] = String(e || '').split('@');
+  const parti = dominio.split('.');
+  const dom = parti.map((p, i) => (i === parti.length - 1 ? (SUFFISSI.has(p) ? p : conCitta(p)) : (DOMINI.has(p) ? p : conCitta(p)))).join(', punto, ');
+  return `${conCitta(locale)}, chiocciola, ${dom}`;
+}
 export function leggiEmail(e) {
   const [locale, dominio = ''] = String(e || '').split('@');
   const parti = dominio.split('.');

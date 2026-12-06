@@ -2,7 +2,7 @@
 // Tutti i conti li fa il codice: il modello non calcola mai un prezzo.
 import { creaUscita, elencaRighe, perId, aggiorna } from './db.mjs';
 import { inviaEmail, emailAttiva, utentePerId } from './account.mjs';
-import { emailPulita, emailValida, leggiEmail } from './dopo.mjs';
+import { emailPulita, emailValida, leggiEmail, leggiEmailCitta } from './dopo.mjs';
 import { Pdf, larghezza, aCapo } from './pdf-mini.mjs';
 
 const taglia = (s, n) => String(s ?? '').trim().slice(0, n);
@@ -20,6 +20,23 @@ export const MAX_VOCI = 30;
 export const PERIODI = { annuale: 'all\'anno', mensile: 'al mese' };
 
 // ── Importi in centesimi ────────────────────────────────────────────────
+// Numeri a voce: i prezzi si dicono sempre in parole, così il modello non sbaglia le cifre ("millequattrocentonovanta")
+const U = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci', 'undici', 'dodici', 'tredici', 'quattordici', 'quindici', 'sedici', 'diciassette', 'diciotto', 'diciannove'];
+const D = ['', '', 'venti', 'trenta', 'quaranta', 'cinquanta', 'sessanta', 'settanta', 'ottanta', 'novanta'];
+function sotto1000(n) {
+  const c = Math.floor(n / 100), r = n % 100; let o = c ? (c === 1 ? 'cento' : `${U[c]}cento`) : '';
+  if (r < 20) return o + (r ? U[r] : '');
+  const d = Math.floor(r / 10), u = r % 10; let dec = D[d];
+  if (u === 1 || u === 8) dec = dec.slice(0, -1);
+  return o + dec + (u ? (u === 3 ? 'tré' : U[u]) : '');
+}
+export function numeroInLettere(n) {
+  n = Math.floor(Math.abs(Number(n) || 0)); if (n === 0) return 'zero';
+  const m = Math.floor(n / 1000), r = n % 1000; let o = '';
+  if (m) o = m === 1 ? 'mille' : `${sotto1000(m)}mila`;
+  return o + (r ? sotto1000(r) : '');
+}
+export const euroParlato = (cent) => { const e = Math.floor((cent || 0) / 100), c = (cent || 0) % 100; return `${numeroInLettere(e)} euro${c ? ` e ${numeroInLettere(c)} centesimi` : ''}`; };
 export const euro = (c) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format((c || 0) / 100).replace(/ /g, ' ');
 export function leggiImporto(t) {
   const s = String(t ?? '').replace(/€|euro|eur/gi, '').replace(/\s/g, '');
@@ -352,7 +369,7 @@ export const strumentoPreventivo = (a) => ({
 
 // a = attività (in entrata) oppure attività di uscita; v = impostazioni di vendita. ctx: { trascrizione, canale, chiamataId, numero }
 function importiParlati(totali, v) {
-  const parlato = (c) => `${Math.floor(c / 100)} euro${c % 100 ? ` e ${c % 100} centesimi` : ''}`;
+  const parlato = euroParlato;
   const d = [];
   if (totali?.unaTantum?.totale) d.push(`${parlato(totali.unaTantum.totale)} una tantum${v?.regimeIva === 'esclusa' ? ' più IVA' : ''}`);
   (totali?.ricorrenti || []).forEach((x) => d.push(`${parlato(x.totale)} ${PERIODI[x.periodo]}${v?.regimeIva === 'esclusa' ? ' più IVA' : ''}`));
@@ -365,7 +382,7 @@ export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
     const nuova = emailPulita(args.email).replace(/[.\-_+]+$/, '');
     const prec = await perId(chiamata.preventivoId).catch(() => null);
     if (nuova && emailValida(nuova) && prec?.cliente?.email && prec.cliente.email.toLowerCase() !== nuova.toLowerCase() && (chiamata.reinvii || 0) < 3) {
-      if (args.email_riconfermata !== true) return { ok: false, errore: 'rileggi il nuovo indirizzo alla persona lettera per lettera con le città e chiedi se è giusto; poi richiama lo strumento', rileggi_alla_persona: leggiEmail(nuova) };
+      if (args.email_riconfermata !== true) return { ok: false, errore: 'rileggi il nuovo indirizzo alla persona lettera per lettera con le città e chiedi se è giusto; poi richiama lo strumento', rileggi_alla_persona: leggiEmailCitta(nuova), istruzione: 'rileggi alla persona ESATTAMENTE questo testo, parola per parola' };
       await aggiorna(prec.id, { cliente: { ...prec.cliente, email: nuova }, stato: 'da_inviare', erroreInvio: '' });
       const es = await spedisciPreventivo(prec.id, { force: true });
       chiamata.reinvii = (chiamata.reinvii || 0) + 1;
@@ -376,7 +393,7 @@ export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
   if (args.consenso_esplicito !== true) return { ok: false, errore: 'serve il consenso: chiedi alla persona se vuole ricevere il preventivo via email e aspetta che dica di sì, poi richiama lo strumento' };
   const email = emailPulita(args.email);
   if (!email || !emailValida(email)) return { ok: false, errore: 'l\'email manca o non sembra valida: fattela dettare lettera per lettera' };
-  if (args.email_riconfermata !== true) return { ok: false, errore: 'rileggi l\'email alla persona lettera per lettera e chiedi se è giusta; solo dopo richiama lo strumento', rileggi_alla_persona: leggiEmail(email) };
+  if (args.email_riconfermata !== true) return { ok: false, errore: 'rileggi l\'email alla persona lettera per lettera e chiedi se è giusta; solo dopo richiama lo strumento', rileggi_alla_persona: leggiEmailCitta(email), istruzione: 'rileggi alla persona ESATTAMENTE questo testo, parola per parola, poi chiedi se è giusto e aspetta il sì; solo dopo richiama lo strumento con email_riconfermata true' };
   const nome = taglia(args.nome, 80);
   if (nome.length < 2 || /^(cliente|sconosciut[oa]?|anonim[oa]?|utente|signor[ae]?|n\/?a|non so|non noto|ignoto)$/i.test(nome)) return { ok: false, errore: 'manca il nome e cognome della persona: chiediglielo a voce prima di preparare il preventivo, non inventarlo' };
   const ids = [...new Set((Array.isArray(args.voci) ? args.voci : []).map((x) => String(x).trim()))];
@@ -421,7 +438,7 @@ export async function preparaPreventivo(a, v, args, chiamata, ctx = {}) {
 export function catalogoParlato(v) {
   return (v?.catalogo || []).map((x) => [
     `- Codice "${x.id}": ${x.nome}${x.descrizione ? `. ${x.descrizione}` : ''}`,
-    x.unaTantum ? `  Prezzo una tantum: ${euro(x.unaTantum)}` : '', x.ricorrente ? `  Prezzo ricorrente: ${euro(x.ricorrente)} ${PERIODI[x.periodo] || ''}` : '',
+    x.unaTantum ? `  Prezzo una tantum: ${euro(x.unaTantum)} (a voce: "${euroParlato(x.unaTantum)}")` : '', x.ricorrente ? `  Prezzo ricorrente: ${euro(x.ricorrente)} ${PERIODI[x.periodo] || ''} (a voce: "${euroParlato(x.ricorrente)} ${PERIODI[x.periodo] || ''}")` : '',
     (x.inclusi || []).length ? `  Include: ${x.inclusi.join('; ')}` : '', x.note ? `  Note: ${x.note}` : '',
   ].filter(Boolean).join('\n')).join('\n');
 }
