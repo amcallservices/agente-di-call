@@ -24,7 +24,7 @@ export const CONFIG = {
     ragionamento: process.env.V1_RAGIONAMENTO || 'minimal', // solo modelli 2.x
     velocita: numero(process.env.V1_VELOCITA, 0.95),
     turni: process.env.V1_TURNI || 'semantico', // 'semantico' = capisce da solo quando la persona ha finito; 'server' = solo silenzio (variabile su Railway per tornare indietro)
-    prontezza: process.env.V1_PRONTEZZA || 'medium', // semantico: low, medium, high, auto
+    prontezza: process.env.V1_PRONTEZZA || 'low', // semantico: low, medium, high, auto
     silenzioMs: numero(process.env.V1_SILENZIO_MS, 600),
     soglia: numero(process.env.V1_SOGLIA, 0.6),
     rumore: process.env.V1_RUMORE || 'near_field',
